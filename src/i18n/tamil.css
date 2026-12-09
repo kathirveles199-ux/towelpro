@@ -1,0 +1,15 @@
+.app[data-language="ta"],
+.app[data-language="ta"] * {
+  font-family: "Noto Sans Tamil", "Latha", Arial, sans-serif;
+}
+
+.app[data-language="ta"] .language-switcher select {
+  min-width: 90px;
+}
+
+@media (max-width: 560px) {
+  .app[data-language="ta"] .two-col > .panel {
+    min-width: 0;
+    overflow-x: auto;
+  }
+}
