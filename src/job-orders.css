@@ -112,15 +112,13 @@
 .material-pending b{margin:2px 0;font-size:12px}
 .material-warning-list{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:9px 10px;border:1px solid #f0d18a;border-radius:7px;background:#fff8e6;color:#805600;font-size:11px}
 .material-warning-list b{font-size:12px}
-.stage-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.stage-heading>b{color:#254467;font-size:13px}
 .plan-summary{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #a9c2e2;border-radius:8px;background:#f4f8ff}
 .plan-summary>span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#e1efff;color:#0756b3}
 .plan-summary>div>small,.plan-summary>div>b{display:block}
 .plan-summary>div>small{color:#60728a;font-size:11px}
 .plan-summary>div>b{margin-top:3px;color:#0a3977;font-size:16px}
 .plan-summary>small{margin-left:auto;color:#65758a;font-size:11px}
-.stage-choice-block{margin-top:3px}
+.workflow-stage-manager{margin-bottom:14px;padding:12px;border:1px solid #c1d2e7;border-radius:8px;background:#f8fbff}
 .stage-choice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .stage-choice{display:flex;align-items:center;gap:7px;padding:9px;border:1px solid #c1d2e7;border-radius:7px;background:#fff;color:#315273;font-size:12px;cursor:pointer}
 .stage-choice.checked{border-color:#8fb6e3;background:#edf5ff}
