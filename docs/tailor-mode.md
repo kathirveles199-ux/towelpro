@@ -37,7 +37,7 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | `src/tailor/Home.jsx` | Hour block, totals, maintenance, rates, shift summary. |
 | `src/tailor/HourTimeline.jsx` | The hour beads and hour details. |
 | `src/tailor/HourSheet.jsx` | The hourly entry form with validation. |
-| `src/tailor/MyWork.jsx` | Today's hours and earlier days. |
+| `src/tailor/MyWork.jsx` | Today's hours and earlier days (shown as a list so it fits small phones). |
 | `src/tailor/DemoPanel.jsx` | Demo-only: 1 hour = 1 minute, simulate supervisor approval and repair fix. Remove once supervisor mode exists. |
 | `src/tailor/rules.test.js` | 16 automated tests for the rules and the workflow. Run `npm test`. |
 
@@ -45,6 +45,14 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 - `npm test`: 16 tests pass (timer and pauses, must-enter-before-next-hour, validation, balance warning, net/earnings, hours, repair pause/resume, end shift, approval).
 - `npm run build` succeeds.
 - Walked through sign-in → start → hour end → entry → approval → repair → end shift → My work in a 390px-wide phone browser, in English and Tamil; no console errors.
+- Responsive check (automated, no sideways overflow): 320px and 360px phones, phone landscape (844×390), tablet (768×1024), desktop (1280×800). Every screen also checked in Tamil at 320px, the hardest case.
+
+## Layout
+- Mobile-first single column, max 560px wide and centred on larger screens; the header spans the full width.
+- Below 380px: totals become 2 × 2 and the entry form stacks one field per row.
+- Phone landscape: header stops sticking and the tab bar shrinks, to free up height.
+- Buttons wrap their labels instead of overflowing (Tamil labels are longer).
+- Font: Hind Madurai (Tamil + Latin, full-height numbers), bundled with the app so it works without internet.
 
 ## Known limitations
 - **No server:** data is kept only in this browser (localStorage) so the demo survives a refresh. Real records, real sign-in and PIN checks, and the supervisor's alerts need the backend.

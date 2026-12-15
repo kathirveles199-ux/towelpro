@@ -38,18 +38,21 @@ export default function MyWork({ ctx, state, now, items }) {
       <section className="tp-section">
         <h2>{tr('earlierDays')}</h2>
         <p className="tp-muted">{tr('sampleData')}</p>
-        <table className="tp-table">
-          <thead><tr><th scope="col"></th><th scope="col">{tr('stitched')}</th><th scope="col">{tr('approved')}</th><th scope="col">{tr('returned')}</th><th scope="col">₹</th></tr></thead>
-          <tbody>
-            {SAMPLE_HISTORY.map((d) => (
-              <tr key={d.date}>
-                <th scope="row">{dateFmt(d.date)}<small>{formatDuration(d.workingMs, lang)}</small></th>
-                <td>{d.stitched}</td><td>{d.approved}</td><td>{d.returned}</td>
-                <td>{formatRupees(d.earningsPaise, lang)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="tp-days">
+          {SAMPLE_HISTORY.map((d) => (
+            <li key={d.date}>
+              <div className="tp-day-head">
+                <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)}</small></span>
+                <b className="tp-day-money">{formatRupees(d.earningsPaise, lang)}</b>
+              </div>
+              <dl className="tp-day-counts">
+                <div><dt>{tr('stitched')}</dt><dd>{d.stitched}</dd></div>
+                <div className="ok"><dt>{tr('approved')}</dt><dd>{d.approved}</dd></div>
+                <div className="bad"><dt>{tr('returned')}</dt><dd>{d.returned}</dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );
