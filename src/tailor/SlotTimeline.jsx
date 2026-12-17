@@ -1,49 +1,79 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
-import { SCHEDULE, atHour, slotLabel, stitchLabel } from './rules.js';
+import { X, Pause, AlertTriangle } from 'lucide-react';
+import { SCHEDULE, atHour, slotLabel, stitchLabel, hourState, repairHit } from './rules.js';
 
-// The day drawn as a stitched seam: one bead per clock hour, 9–10 … 5–6,
-// plus a bead for each overtime hour (T-05, T-07, T-20).
+// Today's hours as one compact strip (T-05, T-07, T-20): 9–10 … 5–6, plus overtime hours.
+// States: entered · now · paused · missed (finished, pieces not entered) · later · no work.
+// A red strip along the bottom marks an hour in which a machine repair stopped work. Tap any past hour for its details.
 export default function SlotTimeline({ ctx, shift, now, job }) {
   const { tr } = ctx;
   const [open, setOpen] = useState(null);
+  const rowRef = useRef(null);
   const day = shift.startedAt;
   const hour12 = (h) => ((h + 11) % 12) + 1;
-  const beads = [];
+  const cells = [];
   for (let h = SCHEDULE.startHour; h < SCHEDULE.endHour; h++) {
     const end = atHour(day, h + 1);
     const slot = shift.slots.find((s) => !s.overtime && s.endsAt === end);
-    let status = slot ? slot.status : end <= Math.max(shift.startedAt, Math.min(now, shift.endedAt ?? now)) ? 'past' : 'future';
-    if (!slot && shift.endedAt) status = 'past';
-    beads.push({ key: `h${h}`, hour: h, slot, status, label: slot ? slotLabel(slot) : `${hour12(h)}–${hour12(h + 1)}` });
+    let state = hourState(slot, shift, now);
+    if (!state) state = end <= Math.max(shift.startedAt, Math.min(now, shift.endedAt ?? now)) || shift.endedAt ? 'none' : 'upcoming';
+    cells.push({ key: `h${h}`, hour: h, slot, state, label: slot ? slotLabel(slot) : `${hour12(h)}–${hour12(h + 1)}` });
   }
-  shift.slots.filter((s) => s.overtime).forEach((s) => beads.push({ key: s.id, hour: new Date(s.startsAt).getHours(), slot: s, status: s.status, ot: true, label: slotLabel(s) }));
-  const selected = beads.find((b) => b.key === open);
+  shift.slots.filter((s) => s.overtime).forEach((s) => cells.push({ key: s.id, hour: new Date(s.startsAt).getHours(), slot: s, state: hourState(s, shift, now), ot: true, label: slotLabel(s) }));
+  const selected = cells.find((c) => c.key === open);
+  const currentKey = cells.find((c) => c.state === 'current' || c.state === 'paused')?.key;
+
+  // Keep the current hour in view when the strip scrolls sideways (overtime makes it longer).
+  useEffect(() => {
+    const el = rowRef.current?.querySelector('.is-current, .is-paused');
+    if (el && rowRef.current.scrollWidth > rowRef.current.clientWidth) {
+      rowRef.current.scrollLeft = el.offsetLeft - rowRef.current.clientWidth / 2 + el.clientWidth / 2;
+    }
+  }, [currentKey, cells.length]);
+
+  const stateText = { done: tr('st_done'), current: tr('st_current'), paused: tr('st_paused'), missed: tr('st_missed'), upcoming: tr('st_upcoming'), none: tr('noWorkHour') };
+  const present = new Set(cells.map((c) => c.state));
+  const anyRepair = cells.some((c) => repairHit(c.slot, shift, now));
 
   return (
-    <section className="tp-section">
-      <ol className="tp-seam-row" style={{ '--n': beads.length }} aria-label={tr('hour')}>
-        {beads.map((b) => {
-          const pieces = b.slot ? b.slot.lines.reduce((s, l) => s + l.qty, 0) : 0;
-          const fill = !b.slot ? 0 : b.status === 'running'
-            ? Math.min(1, (now - b.slot.startsAt) / Math.max(1, b.slot.endsAt - b.slot.startsAt)) : 1;
+    <div className="tm-tl">
+      <div className="tm-tl-head"><h3 className="tm-sub">{tr('todaysHours')}</h3><small>{tr('tapHour')}</small></div>
+      <ol className="tm-hours-row" ref={rowRef} style={{ '--n': cells.length }}>
+        {cells.map((c) => {
+          const pieces = c.slot ? c.slot.lines.reduce((s, l) => s + l.qty, 0) : 0;
+          const hit = repairHit(c.slot, shift, now);
+          const fill = (c.state === 'current' || c.state === 'paused') && c.slot
+            ? Math.min(1, (now - c.slot.startsAt) / Math.max(1, c.slot.endsAt - c.slot.startsAt)) : 0;
+          const name = `${c.label}${c.ot ? ` (${tr('overtime')})` : ''}: ${stateText[c.state]}${c.state === 'done' ? `, ${pieces} ${tr('pieces')}` : ''}${hit ? `, ${tr('st_repair')}` : ''}`;
+          const body = (
+            <>
+              <small className="tm-hr">{c.ot ? '+' : ''}{hour12(c.hour)}</small>
+              <span className="tm-hv">
+                {c.state === 'done' && pieces}
+                {c.state === 'missed' && <AlertTriangle size={16} aria-hidden="true" />}
+                {c.state === 'paused' && <Pause size={16} aria-hidden="true" />}
+                {c.state === 'none' && '–'}
+              </span>
+              {hit && <i className="tm-hit" aria-hidden="true" />}
+            </>
+          );
           return (
-            <li key={b.key} className={`tp-bead is-${b.status}${b.ot ? ' is-ot' : ''}`}>
-              {b.status === 'future' ? (
-                <span className="tp-bead-dot" aria-label={b.label} />
-              ) : (
-                <button onClick={() => setOpen(b.key)} aria-haspopup="dialog"
-                  aria-label={`${b.label}${b.ot ? ` (${tr('overtime')})` : ''}`} style={{ '--fill': fill }}>
-                  <span>{b.status === 'submitted' ? pieces : ''}</span>
-                </button>
-              )}
-              <small>{b.ot ? '+' : ''}{hour12(b.hour)}</small>
+            <li key={c.key} className={`tm-cell is-${c.state}${c.ot ? ' is-ot' : ''}`} style={{ '--fill': fill }}>
+              {c.state === 'upcoming'
+                ? <span className="tm-cell-in" aria-label={name} role="img">{body}</span>
+                : <button className="tm-cell-in" onClick={() => setOpen(c.key)} aria-haspopup="dialog" aria-label={name}>{body}</button>}
             </li>
           );
         })}
       </ol>
+      <ul className="tm-legend" aria-hidden="true">
+        {['done', 'current', 'paused', 'missed', 'upcoming'].filter((k) => present.has(k) || k === 'done' || k === 'upcoming').map((k) => (
+          <li key={k} className={`is-${k}`}><i />{stateText[k]}</li>
+        ))}
+        {anyRepair && <li className="is-repairkey"><i />{tr('st_repair')}</li>}
+      </ul>
       {selected && <HourPopup ctx={ctx} title={selected.label} slot={selected.slot} job={job} onClose={() => setOpen(null)} />}
-    </section>
+    </div>
   );
 }
 

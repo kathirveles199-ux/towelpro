@@ -1,61 +1,119 @@
 import { useState } from 'react';
-import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel } from './rules.js';
+import { AlertTriangle, CircleCheck, RotateCcw, Hourglass, ChevronRight, ClipboardPen } from 'lucide-react';
+import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel, formatRate, stitchLabel } from './rules.js';
 import { SAMPLE_HISTORY } from './sampleData.js';
 import { HourPopup } from './SlotTimeline.jsx';
 
-// "My work": today's hours (tap to see details) and earlier days.
-export default function MyWork({ ctx, state, now, job }) {
+// "My work": what needs the tailor's attention first, then the job order, today's hours with
+// their approval status, and earlier days. No admin figures.
+export default function MyWork({ ctx, state, now, job, onOpenSheet }) {
   const { tr, lang } = ctx;
   const { shift } = state;
   const [open, setOpen] = useState(null);
-  const dateFmt = (d) => new Date(d).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
+  const fmt = (n) => n.toLocaleString(loc);
+  const dateFmt = (d, opts) => new Date(d).toLocaleDateString(loc, opts ?? { weekday: 'short', day: 'numeric', month: 'short' });
+
+  const slots = shift?.slots ?? [];
+  const due = slots.filter((s) => s.status === 'due');
+  const lines = slots.flatMap((s) => s.lines);
+  const returned = lines.reduce((a, l) => a + (l.returned ?? 0), 0);
+  const waiting = lines.filter((l) => l.approved == null).reduce((a, l) => a + l.qty, 0);
+  const attention = due.length > 0 || returned > 0;
+  const openSlot = slots.find((x) => x.id === open);
 
   return (
     <>
-      <section className="tp-section">
-        <h2>{tr('today')}</h2>
-        {!shift ? <p className="tp-muted">{tr('notStarted')}</p> : (
+      <section className={`tm-panel${attention ? ' has-issue' : ''}`} aria-labelledby="mw-att">
+        <h2 id="mw-att" className="tm-h">{tr('needsAttention')}</h2>
+        <ul className="tm-issues">
+          {due.length > 0 && (
+            <li className="is-missed">
+              <AlertTriangle size={20} aria-hidden="true" />
+              <span><b>{tr('hoursToEnter', { n: due.length })}</b><small>{due.map(slotLabel).join(' · ')}</small></span>
+              <button className="tm-small-btn tm-solid" onClick={onOpenSheet}><ClipboardPen size={16} aria-hidden="true" /> {tr('enterPieces')}</button>
+            </li>
+          )}
+          {returned > 0 && (
+            <li className="is-repair">
+              <RotateCcw size={20} aria-hidden="true" />
+              <span><b>{tr('returnedLines', { n: fmt(returned) })}</b><small>{tr('returnedNote')}</small></span>
+            </li>
+          )}
+          {waiting > 0 && (
+            <li className="is-wait">
+              <Hourglass size={20} aria-hidden="true" />
+              <span><b>{tr('waitingApproval', { n: fmt(waiting) })}</b></span>
+            </li>
+          )}
+          {!attention && waiting === 0 && (
+            <li className="is-ok"><CircleCheck size={20} aria-hidden="true" /><span>{shift ? tr('allClear') : tr('notStarted')}</span></li>
+          )}
+        </ul>
+      </section>
+
+      <section className="tm-panel" aria-labelledby="mw-job">
+        <h2 id="mw-job" className="tm-h">{tr('jobOrder')}</h2>
+        <p className="tm-job"><b>{tr('bill')} {job.billNo}</b> · {job.company} · {tr('dueBy', { d: dateFmt(job.deadline, { day: 'numeric', month: 'short' }) })}</p>
+        <ul className="tm-job-items">
+          {job.items.map((it) => <li key={it.id}><b>{it.towelType}</b> {it.dimensions}<small>{it.colours.join(', ')}</small></li>)}
+        </ul>
+        <ul className="tm-rate-pills">
+          {job.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, lang)} <b>{formatRate(r.ratePaise, lang)}</b></li>)}
+        </ul>
+      </section>
+
+      <section className="tm-panel" aria-labelledby="mw-today">
+        <h2 id="mw-today" className="tm-h">{tr('today')}</h2>
+        {!shift ? <p className="tm-note">{tr('notStarted')}</p> : (
           <>
             <TodayStrip ctx={ctx} shift={shift} now={now} />
-            <ul className="tp-hourlist">
-              {shift.slots.map((sl) => {
+            <ul className="tm-hourlist">
+              {slots.map((sl) => {
                 const pcs = sl.lines.reduce((s, l) => s + l.qty, 0);
+                const ret = sl.lines.reduce((s, l) => s + (l.returned ?? 0), 0);
+                const allApproved = sl.lines.length > 0 && sl.lines.every((l) => l.approved != null);
+                let chip = null;
+                if (sl.status === 'due') chip = <em className="tm-tag is-missed">{tr('st_missed')}</em>;
+                else if (sl.status === 'running') chip = <em className="tm-tag is-current">{tr('inProgress')}</em>;
+                else if (ret > 0) chip = <em className="tm-tag is-bad">{tr('s_partReturned', { n: ret })}</em>;
+                else if (allApproved) chip = <em className="tm-tag is-ok">{tr('s_approved')}</em>;
+                else if (sl.lines.length) chip = <em className="tm-tag is-wait">{tr('s_waiting')}</em>;
                 return (
                   <li key={sl.id}>
                     <button onClick={() => setOpen(sl.id)} aria-haspopup="dialog">
-                      <span>{slotLabel(sl)}{sl.overtime ? ` · ${tr('overtime')}` : ''}</span>
-                      <b>{sl.status === 'submitted' ? `${pcs} ${tr('pieces').toLowerCase()}` : tr(sl.status === 'due' ? 'due' : 'inProgress')}</b>
+                      <span className="tm-hl-time">{slotLabel(sl)}{sl.overtime ? <small>{tr('overtime')}</small> : null}</span>
+                      {chip}
+                      <b>{sl.status === 'submitted' ? tr('piecesN', { n: fmt(pcs) }) : ''}</b>
+                      <ChevronRight size={18} aria-hidden="true" />
                     </button>
                   </li>
                 );
               })}
             </ul>
-            {open && shift.slots.find((x) => x.id === open) && (() => {
-              const sl = shift.slots.find((x) => x.id === open);
-              return <HourPopup ctx={ctx} title={slotLabel(sl)} slot={sl} job={job} onClose={() => setOpen(null)} />;
-            })()}
+            {openSlot && <HourPopup ctx={ctx} title={slotLabel(openSlot)} slot={openSlot} job={job} onClose={() => setOpen(null)} />}
           </>
         )}
       </section>
 
-      <section className="tp-section">
-        <h2>{tr('earlierDays')}</h2>
-        <p className="tp-muted">{tr('sampleData')}</p>
-        <ul className="tp-days">
+      <section className="tm-panel" aria-labelledby="mw-days">
+        <h2 id="mw-days" className="tm-h">{tr('earlierDays')}</h2>
+        <ul className="tm-days">
           {SAMPLE_HISTORY.map((d) => (
             <li key={d.date}>
-              <div className="tp-day-head">
+              <div className="tm-day-head">
                 <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)}</small></span>
-                <b className="tp-day-money">{formatRupees(d.earningsPaise, lang)}</b>
+                <b className="tm-day-money">{formatRupees(d.earningsPaise, lang)}</b>
               </div>
-              <dl className="tp-day-counts">
-                <div><dt>{tr('stitched')}</dt><dd>{d.stitched}</dd></div>
-                <div className="ok"><dt>{tr('approved')}</dt><dd>{d.approved}</dd></div>
-                <div className="bad"><dt>{tr('returned')}</dt><dd>{d.returned}</dd></div>
+              <dl className="tm-day-counts">
+                <div><dt>{tr('stitched')}</dt><dd>{fmt(d.stitched)}</dd></div>
+                <div className="ok"><dt>{tr('approved')}</dt><dd>{fmt(d.approved)}</dd></div>
+                <div className="bad"><dt>{tr('returned')}</dt><dd>{fmt(d.returned)}</dd></div>
               </dl>
             </li>
           ))}
         </ul>
+        <p className="tm-note">{tr('sampleData')}</p>
       </section>
     </>
   );
@@ -66,8 +124,8 @@ function TodayStrip({ ctx, shift, now }) {
   const totals = todaysTotals(shift.slots);
   const { totalMs, workingMs } = shiftHours(shift, now);
   return (
-    <dl className="tp-hours">
-      <div><dt>{tr('net')}</dt><dd>{totals.net}</dd></div>
+    <dl className="tm-hours">
+      <div><dt>{tr('net')}</dt><dd>{totals.net.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')}</dd></div>
       <div><dt>{tr('workingHours')}</dt><dd>{formatDuration(workingMs, lang)}</dd></div>
       <div><dt>{tr('totalHours')}</dt><dd>{formatDuration(totalMs, lang)}</dd></div>
       {shift.endedAt && <div><dt>{tr('earnings')}</dt><dd>{formatRupees(earningsPaise(shift.slots), lang)}</dd></div>}

@@ -1,24 +1,32 @@
 import { useState } from 'react';
-import { Play, Pause, Wrench, Flag, ClipboardPen, Scissors, Cylinder, Droplet, Check, Moon, ArrowLeftRight, X } from 'lucide-react';
+import {
+  Play, Pause, Wrench, Flag, ClipboardPen, Scissors, Cylinder, Droplet, Check, Moon, ArrowLeftRight, X, AlertTriangle, CircleCheck,
+} from 'lucide-react';
 import {
   todaysTotals, earningsPaise, shiftHours, formatClock, formatRate, formatRupees, formatDuration,
   dueSlots, runningSlot, slotLabel, formatTime, stitchLabel,
 } from './rules.js';
 import SlotTimeline from './SlotTimeline.jsx';
 
+// Home (tailor mode). Sections, top to bottom:
+// 1. Production panel: hours to enter, the running hour with its timer, pause and repair, and today's hour timeline.
+// 2. Machine & alerts: open repair or needle requests, machine change, maintenance logging.
+// 3. Today's total with the rate per piece.
 export default function Home({ ctx, state, now, dispatch, job, onOpenSheet }) {
   const { tr } = ctx;
   const { shift, alerts } = state;
 
   if (!shift) {
     return (
-      <section className="tp-start">
-        <p>{tr('startHint')}</p>
-        <button className="tp-primary tp-big" onClick={() => dispatch({ type: 'START_SHIFT' })}>
-          <Play size={26} aria-hidden="true" /> {tr('start')}
-        </button>
-        <Rates ctx={ctx} job={job} />
-      </section>
+      <>
+        <section className="tm-panel tm-start">
+          <p>{tr('startHint')}</p>
+          <button className="tp-primary tm-btn-xl" onClick={() => dispatch({ type: 'START_SHIFT' })}>
+            <Play size={26} aria-hidden="true" /> {tr('start')}
+          </button>
+        </section>
+        <section className="tm-panel"><Rates ctx={ctx} job={job} /></section>
+      </>
     );
   }
 
@@ -27,64 +35,50 @@ export default function Home({ ctx, state, now, dispatch, job, onOpenSheet }) {
 
   const due = dueSlots(shift);
   const slot = runningSlot(shift);
+  const afterHours = !slot && shift.afterHours && !shift.ending;
 
   return (
     <>
-      {state.machineNotice && (
-        <div className="tp-notice" role="status">
-          <ArrowLeftRight size={22} aria-hidden="true" />
-          <p>{tr('machineChanged', { m: state.machineNotice.to })}</p>
-          <button className="tp-ghost tp-icon tp-dark" onClick={() => dispatch({ type: 'DISMISS_MACHINE_NOTICE' })} aria-label={tr('close')}><X size={20} aria-hidden="true" /></button>
-        </div>
-      )}
-      {due.length > 0 && (
-        <section className="tp-hour is-due" aria-live="polite">
-          <div className="tp-hour-head">
-            <span>{slotLabel(due[0])}</span>
-            <span className="tp-state">{due[0].partial ? tr('partialHour') : due[0].overtime ? tr('overtime') : tr('due')}</span>
+      <section className="tm-panel tm-prod" aria-label={tr('production')}>
+        {due.length > 0 && (
+          <div className="tm-due" aria-live="polite">
+            <AlertTriangle size={22} aria-hidden="true" />
+            <div className="tm-due-text">
+              <b>{tr('missedNow', { t: slotLabel(due[0]) })}</b>
+              {due.length > 1 && <small>{tr('moreDue', { n: due.length - 1 })}</small>}
+            </div>
+            <button className="tm-due-btn" onClick={onOpenSheet}><ClipboardPen size={20} aria-hidden="true" /> {tr('enterPieces')}</button>
           </div>
-          <div className="tp-due">
-            <p>{tr('slotDone', { t: slotLabel(due[0]) })}</p>
-            {due.length > 1 && <p className="tp-due-more">{tr('moreDue', { n: due.length - 1 })}</p>}
-            <button className="tp-primary tp-big tp-on-dark" onClick={onOpenSheet}>
-              <ClipboardPen size={24} aria-hidden="true" /> {tr('enterPieces')}
-            </button>
+        )}
+        {slot && <RunningSlot ctx={ctx} slot={slot} shift={shift} alerts={alerts} now={now} dispatch={dispatch} />}
+        {afterHours && (
+          <div className="tm-run is-after">
+            <div className="tm-run-head"><span><Moon size={18} aria-hidden="true" /> {formatTime(now)}</span></div>
+            <div className="tm-run-body">
+              <p className="tm-after-title">{tr('hoursOver')}</p>
+              <p className="tm-after-text">{tr('overtimeAsk')}</p>
+              <div className="tm-actions">
+                <button className="tm-act tm-act-main" onClick={() => dispatch({ type: 'ADD_OVERTIME' })}>{tr('addOvertime')}</button>
+                <button className="tm-act" onClick={() => dispatch({ type: 'END_SHIFT' })}><Flag size={20} aria-hidden="true" /> {tr('endShift')}</button>
+              </div>
+            </div>
           </div>
-        </section>
-      )}
-
-      {slot && <RunningSlot ctx={ctx} slot={slot} shift={shift} alerts={alerts} now={now} dispatch={dispatch} />}
-
-      {!slot && shift.afterHours && !shift.ending && (
-        <section className="tp-hour is-after">
-          <div className="tp-hour-head"><span><Moon size={18} aria-hidden="true" /> {formatTime(now)}</span></div>
-          <p className="tp-after-title">{tr('hoursOver')}</p>
-          <p className="tp-after-text">{tr('overtimeAsk')}</p>
-          <div className="tp-hour-actions">
-            <button className="tp-light tp-solid" onClick={() => dispatch({ type: 'ADD_OVERTIME' })}>{tr('addOvertime')}</button>
-            <button className="tp-light" onClick={() => dispatch({ type: 'END_SHIFT' })}><Flag size={20} aria-hidden="true" /> {tr('endShift')}</button>
-          </div>
-        </section>
-      )}
-
-      <SlotTimeline ctx={ctx} shift={shift} now={now} job={job} />
-
-      <section className="tp-section">
-        <h2>{tr('todaysTotal')}</h2>
-        <dl className="tp-totals">
-          <div><dt>{tr('stitched')}</dt><dd>{totals.stitched}</dd></div>
-          <div className="ok"><dt>{tr('approved')}</dt><dd>{totals.approved}</dd></div>
-          <div className="bad"><dt>{tr('returned')}</dt><dd>{totals.returned}</dd></div>
-          <div className="net"><dt>{tr('net')}</dt><dd>{totals.net}</dd></div>
-        </dl>
-        {totals.awaiting > 0 && <p className="tp-muted">{tr('awaiting')}: {totals.awaiting}</p>}
+        )}
+        <SlotTimeline ctx={ctx} shift={shift} now={now} job={job} />
       </section>
 
-      {slot && <Maintenance ctx={ctx} alerts={alerts} dispatch={dispatch} />}
-      <Rates ctx={ctx} job={job} />
+      <MachineAlerts ctx={ctx} state={state} running={!!slot} dispatch={dispatch} />
+
+      <section className="tm-panel" aria-labelledby="tm-tot">
+        <h2 id="tm-tot" className="tm-h">{tr('todaysTotal')}</h2>
+        <Totals ctx={ctx} totals={totals} />
+        {totals.awaiting > 0 && <p className="tm-note">{tr('waitingApproval', { n: totals.awaiting })}</p>}
+        {totals.stitched === 0 && <p className="tm-note">{tr('zeroHint')}</p>}
+        <Rates ctx={ctx} job={job} inline />
+      </section>
 
       {slot && (
-        <button className="tp-quiet tp-wide" onClick={() => { if (window.confirm(tr('endShiftConfirm'))) dispatch({ type: 'END_SHIFT' }); }}>
+        <button className="tm-end" onClick={() => { if (window.confirm(tr('endShiftConfirm'))) dispatch({ type: 'END_SHIFT' }); }}>
           <Flag size={18} aria-hidden="true" /> {tr('endShift')}
         </button>
       )}
@@ -99,40 +93,85 @@ function RunningSlot({ ctx, slot, shift, alerts, now, dispatch }) {
   const paused = !!shift.pause;
   const onRepair = shift.pause?.reason === 'repair';
   const openRepair = alerts.some((a) => a.status === 'open' && a.kind === 'repair' && !a.leftMachine);
-  const state = paused ? (onRepair ? tr('repair') : tr('onBreak')) : slot.overtime ? tr('overtime') : tr('inProgress');
+  const mode = onRepair ? 'repair' : paused ? 'paused' : slot.overtime ? 'ot' : 'running';
+  const label = onRepair ? tr('repair') : paused ? tr('onBreak') : slot.overtime ? tr('overtime') : tr('inProgress');
   return (
-    <section className={`tp-hour ${paused ? 'is-paused' : 'is-running'}${slot.overtime ? ' is-ot' : ''}`} aria-live="polite">
-      <div className="tp-hour-head">
+    <div className={`tm-run is-${mode}`} aria-live="polite">
+      <div className="tm-run-head">
         <span>{slotLabel(slot)}</span>
-        <span className="tp-state">{state}</span>
+        <span className="tm-chip">{label}</span>
       </div>
-      <div className="tp-clock"><b>{formatClock(left)}</b><small>{tr('timeLeftSlot', { t: formatTime(slot.endsAt) })}</small></div>
-      <div className="tp-bar" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-        <span style={{ width: `${progress * 100}%` }} />
+      <div className="tm-run-body">
+        <div className="tm-timer">
+          <b>{formatClock(left)}</b>
+          <small>{tr('timeLeftSlot', { t: formatTime(slot.endsAt) })}</small>
+        </div>
+        <div className="tm-bar" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={tr('hour')}>
+          <span style={{ width: `${progress * 100}%` }} />
+        </div>
+        {onRepair && <p className="tm-run-note is-repair" role="status">{tr('repairWaiting')}</p>}
+        {paused && !onRepair && <p className="tm-run-note" role="status">{tr('pausedNote')}</p>}
+        <div className="tm-actions">
+          {paused && !onRepair && (
+            <button className="tm-act tm-act-main" onClick={() => dispatch({ type: 'RESUME' })}><Play size={22} aria-hidden="true" /> {tr('resume')}</button>
+          )}
+          {!paused && (
+            <button className="tm-act" onClick={() => dispatch({ type: 'PAUSE', reason: 'break' })}><Pause size={22} aria-hidden="true" /> {tr('pause')}</button>
+          )}
+          <button className="tm-act tm-act-repair" disabled={openRepair} onClick={() => dispatch({ type: 'RAISE_ALERT', kind: 'repair' })}>
+            <Wrench size={22} aria-hidden="true" /> {tr('repair')}
+          </button>
+        </div>
       </div>
-      {onRepair && <p className="tp-banner" role="status">{tr('repairWaiting')}</p>}
-      {paused && !onRepair && <p className="tp-banner" role="status">{tr('pausedNote')}</p>}
-      <div className="tp-hour-actions">
-        {paused && !onRepair && (
-          <button className="tp-light" onClick={() => dispatch({ type: 'RESUME' })}><Play size={20} aria-hidden="true" /> {tr('resume')}</button>
+    </div>
+  );
+}
+
+// Section E: active issues first (red/amber), then maintenance logging.
+function MachineAlerts({ ctx, state, running, dispatch }) {
+  const { tr } = ctx;
+  const { alerts } = state;
+  const repair = alerts.find((a) => a.status === 'open' && a.kind === 'repair' && !a.leftMachine);
+  const needle = alerts.find((a) => a.status === 'open' && a.kind === 'needle');
+  const notice = state.machineNotice;
+  const issues = (repair ? 1 : 0) + (needle ? 1 : 0) + (notice ? 1 : 0);
+  return (
+    <section className={`tm-panel${issues ? ' has-issue' : ''}`} aria-labelledby="tm-mach">
+      <h2 id="tm-mach" className="tm-h">{tr('machineAlerts')}{issues > 0 && <span className="tm-count">{issues}</span>}</h2>
+      <ul className="tm-issues">
+        {notice && (
+          <li className="is-info" role="status">
+            <ArrowLeftRight size={20} aria-hidden="true" />
+            <span><b>{tr('machineChanged', { m: notice.to })}</b></span>
+            <button className="tm-x" onClick={() => dispatch({ type: 'DISMISS_MACHINE_NOTICE' })} aria-label={tr('close')}><X size={20} aria-hidden="true" /></button>
+          </li>
         )}
-        {!paused && (
-          <button className="tp-light" onClick={() => dispatch({ type: 'PAUSE', reason: 'break' })}><Pause size={20} aria-hidden="true" /> {tr('pause')}</button>
+        {repair && (
+          <li className="is-repair">
+            <Wrench size={20} aria-hidden="true" />
+            <span><b>{tr('repairOpen')}</b><small>{tr('repairOpenSub', { t: formatTime(repair.at) })}</small></span>
+          </li>
         )}
-        <button className="tp-light tp-warn" disabled={openRepair} onClick={() => dispatch({ type: 'RAISE_ALERT', kind: 'repair' })}>
-          <Wrench size={20} aria-hidden="true" /> {tr('repair')}
-        </button>
-      </div>
+        {needle && (
+          <li className="is-needle">
+            <Scissors size={20} aria-hidden="true" />
+            <span><b>{tr('needleOpen')}</b><small>{tr('needleOpenSub', { t: formatTime(needle.at) })}</small></span>
+          </li>
+        )}
+        {!issues && (
+          <li className="is-ok"><CircleCheck size={20} aria-hidden="true" /><span>{tr('noIssues')}</span></li>
+        )}
+      </ul>
+      {running && <Maintenance ctx={ctx} needleOpen={!!needle} dispatch={dispatch} />}
     </section>
   );
 }
 
-function Maintenance({ ctx, alerts, dispatch }) {
+function Maintenance({ ctx, needleOpen, dispatch }) {
   const { tr } = ctx;
   const [thread, setThread] = useState('');
   const [oil, setOil] = useState('');
   const [flash, setFlash] = useState('');
-  const needleOpen = alerts.some((a) => a.status === 'open' && a.kind === 'needle');
 
   function log(kind, value, reset) {
     const n = Number(value);
@@ -144,46 +183,58 @@ function Maintenance({ ctx, alerts, dispatch }) {
   }
 
   return (
-    <section className="tp-section">
-      <h2>{tr('maintenance')}</h2>
-      <div className="tp-maint">
-        <div className="tp-maint-row">
-          <span><Scissors size={18} aria-hidden="true" /> {tr('needleChange')}</span>
-          <button className="tp-outline" disabled={needleOpen}
-            onClick={() => { dispatch({ type: 'RAISE_ALERT', kind: 'needle' }); dispatch({ type: 'LOG_MAINT', kind: 'needle', amount: 1 }); }}>
-            {needleOpen ? <><Check size={16} aria-hidden="true" /> {tr('alertSent')}</> : tr('sendAlert')}
-          </button>
-        </div>
-        <div className="tp-maint-row">
-          <label htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> {tr('threadChange')}</label>
-          <div className="tp-inline">
-            <input id="thread" inputMode="decimal" value={thread} onChange={(e) => setThread(e.target.value.replace(/[^\d.]/g, ''))} placeholder={tr('kg')} />
-            <button className="tp-outline" onClick={() => log('thread', thread, setThread)}>{flash === 'thread' ? tr('logged') : tr('log')}</button>
-          </div>
-        </div>
-        <div className="tp-maint-row">
-          <label htmlFor="oil"><Droplet size={18} aria-hidden="true" /> {tr('oilChange')}</label>
-          <div className="tp-inline">
-            <input id="oil" inputMode="numeric" value={oil} onChange={(e) => setOil(e.target.value.replace(/\D/g, ''))} placeholder={tr('count')} />
-            <button className="tp-outline" onClick={() => log('oil', oil, setOil)}>{flash === 'oil' ? tr('logged') : tr('log')}</button>
-          </div>
+    <div className="tm-maint">
+      <h3 className="tm-sub">{tr('logMaint')}</h3>
+      <div className="tm-maint-row">
+        <span className="tm-maint-label"><Scissors size={18} aria-hidden="true" /> {tr('needleChange')}</span>
+        <button className="tm-small-btn" disabled={needleOpen}
+          onClick={() => { dispatch({ type: 'RAISE_ALERT', kind: 'needle' }); dispatch({ type: 'LOG_MAINT', kind: 'needle', amount: 1 }); }}>
+          {needleOpen ? <><Check size={16} aria-hidden="true" /> {tr('alertSent')}</> : tr('sendAlert')}
+        </button>
+      </div>
+      <div className="tm-maint-row">
+        <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> {tr('threadChange')}</label>
+        <div className="tm-inline">
+          <input id="thread" inputMode="decimal" value={thread} onChange={(e) => setThread(e.target.value.replace(/[^\d.]/g, ''))} placeholder={tr('kg')} />
+          <button className="tm-small-btn" onClick={() => log('thread', thread, setThread)}>{flash === 'thread' ? tr('logged') : tr('log')}</button>
         </div>
       </div>
-    </section>
+      <div className="tm-maint-row">
+        <label className="tm-maint-label" htmlFor="oil"><Droplet size={18} aria-hidden="true" /> {tr('oilChange')}</label>
+        <div className="tm-inline">
+          <input id="oil" inputMode="numeric" value={oil} onChange={(e) => setOil(e.target.value.replace(/\D/g, ''))} placeholder={tr('count')} />
+          <button className="tm-small-btn" onClick={() => log('oil', oil, setOil)}>{flash === 'oil' ? tr('logged') : tr('log')}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
-function Rates({ ctx, job }) {
+// Section D: four figures in one strip, with subtle colour; zero shows in a quieter tone.
+export function Totals({ ctx, totals }) {
+  const { tr, lang } = ctx;
+  const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
+  const cells = [['stitched', totals.stitched, ''], ['approved', totals.approved, 'ok'], ['returned', totals.returned, 'bad'], ['net', totals.net, 'net']];
+  return (
+    <dl className="tm-totals">
+      {cells.map(([k, v, c]) => (
+        <div key={k} className={`${c}${v === 0 ? ' is-zero' : ''}`}><dt>{tr(k)}</dt><dd>{fmt(v)}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
+function Rates({ ctx, job, inline = false }) {
   const { tr, lang } = ctx;
   return (
-    <section className="tp-section">
-      <h2>{tr('ratesTitle')}</h2>
-      <ul className="tp-rates">
+    <div className={inline ? 'tm-rates is-inline' : 'tm-rates'}>
+      <h3 className={inline ? 'tm-sub' : 'tm-h'}>{tr('ratesTitle')}</h3>
+      <ul>
         {job.stitchRates.map((r) => (
           <li key={r.stitch}><span>{stitchLabel(r.stitch, lang)}</span><b>{formatRate(r.ratePaise, lang)}</b></li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }
 
@@ -191,24 +242,19 @@ function ShiftSummary({ ctx, shift, totals, now, dispatch }) {
   const { tr, lang } = ctx;
   const { totalMs, workingMs } = shiftHours(shift, now);
   return (
-    <section className="tp-summary">
-      <h2>{tr('shiftDone')}</h2>
-      <div className="tp-earn">
+    <section className="tm-panel tm-summary">
+      <h2 className="tm-h">{tr('shiftDone')}</h2>
+      <div className="tm-earn">
         <small>{tr('earnings')}</small>
         <b>{formatRupees(earningsPaise(shift.slots), lang)}</b>
         {totals.awaiting > 0 && <p>{tr('awaiting')}: {totals.awaiting}. {tr('earningsNote')}</p>}
       </div>
-      <dl className="tp-totals">
-        <div><dt>{tr('stitched')}</dt><dd>{totals.stitched}</dd></div>
-        <div className="ok"><dt>{tr('approved')}</dt><dd>{totals.approved}</dd></div>
-        <div className="bad"><dt>{tr('returned')}</dt><dd>{totals.returned}</dd></div>
-        <div className="net"><dt>{tr('net')}</dt><dd>{totals.net}</dd></div>
-      </dl>
-      <dl className="tp-hours">
+      <Totals ctx={ctx} totals={totals} />
+      <dl className="tm-hours">
         <div><dt>{tr('workingHours')}</dt><dd>{formatDuration(workingMs, lang)}</dd></div>
         <div><dt>{tr('totalHours')}</dt><dd>{formatDuration(totalMs, lang)}</dd></div>
       </dl>
-      <button className="tp-quiet tp-wide" onClick={() => dispatch({ type: 'CLOSE_DAY' })}>{tr('closeDay')}</button>
+      <button className="tm-end" onClick={() => dispatch({ type: 'CLOSE_DAY' })}>{tr('closeDay')}</button>
     </section>
   );
 }

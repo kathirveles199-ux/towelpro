@@ -174,3 +174,23 @@ export function formatDuration(ms, lang = 'en') {
   const m = mins % 60;
   return lang === 'ta' ? `${h} ம ${m} நி` : `${h}h ${m}m`;
 }
+
+// How one clock hour looks on the timeline (T-07). Pure, so it can be tested.
+// done = entered · current = running · paused = running but on a break or repair ·
+// missed = finished but pieces not entered yet (the app keeps asking, BR-04) ·
+// upcoming = later today · none = a past hour with no work (before Start, or after End shift).
+export function hourState(slot, shift, now) {
+  if (!slot) return null;
+  if (slot.status === 'submitted') return 'done';
+  if (slot.status === 'due') return 'missed';
+  if (slot.status === 'running') return shift.pause ? 'paused' : 'current';
+  return 'upcoming';
+}
+
+// Did a machine repair stop work during this hour? (T-09)
+export function repairHit(slot, shift, now) {
+  if (!slot) return false;
+  const repairs = [...shift.pauses, ...(shift.pause ? [shift.pause] : [])].filter((p) => p.reason === 'repair');
+  const end = slot.closedAt ?? Math.min(slot.endsAt, now);
+  return pausedWithin(repairs, slot.startsAt, end) > 0;
+}
