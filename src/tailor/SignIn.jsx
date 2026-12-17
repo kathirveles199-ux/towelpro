@@ -1,3 +1,4 @@
+import { BrandMark, Wordmark } from '../shared/Brand.jsx';
 import { useState } from 'react';
 import { SAMPLE_TAILORS } from './sampleData.js';
 
@@ -18,8 +19,8 @@ export default function SignIn({ tr, lang, onLang, onSignIn }) {
   return (
     <div className="tp-signin">
       <div className="tp-brand">
-        <svg viewBox="0 0 120 12" aria-hidden="true" className="tp-seam"><line x1="0" y1="6" x2="120" y2="6" /></svg>
-        <h1>{tr('appName')}</h1>
+        <BrandMark size={64} onDark={false} />
+        <h1 aria-label="TOWEL PRO"><Wordmark height={22} color="var(--tp-navy)" /></h1>
         <p>{tr('signInTitle')}</p>
       </div>
       <form onSubmit={submit} className="tp-form" noValidate>

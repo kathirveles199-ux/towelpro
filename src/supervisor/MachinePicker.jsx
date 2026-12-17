@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Wrench, ArrowLeftRight } from 'lucide-react';
+import { FLOOR_COLUMNS } from '../shared/floorLayout.js';
+import { placeStyle } from './Dashboard.jsx';
 
 // BR-05a: move a tailor off a machine under repair. The supervisor picks another machine;
 // the two tailors swap. Machines that are themselves under repair cannot be picked.
@@ -25,18 +27,19 @@ export default function MachinePicker({ ctx, tailor, floor, brokenMachines, onCo
           <button type="button" className="tp-ghost tp-icon tp-dark" onClick={onClose} aria-label={tr('close')}><X size={22} aria-hidden="true" /></button>
         </div>
         <p className="tp-muted">{tr('changeMachineHelp', { m: tailor.machine })}</p>
-        <ol className="sv-machines sv-pick" aria-label={tr('floorMap')}>
+        <div className="sv-colheads" aria-hidden="true">{FLOOR_COLUMNS.map((_, i) => <span key={i}>{tr('column', { n: i + 1 })}</span>)}</div>
+        <ol className="sv-machines sv-floor sv-pick" aria-label={tr('floorMap')}>
           {machines.map((x) => {
             const broken = brokenMachines.has(x.machine);
             const own = x.id === tailor.id;
             return (
-              <li key={x.id}>
+              <li key={x.id} style={placeStyle(x.machine)}>
                 <button type="button" disabled={broken || own} aria-pressed={target === x.machine}
                   className={`sv-mc is-${broken ? 'repair' : x.status}${target === x.machine ? ' is-picked' : ''}`}
                   onClick={() => setTarget(x.machine)}
                   aria-label={`${x.machine} ${x.name}${broken ? `: ${tr('status_repair')}` : ''}`}>
                   <b>{x.machine.replace('M', '')}</b>
-                  {broken ? <Wrench size={14} aria-hidden="true" /> : <small>{x.name}</small>}
+                  {broken && <Wrench size={14} aria-hidden="true" />}<small>{x.name}</small>
                 </button>
               </li>
             );
