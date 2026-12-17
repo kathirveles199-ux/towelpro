@@ -14,7 +14,7 @@ Demo sign-in: `S01` / `5678` (sample account only).
 | Sign in with employee ID + PIN | – |
 | Dashboard cards: present, machines running (and how many under repair), submitted, to approve, approved, returned | S-01 |
 | Alerts first: machine repair and needle change, with **Mark fixed** / **Mark done** | S-01, BR-05, T-18 |
-| Machine map M01–M20 coloured by status (working, break, repair, entry due, not started); tap to open | S-02 |
+| Machine map laid out like the factory floor: 3 columns, numbers running down each column (column 1 = M01–M07, column 2 = M08–M14, column 3 = M15–M20); coloured by status (working, break, repair, entry due, not started); tap to open. The layout lives in `src/shared/floorLayout.js` and will move to Settings & Masters | S-02 |
 | Pieces by clock hour across the floor (9–10 … 5–6) | S-03 |
 | Active job order: ordered, stitched so far, balance | S-01 |
 | Production floor: filter by clock hour; per machine submitted, rework, approved | S-04, S-05, S-07 |

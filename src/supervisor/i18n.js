@@ -169,6 +169,7 @@ const T = {
   piecesN: ['{n} pcs', '{n} துண்டுகள்'],
   date: ['Date', 'தேதி'],
   sampleOrders: ['Sample job orders and earlier figures for the demo.', 'டெமோவுக்கான மாதிரி ஆர்டர்கள் மற்றும் முந்தைய எண்ணிக்கைகள்.'],
+  column: ['Column {n}', 'வரிசை {n}'],
 };
 
 export function t(lang, key, vars) {

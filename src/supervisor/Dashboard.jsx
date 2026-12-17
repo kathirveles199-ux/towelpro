@@ -1,6 +1,10 @@
 import { Wrench, Scissors, Check, ArrowLeftRight } from 'lucide-react';
 import { floorStats, piecesByHour, jobProgress, tailorTotals } from './floor.js';
 import { formatTime } from '../tailor/rules.js';
+import { FLOOR_COLUMNS, floorPlace } from '../shared/floorLayout.js';
+
+// Machines sit in the grid where they stand on the factory floor.
+export const placeStyle = (m) => { const p = floorPlace(m); return p ? { gridColumn: p.col, gridRow: p.row } : undefined; };
 import { FLOOR_ENTERED, ACTIVE_JOB_ORDER as JOB } from '../tailor/sampleData.js';
 
 const hour12 = (h) => ((h + 11) % 12) + 1;
@@ -57,15 +61,16 @@ export default function Dashboard({ ctx, floor, alerts, now, actions }) {
 
       <section className="tp-section sv-map">
         <h2>{tr('floorMap')}</h2>
-        <ol className="sv-machines">
+        <div className="sv-colheads" aria-hidden="true">{FLOOR_COLUMNS.map((_, i) => <span key={i}>{tr('column', { n: i + 1 })}</span>)}</div>
+        <ol className="sv-machines sv-floor">
           {[...floor].sort((a, b) => a.machine.localeCompare(b.machine)).map((x) => {
             const tot = tailorTotals(x);
             return (
-              <li key={x.id}>
+              <li key={x.id} style={placeStyle(x.machine)}>
                 <button className={`sv-mc is-${x.status}`} onClick={() => actions.open(x.id)}
                   aria-label={`${x.machine} ${x.name}: ${tr(`status_${x.status}`)}${tot.pending ? `, ${tr('pending')} ${tot.pending}` : ''}`}>
                   <b>{x.machine.replace('M', '')}</b>
-                  {x.status === 'repair' ? <Wrench size={14} aria-hidden="true" /> : <small>{x.name}</small>}
+                  {x.status === 'repair' && <Wrench size={14} aria-hidden="true" />}<small>{x.name}</small>
                   {x.live && <i className="sv-live-dot" aria-hidden="true" />}
                 </button>
               </li>
