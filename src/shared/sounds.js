@@ -35,12 +35,61 @@ export const STYLES = {
   marimba: { partials: [[1, 1], [4, 0.3], [10, 0.05]], decay: 1.0, echo: 0.28 },
   steeldrum: { partials: [[1, 1], [2, 0.55], [3, 0.3], [4.1, 0.18], [5.2, 0.08]], decay: 1.6, echo: 0.3, detune: 3 },
 };
-export const STYLE_NAMES = ['bell', 'glass', 'musicbox', 'temple', 'vibraphone', 'kalimba', 'marimba', 'steeldrum', 'off'];
+
+// ---- Fresh sound packs: designed sounds, not note patterns ----
+// Each event is a small "scene" of voices:
+//  tone:  { f, to, glide, at, d, attack, vol, partials, vib: [Hz, depthHz], trem: [Hz, depth], pan, panTo }
+//  noise: { noise: true, f, to, q, at, d, attack, vol, pan, panTo }  (a filtered whoosh)
+// f/to = start/end frequency (Hz); at = start (s); d = how long it rings (s).
+function seeded(n) { let a = n; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; }
+const PENTA = [1568, 1760, 2093, 2349, 2637, 3136, 3520];
+function chimes(seed, count, span, vol = 0.5, d = 2.2) { // a wind-chime cluster: random but the same every time
+  const r = seeded(seed);
+  return Array.from({ length: count }, (_, i) => ({ f: PENTA[Math.floor(r() * PENTA.length)], at: (i / count) * span + r() * 0.05, d, vol: vol * (0.6 + r() * 0.4), partials: [[1, 1], [2.76, 0.2]], pan: r() * 1.6 - 0.8 }));
+}
+function glitter(seed, count, span, lo, hi, vol = 0.35) { // tiny bright grains, like sparkle
+  const r = seeded(seed);
+  return Array.from({ length: count }, (_, i) => ({ f: lo + r() * (hi - lo), at: (i / count) * span, d: 0.5, vol, pan: r() * 2 - 1 }));
+}
+const pad = (fs, at, d, vol, extra = {}) => fs.map((f) => ({ f, at, d, attack: 0.25, vol, ...extra }));
+
+export const DESIGNS = {
+  modern: {
+    hourEnd: [...pad([1047, 1319, 1568, 1976], 0, 2.4, 0.45, { attack: 0.12 }), { f: 2000, to: 3200, glide: 0.35, at: 0, d: 0.9, vol: 0.25 }], // chord bloom
+    saved: [{ noise: true, f: 800, to: 5000, q: 2, at: 0, d: 0.3, vol: 1.3 }, { f: 2600, to: 1900, glide: 0.06, at: 0.2, d: 1.1, vol: 1.0 }], // whoosh + pop
+    repairSent: [{ f: 1500, to: 850, glide: 0.9, at: 0, d: 1.4, attack: 0.03, vol: 1.1, vib: [7, 60], partials: [[1, 1], [2, 0.3], [3, 0.15]] }], // falling wobble
+    needleSent: [{ noise: true, f: 2500, to: 9000, q: 4, at: 0, d: 0.22, vol: 1.4 }, { f: 3100, at: 0.15, d: 1.0, vol: 1.0 }], // zip + ping
+    repairFixed: [{ f: 900, to: 2350, glide: 0.5, at: 0, d: 0.9, attack: 0.02, vol: 0.5 }, ...pad([1568, 2349, 3136], 0.42, 2.0, 0.35, { attack: 0.05 })], // rise into shimmer
+    approved: [...pad([1047, 1319, 1568], 0, 2.0, 0.3, { attack: 0.08 }), ...glitter(7, 14, 0.7, 2600, 4600)], // sparkle cascade
+    returned: [{ f: 1800, to: 1100, glide: 0.7, at: 0, d: 1.2, attack: 0.03, vol: 0.5 }, ...pad([880, 1047, 1319], 0.1, 1.8, 0.3)], // soft fall
+    machineChanged: [{ noise: true, f: 1200, to: 3000, q: 3, at: 0, d: 0.7, attack: 0.15, vol: 1.5, pan: -1, panTo: 1 }, { f: 1200, to: 1600, glide: 0.4, at: 0.1, d: 1.3, attack: 0.1, vol: 0.9, pan: -0.6, panTo: 0.6 }], // swoosh across
+    afterHours: pad([1319, 1568, 1976, 2349], 0, 3.2, 0.35, { attack: 0.6, trem: [4, 0.4] }), // evening pad
+    shiftEnded: [1568, 1976, 2349].map((f) => ({ f, to: f * 0.67, glide: 1.6, at: 0, d: 3.0, attack: 0.3, vol: 0.4 })), // sunset glide
+    newRepair: [{ f: 1450, at: 0, d: 1.8, attack: 0.05, vol: 1.2, vib: [3, 260], trem: [6, 0.5], partials: [[1, 1], [2, 0.25]] }], // siren pulse
+    newNeedle: [{ f: 1200, to: 2700, glide: 0.04, at: 0, d: 1.2, attack: 0.003, vol: 1.3 }], // droplet
+  },
+  nature: {
+    hourEnd: chimes(11, 9, 1.2), // wind chimes
+    saved: [{ f: 900, to: 2300, glide: 0.05, at: 0, d: 1.0, attack: 0.003, vol: 1.3 }], // water drop
+    repairSent: [0, 0.14, 0.28, 0.42, 0.56].map((at, i) => ({ f: 3200 - i * 150, to: 1500, glide: 0.1, at, d: 0.16, attack: 0.005, vol: 0.55 })), // alarm-call trill
+    needleSent: [{ f: 4300, at: 0, d: 0.8, attack: 0.01, vol: 1.4, trem: [32, 1] }], // cricket
+    repairFixed: [{ f: 1800, to: 3200, glide: 0.45, at: 0, d: 0.8, attack: 0.02, vol: 0.55, vib: [9, 80] }, ...chimes(3, 4, 0.5, 0.35)], // songbird rise
+    approved: [{ f: 2400, to: 3600, glide: 0.12, at: 0, d: 0.2, vol: 0.45 }, { f: 2800, to: 4000, glide: 0.1, at: 0.16, d: 0.2, vol: 0.45 }, { f: 3000, to: 2200, glide: 0.25, at: 0.32, d: 0.5, vol: 0.45, vib: [14, 120] }, ...chimes(5, 5, 0.6, 0.3)], // happy bird + chimes
+    returned: [{ f: 950, to: 680, glide: 0.6, at: 0, d: 1.3, attack: 0.08, vol: 1.0, partials: [[1, 1], [2, 0.15]] }], // dove coo
+    machineChanged: [{ noise: true, f: 600, to: 2400, q: 1.5, at: 0, d: 1.2, attack: 0.3, vol: 1.6, pan: -1, panTo: 1 }, { f: 1400, to: 2100, glide: 0.8, at: 0.2, d: 1.2, attack: 0.2, vol: 0.5, vib: [9, 60] }], // breeze with a bird
+    afterHours: [{ f: 4300, at: 0, d: 1.8, attack: 0.3, vol: 0.6, trem: [28, 1] }, ...chimes(17, 5, 1.4, 0.3, 3)], // evening crickets
+    shiftEnded: [...chimes(23, 12, 2.0, 0.4, 3), { noise: true, f: 500, to: 1500, q: 1, at: 0, d: 2.2, attack: 0.6, vol: 0.3 }], // chimes in the breeze
+    newRepair: Array.from({ length: 10 }, (_, i) => ({ f: 3300 - (i % 5) * 180, to: 1600, glide: 0.09, at: i * 0.13 + (i >= 5 ? 0.3 : 0), d: 0.14, attack: 0.005, vol: 0.6 })), // urgent trill
+    newNeedle: [{ f: 1300, to: 3000, glide: 0.04, at: 0, d: 1.2, attack: 0.003, vol: 1.3 }], // high drop
+  },
+};
+
+export const STYLE_NAMES = ['modern', 'nature', 'bell', 'glass', 'musicbox', 'temple', 'vibraphone', 'kalimba', 'marimba', 'steeldrum', 'off'];
 export const SOUND_KEY = 'towelpro.sound.v1';
 
 // The chosen style is kept on this device (shared by tailor and supervisor modes).
 export function getStyle() {
-  try { const v = JSON.parse(localStorage.getItem(SOUND_KEY))?.style; return STYLE_NAMES.includes(v) ? v : 'bell'; } catch { return 'bell'; }
+  try { const v = JSON.parse(localStorage.getItem(SOUND_KEY))?.style; return STYLE_NAMES.includes(v) ? v : 'modern'; } catch { return 'modern'; }
 }
 export function setStyle(style) {
   try { localStorage.setItem(SOUND_KEY, JSON.stringify({ style })); } catch { /* storage blocked */ }
@@ -82,7 +131,75 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', unlock, { once: true });
 }
 
+let noiseBuf = null;
+function noise(ac) {
+  if (!noiseBuf) {
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+
+function playDesign(ac, voices) {
+  const wet = ac.createGain(); wet.gain.value = 0.32; wet.connect(room(ac, 2.4));
+  const t0 = ac.currentTime + 0.03;
+  for (const v of voices) {
+    const start = t0 + v.at;
+    const end = start + v.d;
+    const attack = v.attack ?? 0.006;
+    const amp = ac.createGain();
+    const peak = 0.14 * (v.vol ?? 0.5);
+    amp.gain.setValueAtTime(0.0001, start);
+    amp.gain.exponentialRampToValueAtTime(peak, start + attack);
+    amp.gain.exponentialRampToValueAtTime(0.0001, end);
+    let node = amp;
+    if (ac.createStereoPanner && (v.pan != null)) {
+      const p = ac.createStereoPanner();
+      p.pan.setValueAtTime(v.pan, start);
+      if (v.panTo != null) p.pan.linearRampToValueAtTime(v.panTo, end);
+      amp.connect(p); node = p;
+    }
+    if (v.trem) { // tremolo: a slow wobble in loudness
+      const tg = ac.createGain(); tg.gain.value = 1 - v.trem[1] / 2;
+      const lfo = ac.createOscillator(); const amt = ac.createGain();
+      lfo.frequency.value = v.trem[0]; amt.gain.value = v.trem[1] / 2;
+      lfo.connect(amt).connect(tg.gain); lfo.start(start); lfo.stop(end + 0.05);
+      node.connect(tg); node = tg;
+    }
+    node.connect(out); node.connect(wet);
+    const stopAt = end + 0.05;
+    if (v.noise) {
+      const src = ac.createBufferSource(); src.buffer = noise(ac); src.loop = true;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = v.q ?? 2;
+      bp.frequency.setValueAtTime(v.f, start);
+      if (v.to) bp.frequency.exponentialRampToValueAtTime(v.to, end);
+      src.connect(bp).connect(amp); src.start(start); src.stop(stopAt);
+      continue;
+    }
+    for (const [ratio, a] of v.partials ?? [[1, 1]]) {
+      const o = ac.createOscillator(); const g = ac.createGain();
+      g.gain.value = a;
+      o.frequency.setValueAtTime(v.f * ratio, start);
+      if (v.to) o.frequency.exponentialRampToValueAtTime(v.to * ratio, start + (v.glide ?? v.d));
+      if (v.vib) { // vibrato: a wobble in pitch
+        const lfo = ac.createOscillator(); const depth = ac.createGain();
+        lfo.frequency.value = v.vib[0]; depth.gain.value = v.vib[1] * ratio;
+        lfo.connect(depth).connect(o.frequency); lfo.start(start); lfo.stop(stopAt);
+      }
+      o.connect(g).connect(amp); o.start(start); o.stop(stopAt);
+    }
+  }
+}
+
 export function play(name, style = getStyle()) {
+  if (DESIGNS[style]) {
+    const voices = DESIGNS[style][name];
+    const ac = voices && audio();
+    if (!ac) return;
+    try { if (ac.state === 'suspended') ac.resume(); playDesign(ac, voices); } catch { /* sound not available */ }
+    return;
+  }
   const notes = PATTERNS[name];
   const inst = STYLES[style];
   if (!notes || !inst) return; // unknown event, or sound switched off

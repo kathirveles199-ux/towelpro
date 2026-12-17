@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PATTERNS, STYLES, tailorEventSounds } from './sounds.js';
+import { PATTERNS, STYLES, DESIGNS, tailorEventSounds } from './sounds.js';
 import { reducer, initialState } from '../tailor/state.js';
 import { rateFor } from '../tailor/rules.js';
 import { ACTIVE_JOB_ORDER as job } from '../tailor/sampleData.js';
@@ -26,6 +26,11 @@ describe('event sounds', () => {
   it('every event has its own, different sound', () => {
     const shapes = Object.values(PATTERNS).map((p) => JSON.stringify(p));
     expect(new Set(shapes).size).toBe(shapes.length);
+    for (const pack of Object.values(DESIGNS)) {
+      expect(Object.keys(pack).sort()).toEqual(Object.keys(PATTERNS).sort());
+      const d = Object.values(pack).map((x) => JSON.stringify(x));
+      expect(new Set(d).size).toBe(d.length);
+    }
     expect(Object.keys(STYLES)).toEqual(['bell', 'glass', 'musicbox', 'temple', 'vibraphone', 'kalimba', 'marimba', 'steeldrum']);
   });
 

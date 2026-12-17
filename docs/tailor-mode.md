@@ -31,7 +31,7 @@ hour finished (three rising notes) · hour saved (one clear note) · repair sent
 repair fixed (rising four notes) · pieces approved (quick sparkle) · approved with returns (falling three) · machine changed (back and forth) ·
 6 PM (slow soft falling) · shift ended (four falling notes).
 Supervisor mode: new repair alert (repeats three times), new needle alert (single ping), batch approved (one clear note).
-**Sound style**: Bell, Glass chime, Music box or Off, chosen on the device. The demo controls also have a "Hear each sound" row.
+**Sound style**, chosen on the device. Two designed packs (default **Modern**: glides, swells, chord blooms, whooshes; **Nature**: wind chimes, water drops, birdsong, crickets, breeze), eight note-tune instruments, or Off. The demo controls also have a "Hear each sound" row.
 
 ## Files
 
