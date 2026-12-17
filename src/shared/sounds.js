@@ -95,6 +95,12 @@ const needleRun = (from, to, at, d, v0, v1) => [
   { clicks: [from, to], f: 2400, q: 6, at, d, vol: 0.45, click: 0.012, env: [v0, v1] },
   { clicks: [from, to], f: 380, q: 2, at, d, vol: 0.5, click: 0.02, env: [v0, v1] },
 ];
+// Electric buzzer: a harsh square tone, two slightly out-of-tune voices beating against each other,
+// a fast rasp (the striker hitting the plate ~55 times a second) and a metallic resonance. Stops dead, like a real buzzer.
+const buzzer = (f, at, d, vol) => [
+  { f, at, d: d + 0.06, hold: d, attack: 0.008, vol: vol * 0.7, wave: 'square', lp: 3800, partials: [[1, 1], [1.012, 0.7]], trem: [55, 0.6] },
+  { noise: true, f: 2800, q: 6, at, d: d + 0.06, hold: d, attack: 0.008, vol: vol * 0.9, trem: [55, 0.7] },
+];
 // Sewing-machine motor, built from three parts:
 //  rotor: the spinning armature's whine (pitch follows speed, with a slight wobble from the rotation),
 //  mains: the 100 Hz electrical hum while power is on, whir: air from the fan and pulley.
@@ -114,10 +120,10 @@ function chainLinks(seed, count, at, span) {
 const whine = (from, to, at, d, vol, { hold = d * 0.9, attack = 0.04 } = {}) => ({ f: from, to, glide: d, at, d: d + 0.05, hold, attack, vol, wave: 'sawtooth', lp: 1500, partials: [[1, 1], [2, 0.3]] });
 const motor = (from, to, at, d, vol) => ({ f: from, to, glide: d, at, d, vol, wave: 'sawtooth', lp: 900, attack: 0.05 });
 DESIGNS.factory = {
-  // Wall clock: tick, tock, then the hour chime
-  hourEnd: [{ clicks: [2, 2], f: 3200, q: 8, at: 0, d: 0.9, vol: 0.7, click: 0.02 }, { f: 1047, at: 0.95, d: 2.6, vol: 0.9, partials: [[1, 1], [2, 0.45], [2.76, 0.3], [5.4, 0.12]], attack: 0.004 }],
-  // Pen writes in the register, then the rubber stamp
-  saved: [{ clicks: [45, 30], f: 4500, q: 1.5, at: 0, d: 0.35, vol: 0.25, click: 0.015 }, ...thud(0.42, 1.2)],
+  // Electric alarm buzzer: the hour is over, enter your pieces
+  hourEnd: buzzer(330, 0, 1.15, 1.0),
+  // A short, higher buzz: entry saved
+  saved: buzzer(620, 0, 0.26, 0.75),
   // Motor failing: it runs, cuts out twice (sputter), loses power and winds down to silence
   repairSent: [
     rotor(240, 240, 0, 0.58, 1, 0.95, 0.08), mains(0, 0.56),
