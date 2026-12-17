@@ -39,7 +39,7 @@ export const STYLES = {
 // ---- Fresh sound packs: designed sounds, not note patterns ----
 // Each event is a small "scene" of voices:
 //  tone:  { f, to, glide, at, d, attack, hold, vol, partials, wave, lp, vib: [Hz, depthHz], trem: [Hz, depth], pan, panTo }
-//  clicks: { clicks: [rate from, rate to per second], f, q, at, d, vol, fade }  (needle, clock, pen)
+//  clicks: { clicks: [rate from, rate to per second], f, q, at, d, vol, fade, env: [loudness from, to] }  (needle, clock, pen)
 //  noise: { noise: true, f, to, q, at, d, attack, vol, pan, panTo }  (a filtered whoosh)
 // f/to = start/end frequency (Hz); at = start (s); d = how long it rings (s).
 function seeded(n) { let a = n; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; }
@@ -90,18 +90,34 @@ export const DESIGNS = {
 const METAL = [[1, 1], [2.76, 0.5], [5.4, 0.25], [8.9, 0.1]];
 const ping = (f, at, vol, d = 0.6) => ({ f, at, d, vol, partials: METAL });
 const thud = (at, vol = 1.4) => [{ f: 160, to: 55, glide: 0.09, at, d: 0.3, vol, attack: 0.002 }, { noise: true, ft: 'lowpass', f: 500, q: 0.7, at, d: 0.12, vol: vol * 0.8, attack: 0.002 }];
+// A lockstitch machine: a sharp needle/hook rattle plus a lower thump, at the stitch rate (about 55 a second at full speed).
+const needleRun = (from, to, at, d, v0, v1) => [
+  { clicks: [from, to], f: 2400, q: 6, at, d, vol: 0.45, click: 0.012, env: [v0, v1] },
+  { clicks: [from, to], f: 380, q: 2, at, d, vol: 0.5, click: 0.02, env: [v0, v1] },
+];
+// The servo motor's whine; the pitch follows the speed.
+const whine = (from, to, at, d, vol, { hold = d * 0.9, attack = 0.04 } = {}) => ({ f: from, to, glide: d, at, d: d + 0.05, hold, attack, vol, wave: 'sawtooth', lp: 1500, partials: [[1, 1], [2, 0.3]] });
 const motor = (from, to, at, d, vol) => ({ f: from, to, glide: d, at, d, vol, wave: 'sawtooth', lp: 900, attack: 0.05 });
 DESIGNS.factory = {
   // Wall clock: tick, tock, then the hour chime
   hourEnd: [{ clicks: [2, 2], f: 3200, q: 8, at: 0, d: 0.9, vol: 0.7, click: 0.02 }, { f: 1047, at: 0.95, d: 2.6, vol: 0.9, partials: [[1, 1], [2, 0.45], [2.76, 0.3], [5.4, 0.12]], attack: 0.004 }],
   // Pen writes in the register, then the rubber stamp
   saved: [{ clicks: [45, 30], f: 4500, q: 1.5, at: 0, d: 0.35, vol: 0.25, click: 0.015 }, ...thud(0.42, 1.2)],
-  // Sewing machine running, then slowing down and stopping with a clunk
-  repairSent: [{ clicks: [22, 3], f: 2600, q: 4, at: 0, d: 1.3, vol: 0.6, fade: true }, motor(150, 40, 0, 1.3, 0.9), ...thud(1.3, 1.3)],
+  // Industrial sewing machine at full speed, then it jams: a metal clack, the motor strains and winds down, a final clunk
+  repairSent: [
+    ...needleRun(55, 55, 0, 0.6, 1, 1), whine(720, 720, 0, 0.62, 0.7),
+    ping(900, 0.6, 1.3, 0.35), { noise: true, f: 2500, q: 1, at: 0.6, d: 0.08, vol: 1.6, attack: 0.001 },
+    ...needleRun(28, 2, 0.62, 0.85, 0.9, 0.3), { ...whine(720, 70, 0.6, 0.95, 0.75, { hold: 0.4 }), vib: [9, 25] },
+    ...thud(1.5, 1.4),
+  ],
   // A needle dropping on the table and bouncing
   needleSent: [0, 0.22, 0.38, 0.49, 0.56].map((at, i) => ping(4200, at, 0.9 * 0.7 ** i, 0.5)),
-  // Sewing machine starting up and running again
-  repairFixed: [{ clicks: [4, 22], f: 2600, q: 4, at: 0, d: 1.2, vol: 0.6 }, motor(45, 150, 0, 1.0, 0.9), motor(150, 150, 1.0, 0.5, 0.7), { clicks: [22, 22], f: 2600, q: 4, at: 1.2, d: 0.4, vol: 0.4, fade: true }],
+  // A spanner ratchets the part tight, then the motor spins up and the needle runs at full speed again
+  repairFixed: [
+    { clicks: [16, 16], f: 3600, q: 10, at: 0, d: 0.22, vol: 1.1, click: 0.012 }, { clicks: [16, 16], f: 3600, q: 10, at: 0.32, d: 0.22, vol: 1.1, click: 0.012 },
+    whine(80, 720, 0.62, 0.7, 0.7, { attack: 0.3, hold: 0.7 }), whine(720, 720, 1.3, 0.8, 0.6, { attack: 0.03, hold: 0.3 }),
+    ...needleRun(3, 55, 0.62, 0.7, 0.3, 1), ...needleRun(55, 55, 1.32, 0.7, 1, 0.2),
+  ],
   // Ka-ching: money earned (cash bell, coins, drawer)
   approved: [ping(2637, 0, 1.0, 1.6), ping(3520, 0.02, 0.6, 1.4), ...glitter(31, 9, 0.35, 4200, 6400, 0.5).map((g) => ({ ...g, at: g.at + 0.12, d: 0.25, partials: METAL })), ...thud(0.05, 0.6)],
   // A bundle of towels dropped back on the table for rework
@@ -211,7 +227,8 @@ function playDesign(ac, voices) {
       while (t < v.d) {
         const k = t / v.d;
         const rate = v.clicks[0] + (v.clicks[1] - v.clicks[0]) * k;
-        const vol = peak * (v.fade ? 1 - k * 0.8 : 1) * 4;
+        const shape = v.env ? v.env[0] + (v.env[1] - v.env[0]) * k : v.fade ? 1 - k * 0.8 : 1;
+        const vol = peak * shape * 4;
         const src = ac.createBufferSource(); src.buffer = noise(ac);
         const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = v.f; bp.Q.value = v.q ?? 3;
         const g = ac.createGain();
