@@ -23,12 +23,19 @@ export const PATTERNS = {
 };
 
 // Instruments. partials: [frequency ratio, loudness]; decay: seconds to fade; echo: room amount.
+// Optional: detune (cents of a second voice, gives shimmer or a bell's slow "wah"), tremolo [speed Hz, depth],
+// pitch (shift every note, 0.5 = one octave lower).
 export const STYLES = {
   bell: { partials: [[1, 1], [2, 0.5], [2.76, 0.35], [5.4, 0.18], [8.93, 0.07]], decay: 2.6, echo: 0.3 },
-  glass: { partials: [[1, 1], [3, 0.12], [4.2, 0.06]], decay: 2.0, echo: 0.38, shimmer: true },
+  glass: { partials: [[1, 1], [3, 0.12], [4.2, 0.06]], decay: 2.0, echo: 0.38, detune: 4 },
   musicbox: { partials: [[1, 1], [2, 0.35], [3, 0.15], [4, 0.08]], decay: 1.2, echo: 0.22 },
+  temple: { partials: [[0.5, 0.6], [1, 1], [1.5, 0.3], [2.42, 0.4], [3.9, 0.15]], decay: 4.0, echo: 0.4, detune: 6, pitch: 0.75 },
+  vibraphone: { partials: [[1, 1], [4, 0.2], [10, 0.04]], decay: 2.8, echo: 0.3, tremolo: [5.5, 0.5] },
+  kalimba: { partials: [[1, 1], [3.1, 0.1], [5.4, 0.16]], decay: 1.5, echo: 0.25, pitch: 0.75 },
+  marimba: { partials: [[1, 1], [4, 0.3], [10, 0.05]], decay: 1.0, echo: 0.28 },
+  steeldrum: { partials: [[1, 1], [2, 0.55], [3, 0.3], [4.1, 0.18], [5.2, 0.08]], decay: 1.6, echo: 0.3, detune: 3 },
 };
-export const STYLE_NAMES = ['bell', 'glass', 'musicbox', 'off'];
+export const STYLE_NAMES = ['bell', 'glass', 'musicbox', 'temple', 'vibraphone', 'kalimba', 'marimba', 'steeldrum', 'off'];
 export const SOUND_KEY = 'towelpro.sound.v1';
 
 // The chosen style is kept on this device (shared by tailor and supervisor modes).
@@ -87,21 +94,31 @@ export function play(name, style = getStyle()) {
     const dry = ac.createGain(); dry.gain.value = 1; dry.connect(out);
     const t0 = ac.currentTime + 0.03;
     for (const [note, at, loud] of notes) {
-      const f = N[note];
+      const f = N[note] * (inst.pitch ?? 1);
+      const start = t0 + at;
+      let bus = ac.createGain(); // one per note, so tremolo can wobble the whole note
+      bus.connect(dry); bus.connect(wet);
+      if (inst.tremolo) {
+        const [speed, depth] = inst.tremolo;
+        bus.gain.value = 1 - depth / 2;
+        const lfo = ac.createOscillator(); const amt = ac.createGain();
+        lfo.frequency.value = speed; amt.gain.value = depth / 2;
+        lfo.connect(amt).connect(bus.gain);
+        lfo.start(start); lfo.stop(start + inst.decay + 0.1);
+      }
       inst.partials.forEach(([ratio, amp], i) => {
-        const copies = inst.shimmer && i === 0 ? [0, 4] : [0]; // a second, slightly detuned voice shimmers
+        const copies = inst.detune && i <= 1 ? [0, inst.detune] : [0];
         for (const cents of copies) {
           const o = ac.createOscillator();
           const g = ac.createGain();
           o.type = 'sine';
           o.frequency.value = f * ratio * 2 ** (cents / 1200);
-          const start = t0 + at;
           const decay = inst.decay / (1 + i * 0.7); // high overtones fade first, like a real bell
           const vol = 0.16 * loud * amp / copies.length;
           g.gain.setValueAtTime(0.0001, start);
           g.gain.exponentialRampToValueAtTime(vol, start + 0.004);
           g.gain.exponentialRampToValueAtTime(0.0001, start + decay);
-          o.connect(g); g.connect(dry); g.connect(wet);
+          o.connect(g).connect(bus);
           o.start(start);
           o.stop(start + decay + 0.05);
         }

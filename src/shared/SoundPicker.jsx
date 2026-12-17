@@ -5,7 +5,9 @@ import { STYLE_NAMES, getStyle, setStyle, play } from './sounds.js';
 const L = {
   title: ['Sound style', 'ஒலி வகை'],
   help: ['Each event has its own tune. Pick the instrument; it plays a sample.', 'ஒவ்வொரு நிகழ்வுக்கும் தனி இசை. இசைக்கருவியைத் தேர்வுசெய்யவும்; மாதிரி ஒலிக்கும்.'],
-  bell: ['Bell', 'மணி'], glass: ['Glass chime', 'கண்ணாடி மணி'], musicbox: ['Music box', 'இசைப் பெட்டி'], off: ['Off', 'அணை'],
+  bell: ['Bell', 'மணி'], glass: ['Glass chime', 'கண்ணாடி மணி'], musicbox: ['Music box', 'இசைப் பெட்டி'], temple: ['Temple bell', 'கோயில் மணி'],
+  vibraphone: ['Vibraphone', 'வைப்ராஃபோன்'], kalimba: ['Kalimba', 'கலிம்பா'], marimba: ['Marimba', 'மரிம்பா'], steeldrum: ['Steel drum', 'ஸ்டீல் டிரம்'],
+  off: ['Off', 'அணை'],
 };
 
 // Choose the sound style for this device. Will move to Settings when the admin screens are built.

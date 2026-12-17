@@ -26,7 +26,7 @@ describe('event sounds', () => {
   it('every event has its own, different sound', () => {
     const shapes = Object.values(PATTERNS).map((p) => JSON.stringify(p));
     expect(new Set(shapes).size).toBe(shapes.length);
-    expect(Object.keys(STYLES)).toEqual(['bell', 'glass', 'musicbox']);
+    expect(Object.keys(STYLES)).toEqual(['bell', 'glass', 'musicbox', 'temple', 'vibraphone', 'kalimba', 'marimba', 'steeldrum']);
   });
 
   it('plays the right sound for each tailor event', () => {
