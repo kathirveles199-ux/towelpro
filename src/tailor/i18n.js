@@ -99,6 +99,9 @@ const T = {
   demoDay: ['Demo day: starts 9:38 AM, 1 hour = 1 minute', 'டெமோ நாள்: காலை 9:38, 1 மணி = 1 நிமிடம்'],
   skipHour: ['Skip ahead 1 hour', '1 மணி முன்னே செல்'],
   demoTime: ['Demo time', 'டெமோ நேரம்'],
+  readOnlyNote: ['Saved entries cannot be changed. If something is wrong, tell your supervisor.', 'சேமித்த பதிவுகளை மாற்ற முடியாது. தவறு இருந்தால் மேற்பார்வையாளரிடம் சொல்லவும்.'],
+  notEnteredYet: ['Not entered yet. Use "Enter pieces" on the Home screen.', 'இன்னும் உள்ளிடவில்லை. முகப்பில் "துண்டுகளை உள்ளிடு" பயன்படுத்தவும்.'],
+  noWorkHour: ['No work recorded in this hour.', 'இந்த மணியில் வேலை எதுவும் பதிவாகவில்லை.'],
 };
 
 export function t(lang, key, vars) {

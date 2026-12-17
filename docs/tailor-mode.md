@@ -11,7 +11,7 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | Sign in with employee ID + PIN | T-01 |
 | Hours follow the clock: 9–10, 10–11 … 5–6 (9 slots). Starting at 9:40 gives a short 9:40–10:00 slot, then 10–11. Each slot is a bead on the "seam" timeline | T-04, T-05 |
 | When a slot ends: sound plays, entry sheet opens. The next slot starts on the clock anyway; finished slots stay "due" and the app keeps asking until they are entered. A phone that slept catches up and lists every due slot | T-06, BR-04 |
-| Tap a bead to see that slot's production and maintenance | T-07 |
+| Tap any past hour to open a read-only pop-up of its production and maintenance (also from My work). Saved entries cannot be edited by the tailor. Hours not worked show "No work recorded" instead of being greyed out | T-07 |
 | Pause for breaks: the slot still ends on the clock; paused time only reduces working hours | T-08, BR-15 |
 | Repair alert pauses working time until the supervisor marks it fixed | T-09, BR-05 |
 | End shift early → the current slot closes now as a part slot → enter it → shift closes | T-10 |
