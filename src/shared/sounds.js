@@ -38,7 +38,8 @@ export const STYLES = {
 
 // ---- Fresh sound packs: designed sounds, not note patterns ----
 // Each event is a small "scene" of voices:
-//  tone:  { f, to, glide, at, d, attack, vol, partials, vib: [Hz, depthHz], trem: [Hz, depth], pan, panTo }
+//  tone:  { f, to, glide, at, d, attack, hold, vol, partials, wave, lp, vib: [Hz, depthHz], trem: [Hz, depth], pan, panTo }
+//  clicks: { clicks: [rate from, rate to per second], f, q, at, d, vol, fade }  (needle, clock, pen)
 //  noise: { noise: true, f, to, q, at, d, attack, vol, pan, panTo }  (a filtered whoosh)
 // f/to = start/end frequency (Hz); at = start (s); d = how long it rings (s).
 function seeded(n) { let a = n; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; }
@@ -84,12 +85,46 @@ export const DESIGNS = {
   },
 };
 
-export const STYLE_NAMES = ['modern', 'nature', 'bell', 'glass', 'musicbox', 'temple', 'vibraphone', 'kalimba', 'marimba', 'steeldrum', 'off'];
+
+// Factory floor: each event sounds like its own object (the client's idea).
+const METAL = [[1, 1], [2.76, 0.5], [5.4, 0.25], [8.9, 0.1]];
+const ping = (f, at, vol, d = 0.6) => ({ f, at, d, vol, partials: METAL });
+const thud = (at, vol = 1.4) => [{ f: 160, to: 55, glide: 0.09, at, d: 0.3, vol, attack: 0.002 }, { noise: true, ft: 'lowpass', f: 500, q: 0.7, at, d: 0.12, vol: vol * 0.8, attack: 0.002 }];
+const motor = (from, to, at, d, vol) => ({ f: from, to, glide: d, at, d, vol, wave: 'sawtooth', lp: 900, attack: 0.05 });
+DESIGNS.factory = {
+  // Wall clock: tick, tock, then the hour chime
+  hourEnd: [{ clicks: [2, 2], f: 3200, q: 8, at: 0, d: 0.9, vol: 0.7, click: 0.02 }, { f: 1047, at: 0.95, d: 2.6, vol: 0.9, partials: [[1, 1], [2, 0.45], [2.76, 0.3], [5.4, 0.12]], attack: 0.004 }],
+  // Pen writes in the register, then the rubber stamp
+  saved: [{ clicks: [45, 30], f: 4500, q: 1.5, at: 0, d: 0.35, vol: 0.25, click: 0.015 }, ...thud(0.42, 1.2)],
+  // Sewing machine running, then slowing down and stopping with a clunk
+  repairSent: [{ clicks: [22, 3], f: 2600, q: 4, at: 0, d: 1.3, vol: 0.6, fade: true }, motor(150, 40, 0, 1.3, 0.9), ...thud(1.3, 1.3)],
+  // A needle dropping on the table and bouncing
+  needleSent: [0, 0.22, 0.38, 0.49, 0.56].map((at, i) => ping(4200, at, 0.9 * 0.7 ** i, 0.5)),
+  // Sewing machine starting up and running again
+  repairFixed: [{ clicks: [4, 22], f: 2600, q: 4, at: 0, d: 1.2, vol: 0.6 }, motor(45, 150, 0, 1.0, 0.9), motor(150, 150, 1.0, 0.5, 0.7), { clicks: [22, 22], f: 2600, q: 4, at: 1.2, d: 0.4, vol: 0.4, fade: true }],
+  // Ka-ching: money earned (cash bell, coins, drawer)
+  approved: [ping(2637, 0, 1.0, 1.6), ping(3520, 0.02, 0.6, 1.4), ...glitter(31, 9, 0.35, 4200, 6400, 0.5).map((g) => ({ ...g, at: g.at + 0.12, d: 0.25, partials: METAL })), ...thud(0.05, 0.6)],
+  // A bundle of towels dropped back on the table for rework
+  returned: [{ noise: true, ft: 'lowpass', f: 1400, to: 300, q: 0.7, at: 0, d: 0.45, attack: 0.03, vol: 1.6 }, ...thud(0.08, 1.0), { f: 520, to: 330, glide: 0.5, at: 0.2, d: 0.8, vol: 0.5, wave: 'triangle' }],
+  // Stool rolling across, then the other machine switching on
+  machineChanged: [{ noise: true, ft: 'lowpass', f: 380, q: 1, at: 0, d: 0.7, attack: 0.08, vol: 2.0, trem: [14, 0.8], pan: -1, panTo: 1 }, motor(50, 150, 0.7, 0.6, 0.8), { clicks: [5, 22], f: 2600, q: 4, at: 0.7, d: 0.7, vol: 0.5, fade: true }],
+  // The mill hooter at 6 PM
+  afterHours: [{ f: 440, to: 523, glide: 0.35, at: 0, d: 2.6, hold: 1.6, attack: 0.25, vol: 0.8, wave: 'sawtooth', lp: 1600, vib: [5, 4], partials: [[1, 1], [1.5, 0.4]] }],
+  // Light switch off and the floor going quiet
+  shiftEnded: [{ clicks: [12, 12], f: 2200, q: 6, at: 0, d: 0.16, vol: 0.9, click: 0.012 }, motor(220, 40, 0.15, 1.6, 0.7), { f: 784, at: 0.3, d: 2.4, vol: 0.4, partials: [[1, 1], [2, 0.4], [2.76, 0.25]] }],
+  // Supervisor: a jammed machine grinding, and spanners clanking
+  newRepair: [motor(95, 85, 0, 1.6, 1.0), { f: 95, at: 0, d: 1.6, vol: 0.4, wave: 'square', lp: 700, vib: [11, 18] }, { clicks: [38, 30], f: 3600, q: 2, at: 0, d: 1.4, vol: 0.35, fade: true },
+    ping(1250, 0.15, 1.0, 0.5), ping(1180, 0.55, 0.9, 0.5), ping(1320, 0.95, 1.0, 0.6)],
+  // Supervisor: a needle snapping
+  newNeedle: [{ clicks: [1, 1], f: 6000, q: 1, at: 0, d: 0.05, vol: 1.6, click: 0.006 }, ping(4600, 0.03, 0.9, 0.9), ping(4600, 0.25, 0.4, 0.4)],
+};
+
+export const STYLE_NAMES = ['factory', 'modern', 'nature', 'bell', 'glass', 'musicbox', 'temple', 'vibraphone', 'kalimba', 'marimba', 'steeldrum', 'off'];
 export const SOUND_KEY = 'towelpro.sound.v1';
 
 // The chosen style is kept on this device (shared by tailor and supervisor modes).
 export function getStyle() {
-  try { const v = JSON.parse(localStorage.getItem(SOUND_KEY))?.style; return STYLE_NAMES.includes(v) ? v : 'modern'; } catch { return 'modern'; }
+  try { const v = JSON.parse(localStorage.getItem(SOUND_KEY))?.style; return STYLE_NAMES.includes(v) ? v : 'factory'; } catch { return 'factory'; }
 }
 export function setStyle(style) {
   try { localStorage.setItem(SOUND_KEY, JSON.stringify({ style })); } catch { /* storage blocked */ }
@@ -152,6 +187,7 @@ function playDesign(ac, voices) {
     const peak = 0.14 * (v.vol ?? 0.5);
     amp.gain.setValueAtTime(0.0001, start);
     amp.gain.exponentialRampToValueAtTime(peak, start + attack);
+    if (v.hold) amp.gain.setValueAtTime(peak, start + v.hold); // stays loud, like a hooter, then fades
     amp.gain.exponentialRampToValueAtTime(0.0001, end);
     let node = amp;
     if (ac.createStereoPanner && (v.pan != null)) {
@@ -169,16 +205,39 @@ function playDesign(ac, voices) {
     }
     node.connect(out); node.connect(wet);
     const stopAt = end + 0.05;
+    if (v.clicks) { // a train of short clicks whose speed changes: a sewing machine's needle, a clock, a pen
+      amp.gain.cancelScheduledValues(start); amp.gain.setValueAtTime(1, start);
+      let t = 0;
+      while (t < v.d) {
+        const k = t / v.d;
+        const rate = v.clicks[0] + (v.clicks[1] - v.clicks[0]) * k;
+        const vol = peak * (v.fade ? 1 - k * 0.8 : 1) * 4;
+        const src = ac.createBufferSource(); src.buffer = noise(ac);
+        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = v.f; bp.Q.value = v.q ?? 3;
+        const g = ac.createGain();
+        const at = start + t;
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + (v.click ?? 0.025));
+        src.connect(bp).connect(g).connect(amp); src.start(at, Math.random() * 0.5); src.stop(at + 0.06);
+        t += 1 / Math.max(rate, 0.5);
+      }
+      continue;
+    }
     if (v.noise) {
       const src = ac.createBufferSource(); src.buffer = noise(ac); src.loop = true;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = v.q ?? 2;
+      const bp = ac.createBiquadFilter(); bp.type = v.ft ?? 'bandpass'; bp.Q.value = v.q ?? 2;
       bp.frequency.setValueAtTime(v.f, start);
       if (v.to) bp.frequency.exponentialRampToValueAtTime(v.to, end);
       src.connect(bp).connect(amp); src.start(start); src.stop(stopAt);
       continue;
     }
+    let into = amp;
+    if (v.lp) { // muffle: a motor or hooter heard across the floor
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = v.lp; lp.Q.value = 0.8;
+      lp.connect(amp); into = lp;
+    }
     for (const [ratio, a] of v.partials ?? [[1, 1]]) {
       const o = ac.createOscillator(); const g = ac.createGain();
+      if (v.wave) o.type = v.wave;
       g.gain.value = a;
       o.frequency.setValueAtTime(v.f * ratio, start);
       if (v.to) o.frequency.exponentialRampToValueAtTime(v.to * ratio, start + (v.glide ?? v.d));
@@ -187,7 +246,7 @@ function playDesign(ac, voices) {
         lfo.frequency.value = v.vib[0]; depth.gain.value = v.vib[1] * ratio;
         lfo.connect(depth).connect(o.frequency); lfo.start(start); lfo.stop(stopAt);
       }
-      o.connect(g).connect(amp); o.start(start); o.stop(stopAt);
+      o.connect(g).connect(into); o.start(start); o.stop(stopAt);
     }
   }
 }
