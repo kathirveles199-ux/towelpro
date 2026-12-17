@@ -5,6 +5,9 @@ import { dueSlots, runningSlot, formatTime } from './rules.js';
 import { t } from './i18n.js';
 import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, subscribe } from '../shared/bus.js';
 import { play, tailorEventSounds } from '../shared/sounds.js';
+import { machineAt, todaysMoves } from '../shared/machines.js';
+import ShiftInfo from '../shared/ShiftInfo.jsx';
+import SoundPicker from '../shared/SoundPicker.jsx';
 import { SAMPLE_TAILORS, ACTIVE_JOB_ORDER } from './sampleData.js';
 import SignIn from './SignIn.jsx';
 import Home from './Home.jsx';
@@ -37,7 +40,14 @@ export default function App() {
 
   // Approvals and repair fixes from supervisor mode on this device.
   useEffect(() => {
-    const apply = (sup) => { if (sup) rawDispatch({ type: 'APPLY_SUPERVISOR', overlay: sup, now: clockNow(readJSON(TAILOR_KEY)?.clock ?? null) }); };
+    const apply = (sup) => {
+      if (!sup) return;
+      const me = readJSON(TAILOR_KEY);
+      const at = clockNow(me?.clock ?? null);
+      const home = SAMPLE_TAILORS.find((x) => x.id === me?.tailorId);
+      const machine = home ? machineAt(home.id, home.machine, todaysMoves(sup.moves, at), at) : null;
+      rawDispatch({ type: 'APPLY_SUPERVISOR', overlay: sup, machine, homeMachine: home?.machine, now: at });
+    };
     apply(readJSON(SUPERVISOR_KEY));
     return subscribe(SUPERVISOR_KEY, apply);
   }, []);
@@ -74,8 +84,9 @@ export default function App() {
       <header className="tp-top">
         <div className="tp-who">
           <strong>{tailor.name}</strong>
-          <span>{tr('machine')} {tailor.machine} · {tr('bill')} {ACTIVE_JOB_ORDER.billNo}</span>
+          <span>{tr('machine')} {state.machine ?? tailor.machine} · {tr('bill')} {ACTIVE_JOB_ORDER.billNo}</span>
         </div>
+        <ShiftInfo tr={tr} lang={lang} now={now} />
         {clock && <span className="tp-demo-time" title={tr('demoTime')}>{formatTime(now)}</span>}
         <button className="tp-ghost" onClick={() => dispatch({ type: 'SET_LANG', lang: lang === 'en' ? 'ta' : 'en' })}
           aria-label="Language / மொழி">
@@ -91,6 +102,7 @@ export default function App() {
           ? <Home ctx={ctx} state={state} now={now} dispatch={dispatch} job={ACTIVE_JOB_ORDER}
               onOpenSheet={() => setSheetOpen(true)} />
           : <MyWork ctx={ctx} state={state} now={now} job={ACTIVE_JOB_ORDER} />}
+        <SoundPicker lang={lang} />
         <DemoPanel ctx={ctx} state={state} dispatch={rawDispatch} now={now} />
       </main>
 

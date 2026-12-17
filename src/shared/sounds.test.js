@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PATTERNS, tailorEventSounds } from './sounds.js';
+import { SOUNDS, tailorEventSounds } from './sounds.js';
 import { reducer, initialState } from '../tailor/state.js';
 import { rateFor } from '../tailor/rules.js';
 import { ACTIVE_JOB_ORDER as job } from '../tailor/sampleData.js';
@@ -9,8 +9,24 @@ const line = { itemId: 'i1', stitch: '1/2', colour: 'White', qty: '30', ratePais
 const step = (s, a) => { const n = reducer(s, a); return [n, tailorEventSounds(s, n)]; };
 
 describe('event sounds', () => {
+  it('machine change plays its own sound and ends the repair wait', () => {
+    let s = reducer({ ...initialState, tailorId: 'T07' }, { type: 'START_SHIFT', now: at(10) });
+    s = reducer(s, { type: 'RAISE_ALERT', kind: 'repair', now: at(10, 10) });
+    expect(s.shift.pause?.reason).toBe('repair');
+    const same = reducer(s, { type: 'APPLY_SUPERVISOR', overlay: {}, machine: 'M07', homeMachine: 'M07', now: at(10, 12) });
+    expect(same).toBe(s);
+    const [n, snd] = step(s, { type: 'APPLY_SUPERVISOR', overlay: {}, machine: 'M03', homeMachine: 'M07', now: at(10, 15) });
+    expect(snd[0]).toBe('machineChanged');
+    expect(n.machine).toBe('M03');
+    expect(n.shift.pause).toBeNull();
+    expect(n.machineNotice).toMatchObject({ from: 'M07', to: 'M03' });
+    expect(n.alerts[0]).toMatchObject({ status: 'open', leftMachine: true });
+  });
+
   it('every event has its own, different sound', () => {
-    const shapes = Object.values(PATTERNS).map((p) => JSON.stringify(p));
+    const names = ['hourEnd', 'saved', 'repairSent', 'needleSent', 'repairFixed', 'approved', 'returned', 'machineChanged', 'afterHours', 'shiftEnded', 'newRepair', 'newNeedle'];
+    expect(Object.keys(SOUNDS).sort()).toEqual([...names].sort());
+    const shapes = Object.values(SOUNDS).map((x) => JSON.stringify(x));
     expect(new Set(shapes).size).toBe(shapes.length);
   });
 

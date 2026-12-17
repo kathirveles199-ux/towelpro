@@ -112,11 +112,14 @@ const T = {
   snd_returned: ['Some returned', 'சில திருப்பப்பட்டன'],
   snd_afterHours: ['6 PM', 'மாலை 6'],
   snd_shiftEnded: ['Shift ended', 'பணி முடிந்தது'],
+  shift: ['Shift {from} – {to}', 'பணி நேரம் {from} – {to}'],
+  machineChanged: ['Your machine is now {m}. Continue work on {m}.', 'உங்கள் இயந்திரம் இப்போது {m}. {m}-இல் வேலையைத் தொடரவும்.'],
+  snd_machineChanged: ['Machine changed', 'இயந்திரம் மாற்றம்'],
 };
 
 export function t(lang, key, vars) {
   const pair = T[key];
   let s = pair ? pair[lang === 'ta' ? 1 : 0] : key;
-  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v);
   return s;
 }

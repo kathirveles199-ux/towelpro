@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, Minus, Plus } from 'lucide-react';
+import { X, Minus, Plus, ArrowLeftRight } from 'lucide-react';
 import { pendingLines, tailorTotals, validateReturn, JOB } from './floor.js';
-import { slotLabel, stitchLabel } from '../tailor/rules.js';
+import { slotLabel, stitchLabel, formatTime } from '../tailor/rules.js';
 
 // One tailor's day, and the batch-approval form (S-06, BR-08, BR-09).
 // The supervisor ticks the bundles they have physically counted and enters returns per line.
-export default function TailorSheet({ ctx, tailor, approveMode, onApprove, onClose }) {
+export default function TailorSheet({ ctx, tailor, approveMode, onApprove, onClose, moves = [], nameOf = (id) => id, onChangeMachine = null }) {
   const { tr, lang } = ctx;
   const pending = useMemo(() => pendingLines(tailor), [tailor]);
   const [mode, setMode] = useState(approveMode && pending.length ? 'approve' : 'day');
@@ -52,6 +52,17 @@ export default function TailorSheet({ ctx, tailor, approveMode, onApprove, onClo
         <p className="tp-muted">
           {tr(`status_${tailor.status}`)} · {tr('submitted')} {tot.submitted} · {tr('approved')} {tot.approved} · {tr('returned')} {tot.returned}
         </p>
+        {onChangeMachine && (
+          <button type="button" className="tp-outline sv-change" onClick={onChangeMachine}>
+            <ArrowLeftRight size={18} aria-hidden="true" /> {tr('changeMachine')}
+          </button>
+        )}
+        {moves.length > 0 && (
+          <div className="sv-moves">
+            <b>{tr('movesToday')}</b>
+            <ul>{moves.map((m) => <li key={m.at}>{tr('movedLine', { t: formatTime(m.at), from: m.from, to: m.to, name: nameOf(m.other) })}</li>)}</ul>
+          </div>
+        )}
 
         <div className="sv-seg" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'approve'} className={mode === 'approve' ? 'on' : ''}

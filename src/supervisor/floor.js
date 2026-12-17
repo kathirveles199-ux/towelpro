@@ -1,10 +1,13 @@
 // Supervisor-mode data and rules. Pure functions: no React, no storage.
 // The floor is built from (1) invented sample tailors, generated the same way every time
 // for a given day and time, and (2) the live tailor-mode demo on this device, if any.
-// "overlay" holds the supervisor's own decisions: { approvals, fixedAlerts }.
+// "overlay" holds the supervisor's own decisions: { approvals, fixedAlerts, moves }.
+// A repair alert belongs to the MACHINE: if the supervisor moves the tailor to another machine,
+// the alert stays with the broken machine and whoever is now on it waits for the repair.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.1).
 import { ACTIVE_JOB_ORDER as JOB } from '../tailor/sampleData.js';
 import { SCHEDULE, HOUR_MS, atHour, nextClockHour, slotLabel } from '../tailor/rules.js';
+import { machineAt, machineTimeline, todaysMoves } from '../shared/machines.js';
 
 // SAMPLE ROSTER ONLY: invented names. T07 and T12 match the tailor-mode demo accounts.
 const NAMES = ['Lakshmi', 'Selvi', 'Kavitha', 'Ramesh', 'Saranya', 'Muthu', 'Geetha', 'Vijaya', 'Anitha', 'Prakash',
@@ -18,7 +21,7 @@ export const ROSTER = NAMES.map((name, i) => {
 const SAMPLE_REPAIRS = { T04: 10 * 60 + 20, T15: 11 * 60 + 40 };
 const SAMPLE_NEEDLE = { T09: 14 * 60 + 5 };
 
-export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {} });
+export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [] });
 
 function mulberry32(a) {
   return () => {
@@ -43,29 +46,53 @@ export function dayKey(t) {
 
 function overlap(a1, a2, b1, b2) { return Math.max(0, Math.min(a2, b2) - Math.max(a1, b1)); }
 
+// Sample breakdowns raised by invented tailors, with the machine they were on at the time.
+function sampleAlerts(t, now, overlay) {
+  const day = dayKey(now);
+  const midnight = atHour(now, 0);
+  const moves = overlay.moves ?? [];
+  const alerts = [];
+  for (const [kind, table] of [['repair', SAMPLE_REPAIRS], ['needle', SAMPLE_NEEDLE]]) {
+    if (table[t.id] == null) continue;
+    const at = midnight + table[t.id] * 60000;
+    if (now < at) continue;
+    const id = `AL-${t.id}-${day}-${kind}`;
+    const fixed = overlay.fixedAlerts[id];
+    alerts.push({ id, kind, at, status: fixed ? 'closed' : 'open', closedAt: fixed?.at ?? null, tailorId: t.id, machine: machineAt(t.id, t.machine, moves, at) });
+  }
+  return alerts;
+}
+
+// Repair windows of every machine: { machine, from, to }.
+function repairWindows(alerts, now) {
+  return alerts.filter((a) => a.kind === 'repair').map((a) => ({ machine: a.machine, from: a.at, to: a.closedAt ?? now }));
+}
+
+// The times a tailor could not stitch because the machine they were on was under repair.
+function blockedFor(t, now, overlay, windows) {
+  const segs = machineTimeline(t.id, t.machine, overlay.moves ?? [], atHour(now, 0), now);
+  const out = [];
+  for (const sg of segs) {
+    for (const w of windows) {
+      if (w.machine !== sg.machine) continue;
+      const from = Math.max(sg.from, w.from); const to = Math.min(sg.to, w.to);
+      if (to > from) out.push({ from, to });
+    }
+  }
+  return out;
+}
+
 // One invented tailor's day up to `now`. Same day + same time → same result.
-export function sampleTailor(t, now, overlay = emptyOverlay()) {
+// `blocked` = time windows lost to a machine under repair (worked out by buildFloor).
+export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null) {
   const day = dayKey(now);
   const r = rngFor(`${t.id}-${day}`);
   const startedAt = atHour(now, SCHEDULE.startHour) + Math.floor(r() * 20 - 8) * 60000; // 8:52 – 9:11
   const base = { ...t, live: false, startedAt, slots: [], alerts: [], pause: null };
   if (now < startedAt) return { ...base, present: false, status: 'notStarted' };
 
-  const midnight = atHour(now, 0);
-  const alerts = [];
-  let repairFrom = null; let repairTo = null;
-  if (SAMPLE_REPAIRS[t.id] != null && now >= midnight + SAMPLE_REPAIRS[t.id] * 60000) {
-    const id = `AL-${t.id}-${day}-repair`;
-    const at = midnight + SAMPLE_REPAIRS[t.id] * 60000;
-    const fixed = overlay.fixedAlerts[id];
-    alerts.push({ id, kind: 'repair', at, status: fixed ? 'closed' : 'open', closedAt: fixed?.at ?? null, tailorId: t.id, machine: t.machine });
-    repairFrom = at; repairTo = fixed?.at ?? now;
-  }
-  if (SAMPLE_NEEDLE[t.id] != null && now >= midnight + SAMPLE_NEEDLE[t.id] * 60000) {
-    const id = `AL-${t.id}-${day}-needle`;
-    const fixed = overlay.fixedAlerts[id];
-    alerts.push({ id, kind: 'needle', at: midnight + SAMPLE_NEEDLE[t.id] * 60000, status: fixed ? 'closed' : 'open', closedAt: fixed?.at ?? null, tailorId: t.id, machine: t.machine });
-  }
+  const alerts = sampleAlerts(t, now, overlay);
+  const lostTo = blocked ?? blockedFor(t, now, overlay, repairWindows(alerts, now));
 
   const dayEnd = atHour(now, SCHEDULE.endHour);
   const slots = [];
@@ -77,7 +104,7 @@ export function sampleTailor(t, now, overlay = emptyOverlay()) {
     const closed = now >= e;
     const lines = [];
     if (closed) {
-      const lost = repairFrom != null ? overlap(s, e, repairFrom, repairTo) : 0;
+      const lost = lostTo.reduce((a, w) => a + overlap(s, e, w.from, w.to), 0);
       let total = Math.round((36 + rs() * 22) * (e - s - lost) / HOUR_MS);
       const n = rs() < 0.3 && total > 10 ? 2 : 1;
       for (let k = 0; k < n; k++) {
@@ -111,7 +138,7 @@ export function liveTailor(t, tailorState, overlay = emptyOverlay()) {
   const mapLine = (l) => (l.approved == null && overlay.approvals[l.id] ? { ...l, ...overlay.approvals[l.id] } : l);
   const slots = (shift?.slots ?? []).map((s) => ({ ...s, lines: s.lines.map(mapLine) }));
   const myAlerts = alerts.map((a) => ({
-    ...a, tailorId: t.id, machine: t.machine,
+    ...a, tailorId: t.id, machine: machineAt(t.id, t.machine, overlay.moves ?? [], a.at),
     status: overlay.fixedAlerts[a.id] ? 'closed' : a.status,
   }));
   let status = 'notStarted';
@@ -129,7 +156,42 @@ export function liveTailor(t, tailorState, overlay = emptyOverlay()) {
 
 export function buildFloor(now, overlay = emptyOverlay(), tailorState = null) {
   const liveId = tailorState?.tailorId && tailorState.shift !== undefined ? tailorState.tailorId : null;
-  return ROSTER.map((t) => (t.id === liveId ? liveTailor(t, tailorState, overlay) : sampleTailor(t, now, overlay)));
+  const moves = todaysMoves(overlay.moves, now);
+  const ov = { ...overlay, moves };
+  // All repair windows on the floor, so time lost is charged to whoever was on the broken machine.
+  const windows = repairWindows(ROSTER.filter((t) => t.id !== liveId).flatMap((t) => sampleAlerts(t, now, ov)), now);
+  const floor = ROSTER.map((t) => (t.id === liveId
+    ? liveTailor(t, tailorState, ov)
+    : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows))));
+  const broken = new Set(floor.flatMap((t) => t.alerts).filter((a) => a.kind === 'repair' && a.status === 'open').map((a) => a.machine));
+  return floor.map((t) => {
+    const machine = machineAt(t.id, t.machine, moves, now);
+    let { status } = t;
+    if (t.present && !['ended', 'notStarted'].includes(status)) {
+      if (broken.has(machine)) status = 'repair';
+      else if (status === 'repair') status = 'working'; // moved off the broken machine
+    }
+    return { ...t, homeMachine: t.machine, machine, status };
+  });
+}
+
+// BR-05a: during a repair the supervisor moves the tailor to another machine.
+// The two tailors swap machines. A machine that is itself under repair cannot be chosen.
+export function changeMachine(overlay, floor, tailorId, toMachine, now, by) {
+  const a = floor.find((t) => t.id === tailorId);
+  const b = floor.find((t) => t.machine === toMachine);
+  if (!a || !b || a.id === b.id) throw new Error('Pick another machine');
+  const broken = new Set(openAlerts(floor).filter((x) => x.kind === 'repair').map((x) => x.machine));
+  if (broken.has(toMachine)) throw new Error(`${toMachine} is under repair`);
+  const move = { id: `MV-${a.id}-${now}`, at: now, by, a: { tailorId: a.id, from: a.machine, to: b.machine }, b: { tailorId: b.id, from: b.machine, to: a.machine } };
+  return { ...overlay, moves: [...(overlay.moves ?? []), move] };
+}
+
+// Today's machine changes involving one tailor, newest first.
+export function movesFor(overlay, tailorId, now) {
+  return todaysMoves(overlay.moves, now).filter((m) => (m.a.tailorId === tailorId || m.b.tailorId === tailorId))
+    .map((m) => (m.a.tailorId === tailorId ? { ...m.a, at: m.at, other: m.b.tailorId } : { ...m.b, at: m.at, other: m.a.tailorId }))
+    .reverse();
 }
 
 const linesOf = (tailor) => tailor.slots.flatMap((s) => s.lines);
@@ -179,7 +241,11 @@ export function piecesByHour(floor) {
 }
 
 export function openAlerts(floor) {
-  return floor.flatMap((t) => t.alerts.filter((a) => a.status === 'open').map((a) => ({ ...a, tailorName: t.name })))
+  const onMachine = (m) => floor.find((t) => t.machine === m);
+  return floor.flatMap((t) => t.alerts.filter((a) => a.status === 'open').map((a) => {
+    const now = onMachine(a.machine) ?? t;
+    return { ...a, raisedBy: t.id, raisedByName: t.name, tailorId: now.id, tailorName: now.name, moved: now.id !== t.id };
+  }))
     .sort((a, b) => (a.kind === b.kind ? a.at - b.at : a.kind === 'repair' ? -1 : 1));
 }
 

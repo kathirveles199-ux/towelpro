@@ -31,6 +31,24 @@ On the **same device and browser**, tailor mode and supervisor mode talk to each
 To demo: open `tailor.html` and `supervisor.html` in two tabs of the same browser.
 Across **different** phones and tablets this needs the backend (each mode will read and write through the API).
 
+
+## Machine change during a repair (BR-05a)
+When a machine breaks, the supervisor can move the tailor to another machine so they keep stitching.
+- Where: the **Change machine** button on a repair alert, or in the tailor's pop-up while their machine is under repair.
+- The supervisor taps the machine to move to. The two tailors **swap**: the other tailor moves to the broken machine and waits for the repair. There is one machine per tailor, so there are no spare machines.
+- A machine that is itself under repair cannot be picked.
+- The repair alert stays with the **broken machine**: it now shows the tailor on that machine and "Raised by …, who moved to another machine".
+- Time lost to the repair is counted against whoever was sitting at the broken machine at the time.
+- The moved tailor's phone shows the new machine number and a notice, plays a "machine changed" sound, and their repair pause ends.
+- The tailor's pop-up lists today's machine changes.
+- To confirm with the client: whether the tailor who moved onto the broken machine should be paused on their phone too (for now they are only shown as "Repair" on the supervisor's map).
+
+## Date and shift
+Both modes show today's date and the shift (9 AM – 6 PM) at the top. On phones they sit on a second line.
+
+## Sound
+The locked Factory floor set (see tailor-mode.md). A Sound on / off button is on the dashboard; the choice is kept on that device.
+
 ## Files
 
 | File | Purpose |

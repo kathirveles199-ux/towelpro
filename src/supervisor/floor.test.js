@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ROSTER, sampleTailor, liveTailor, buildFloor, floorStats, tailorTotals, piecesByHour, openAlerts,
-  pendingLines, validateReturn, approveBatch, fixAlert, emptyOverlay,
+  pendingLines, validateReturn, approveBatch, fixAlert, emptyOverlay, changeMachine, movesFor,
 } from './floor.js';
 import { reducer, initialState } from '../tailor/state.js';
 import { rateFor } from '../tailor/rules.js';
@@ -131,5 +131,47 @@ describe('link with tailor mode', () => {
     const overlay = fixAlert(emptyOverlay(), s.alerts[0].id, at(10, 40), 'S01');
     const once = reducer(s, { type: 'APPLY_SUPERVISOR', overlay, now: at(10, 41) });
     expect(reducer(once, { type: 'APPLY_SUPERVISOR', overlay, now: at(10, 42) })).toBe(once);
+  });
+});
+
+describe('machine change during a repair (swap)', () => {
+  const byId = (floor, id) => floor.find((t) => t.id === id);
+  const hour10 = (t) => tailorTotals(t, 10).submitted;
+
+  it('swaps the two tailors; the repair stays with the broken machine', () => {
+    const before = buildFloor(at(10, 30));
+    expect(byId(before, 'T04')).toMatchObject({ machine: 'M04', status: 'repair' });
+    const overlay = changeMachine(emptyOverlay(), before, 'T04', 'M09', at(10, 30), 'S01');
+    const after = buildFloor(at(10, 31), overlay);
+    expect(byId(after, 'T04')).toMatchObject({ machine: 'M09', homeMachine: 'M04', status: 'working' });
+    expect(byId(after, 'T09')).toMatchObject({ machine: 'M04', status: 'repair' });
+    const alert = openAlerts(after).find((a) => a.kind === 'repair' && a.machine === 'M04');
+    expect(alert).toMatchObject({ tailorId: 'T09', tailorName: 'Anitha', raisedByName: 'Ramesh', moved: true });
+    expect(floorStats(after).underRepair).toBe(1);
+    expect(movesFor(overlay, 'T04', at(11))[0]).toMatchObject({ from: 'M04', to: 'M09', other: 'T09' });
+  });
+
+  it('charges lost time to whoever was on the broken machine', () => {
+    const before = buildFloor(at(10, 30));
+    const overlay = changeMachine(emptyOverlay(), before, 'T04', 'M09', at(10, 30), 'S01');
+    const plain = buildFloor(at(12), emptyOverlay());
+    const moved = buildFloor(at(12), overlay);
+    expect(hour10(byId(moved, 'T04'))).toBeGreaterThan(hour10(byId(plain, 'T04')));
+    expect(hour10(byId(moved, 'T09'))).toBeLessThan(hour10(byId(plain, 'T09')));
+  });
+
+  it('cannot move a tailor onto another broken machine or their own', () => {
+    const floor = buildFloor(at(12));
+    expect(() => changeMachine(emptyOverlay(), floor, 'T04', 'M15', at(12), 'S01')).toThrow();
+    expect(() => changeMachine(emptyOverlay(), floor, 'T04', 'M04', at(12), 'S01')).toThrow();
+  });
+
+  it('once fixed, the machine runs again and nobody is waiting', () => {
+    const before = buildFloor(at(10, 30));
+    let overlay = changeMachine(emptyOverlay(), before, 'T04', 'M09', at(10, 30), 'S01');
+    overlay = fixAlert(overlay, 'AL-T04-20261215-repair', at(10, 50), 'S01');
+    const after = buildFloor(at(10, 55), overlay);
+    expect(byId(after, 'T09').status).not.toBe('repair');
+    expect(byId(after, 'T09').machine).toBe('M04');
   });
 });
