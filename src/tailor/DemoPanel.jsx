@@ -1,4 +1,7 @@
 import { HOUR_MS, atHour } from './rules.js';
+import { play } from '../shared/sounds.js';
+
+const SOUNDS = ['hourEnd', 'saved', 'repairSent', 'needleSent', 'repairFixed', 'approved', 'returned', 'afterHours', 'shiftEnded'];
 
 // Demo-only controls so the client can see a whole day in a few minutes.
 // Remove when the real backend and supervisor screens exist.
@@ -23,6 +26,10 @@ export default function DemoPanel({ ctx, state, dispatch, now }) {
         <button className="tp-outline" disabled={!state.clock} onClick={() => dispatch({ type: 'SKIP_CLOCK', ms: HOUR_MS, now })}>{tr('skipHour')}</button>
         <button className="tp-outline" disabled={!hasUnreviewed} onClick={() => dispatch({ type: 'SUPERVISOR_REVIEW', now })}>{tr('simApprove')}</button>
         <button className="tp-outline" disabled={!hasOpenRepair} onClick={() => dispatch({ type: 'SUPERVISOR_FIXED', now })}>{tr('simFixed')}</button>
+      </div>
+      <p className="tp-muted">{tr('hearSounds')}</p>
+      <div className="tp-demo-row tp-sounds">
+        {SOUNDS.map((k) => <button key={k} className="tp-outline" onClick={() => play(k)}>{tr(`snd_${k}`)}</button>)}
       </div>
     </details>
   );

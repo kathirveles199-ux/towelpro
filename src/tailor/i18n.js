@@ -102,6 +102,16 @@ const T = {
   readOnlyNote: ['Saved entries cannot be changed. If something is wrong, tell your supervisor.', 'சேமித்த பதிவுகளை மாற்ற முடியாது. தவறு இருந்தால் மேற்பார்வையாளரிடம் சொல்லவும்.'],
   notEnteredYet: ['Not entered yet. Use "Enter pieces" on the Home screen.', 'இன்னும் உள்ளிடவில்லை. முகப்பில் "துண்டுகளை உள்ளிடு" பயன்படுத்தவும்.'],
   noWorkHour: ['No work recorded in this hour.', 'இந்த மணியில் வேலை எதுவும் பதிவாகவில்லை.'],
+  hearSounds: ['Hear each sound:', 'ஒவ்வொரு ஒலியையும் கேளுங்கள்:'],
+  snd_hourEnd: ['Hour finished', 'மணி முடிந்தது'],
+  snd_saved: ['Hour saved', 'மணி சேமிக்கப்பட்டது'],
+  snd_repairSent: ['Repair sent', 'பழுது அனுப்பப்பட்டது'],
+  snd_needleSent: ['Needle alert', 'ஊசி எச்சரிக்கை'],
+  snd_repairFixed: ['Repair fixed', 'பழுது சரி'],
+  snd_approved: ['Approved', 'ஒப்புதல்'],
+  snd_returned: ['Some returned', 'சில திருப்பப்பட்டன'],
+  snd_afterHours: ['6 PM', 'மாலை 6'],
+  snd_shiftEnded: ['Shift ended', 'பணி முடிந்தது'],
 };
 
 export function t(lang, key, vars) {

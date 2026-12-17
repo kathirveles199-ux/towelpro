@@ -25,6 +25,14 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | My work: today's hours and earlier days | – |
 | Tamil / English switch | – |
 
+## Sounds
+Each event has its own short sound (`src/shared/sounds.js`, no sound files):
+hour finished (two rising chimes) · hour saved (short tick) · repair sent (low double buzz) · needle alert (two quick beeps) ·
+repair fixed (rising three notes) · pieces approved (bright arpeggio) · approved with returns (falling two-tone) ·
+6 PM (three soft falling notes) · shift ended (long low tone).
+Supervisor mode: new repair alert (urgent repeating tone), new needle alert (single ping), batch approved (tick).
+The demo controls have a "Hear each sound" row for showing the client.
+
 ## Files
 
 | File | Purpose |
@@ -63,5 +71,6 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 - Standard hours (9 AM–6 PM) are fixed in code for now; they will come from Settings & Masters.
 - Times use the phone's own clock. In production the server's clock should decide slot times, so a phone set to the wrong time cannot shift them.
 - If a tailor never presses End shift, the day stays open; auto-closing at a set time needs the backend.
-- Sound needs the phone volume on; some phones block sound until the page has been tapped once.
+- Sound needs the phone volume on. Phones allow sound only after the page has been tapped once; the app unlocks sound on the first tap.
+- There is no mute switch yet; it can go in Settings.
 - Bonus rules are not included (later phase).

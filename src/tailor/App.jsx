@@ -4,29 +4,13 @@ import { reducer, loadState, saveState, clockNow } from './state.js';
 import { dueSlots, runningSlot, formatTime } from './rules.js';
 import { t } from './i18n.js';
 import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, subscribe } from '../shared/bus.js';
+import { play, tailorEventSounds } from '../shared/sounds.js';
 import { SAMPLE_TAILORS, ACTIVE_JOB_ORDER } from './sampleData.js';
 import SignIn from './SignIn.jsx';
 import Home from './Home.jsx';
 import MyWork from './MyWork.jsx';
 import SlotSheet from './SlotSheet.jsx';
 import DemoPanel from './DemoPanel.jsx';
-
-function chime() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [0, 0.35].forEach((delay, i) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = i ? 880 : 660;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
-      g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + delay + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + 0.5);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + delay);
-      o.stop(ctx.currentTime + delay + 0.55);
-    });
-  } catch { /* sound not available */ }
-}
 
 export default function App() {
   const [state, rawDispatch] = useReducer(reducer, undefined, loadState);
@@ -42,6 +26,14 @@ export default function App() {
   const { tr } = ctx;
 
   useEffect(() => { saveState(state); }, [state]);
+
+  // A different sound for each event (hour finished, saved, alert sent, approved, …).
+  const prevState = useRef(null);
+  useEffect(() => {
+    const sounds = tailorEventSounds(prevState.current, state);
+    if (sounds.length) play(sounds[0]);
+    prevState.current = state;
+  }, [state]);
 
   // Approvals and repair fixes from supervisor mode on this device.
   useEffect(() => {
@@ -61,14 +53,13 @@ export default function App() {
     if (running && now >= running.endsAt) rawDispatch({ type: 'TICK', now });
   }, [now, running]);
 
-  // When a slot becomes due: chime (not for a slot ended by "End shift") and open the sheet.
+  // When a slot becomes due, open the entry sheet (the sound is played by the event-sound effect).
   const due = dueSlots(shift);
   const oldestDue = due[0];
   useEffect(() => {
     const fresh = due.filter((d) => !seenDue.current.has(d.id));
     if (fresh.length) {
       fresh.forEach((d) => seenDue.current.add(d.id));
-      if (fresh.some((d) => !d.partial)) chime();
       setSheetOpen(true);
     }
   }, [due]);
