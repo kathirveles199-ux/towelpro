@@ -55,6 +55,8 @@ Supervisor mode: new repair alert (repeats three times), new needle alert (singl
 ## Brand
 The header shows the TOWEL PRO mark (a towel square with the amber stitched hem from the sign-in screen, "TP") and the wordmark. On phones under 600px it sits at the right of the second header line. The same mark is the browser tab icon (`public/towelpro-mark.svg`); the header version is `src/shared/Brand.jsx`.
 
+The brand (logo, colours, fonts) is described in `docs/brand.md`. Since Dec 2026 the interface uses Manrope for English and Hind Madurai for Tamil, with colours from `src/shared/brand.css`.
+
 ## Files
 
 | File | Purpose |

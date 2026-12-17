@@ -1,0 +1,39 @@
+/* TOWEL PRO brand tokens: the one place brand colours and type are defined.
+   Loaded first by every portal (tailor, supervisor, and admin when it is built).
+   Brand guide: docs/brand.md. Contrast ratios are checked there (WCAG AA, 4.5:1 for text). */
+
+:root {
+  /* Primary */
+  --tp-navy: #102747;        /* Midnight Navy: headers, text, the symbol's tile */
+  --tp-blue: #1769C2;        /* Textile Blue: actions, links, active states */
+  --tp-amber: #E8A735;       /* Weave Amber: the thread; "needs attention / now". Graphic use on light grounds, never text */
+  --tp-white: #FFFFFF;
+
+  /* Secondary */
+  --tp-navy-600: #1F3D6B;    /* raised surfaces on navy; the symbol's tile on dark grounds */
+  --tp-blue-700: #12549E;    /* pressed actions */
+  --tp-blue-050: #E8F1FB;    /* selected rows, soft highlights */
+  --tp-amber-text: #8A5A0A;  /* amber-family text on light grounds (5.9:1 on white) */
+  --tp-amber-050: #FBF0DA;   /* amber soft fill */
+
+  /* Neutrals */
+  --tp-ink: #102747;         /* body text = Midnight Navy */
+  --tp-slate: #4D5A75;       /* secondary text (6.9:1 on white) */
+  --tp-mist-on-navy: #B9C6DE;/* secondary text on navy (8.7:1) */
+  --tp-line: #D6DDEA;        /* borders */
+  --tp-wash: #EEF2F8;        /* quiet fills */
+  --tp-ground: #F3F5F9;      /* page background */
+
+  /* Status */
+  --tp-ok: #1E7A4E;   --tp-ok-050: #E3F3EA;
+  --tp-bad: #B83A28;  --tp-bad-050: #FBE6E2;
+
+  /* Type. Latin: Manrope (400 body, 600 section headings and buttons, 700 headings and KPI numbers).
+     Tamil: Hind Madurai (400/600/700). The wordmark is Sora Bold, drawn as outlines in the logo files,
+     so no Sora font is loaded by the apps. */
+  --tp-font: 'Manrope', 'Hind Madurai', system-ui, sans-serif;
+  --tp-lh-body: 1.5;
+  --tp-lh-head: 1.2;
+}
+/* Tamil screens: Hind Madurai first, so Tamil text and the numbers beside it share one design. */
+:root:lang(ta) { --tp-font: 'Hind Madurai', 'Manrope', system-ui, sans-serif; --tp-lh-body: 1.55; }

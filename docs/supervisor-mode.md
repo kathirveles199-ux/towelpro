@@ -85,6 +85,8 @@ The locked Factory floor set (see tailor-mode.md). A Sound on / off button is on
 ## Brand
 The header starts with the TOWEL PRO mark and wordmark (`src/shared/Brand.jsx`); below 720px it moves to the right of the date line. On the smallest phones (360px and under) the language button shows only its icon, so the role name fits.
 
+The brand (logo, colours, fonts) is described in `docs/brand.md`.
+
 ## Files
 
 | File | Purpose |

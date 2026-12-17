@@ -17,7 +17,7 @@ import FixSheet from './FixSheet.jsx';
 import { addConsumable, editConsumable, recordReady, recordDispatch, emptyHandover } from './stage2.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import ShiftInfo from '../shared/ShiftInfo.jsx';
-import Brand from '../shared/Brand.jsx';
+import Brand, { BrandMark, Wordmark } from '../shared/Brand.jsx';
 
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
 const SUPERVISORS = [{ id: 'S01', pin: '5678', name: 'Supervisor 1' }];
@@ -198,8 +198,8 @@ function SignIn({ tr, lang, onLang, onSignIn }) {
   return (
     <div className="tp-signin">
       <div className="tp-brand">
-        <svg viewBox="0 0 120 12" aria-hidden="true" className="tp-seam"><line x1="0" y1="6" x2="120" y2="6" /></svg>
-        <h1>TOWEL PRO</h1>
+        <BrandMark size={64} onDark={false} />
+        <h1 aria-label="TOWEL PRO"><Wordmark height={22} color="var(--tp-navy)" /></h1>
         <p>{tr('signInTitle')}</p>
       </div>
       <form onSubmit={submit} className="tp-form" noValidate>
