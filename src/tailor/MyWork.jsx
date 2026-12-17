@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel } from './rules.js';
 import { SAMPLE_HISTORY } from './sampleData.js';
-import { SlotDetails } from './SlotTimeline.jsx';
+import { HourPopup } from './SlotTimeline.jsx';
 
 // "My work": today's hours (tap to see details) and earlier days.
 export default function MyWork({ ctx, state, now, job }) {
@@ -22,15 +22,18 @@ export default function MyWork({ ctx, state, now, job }) {
                 const pcs = sl.lines.reduce((s, l) => s + l.qty, 0);
                 return (
                   <li key={sl.id}>
-                    <button onClick={() => setOpen(open === sl.id ? null : sl.id)} aria-expanded={open === sl.id}>
+                    <button onClick={() => setOpen(sl.id)} aria-haspopup="dialog">
                       <span>{slotLabel(sl)}{sl.overtime ? ` · ${tr('overtime')}` : ''}</span>
                       <b>{sl.status === 'submitted' ? `${pcs} ${tr('pieces').toLowerCase()}` : tr(sl.status === 'due' ? 'due' : 'inProgress')}</b>
                     </button>
-                    {open === sl.id && <SlotDetails ctx={ctx} slot={sl} job={job} />}
                   </li>
                 );
               })}
             </ul>
+            {open && shift.slots.find((x) => x.id === open) && (() => {
+              const sl = shift.slots.find((x) => x.id === open);
+              return <HourPopup ctx={ctx} title={slotLabel(sl)} slot={sl} job={job} onClose={() => setOpen(null)} />;
+            })()}
           </>
         )}
       </section>

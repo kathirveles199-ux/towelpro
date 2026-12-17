@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutDashboard, Factory, LogOut, Languages, Bell } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, approveBatch, fixAlert, emptyOverlay, JOB } from './floor.js';
 import { clockNow } from '../tailor/state.js';
 import { formatTime } from '../tailor/rules.js';
 import { TAILOR_KEY, SUPERVISOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
+import { play } from '../shared/sounds.js';
 import Dashboard from './Dashboard.jsx';
 import Floor from './Floor.jsx';
 import TailorSheet from './TailorSheet.jsx';
@@ -49,6 +50,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, tailorState]);
   const alerts = openAlerts(floor);
+
+  // New alerts make a sound: urgent repeating tone for a repair, single ping for a needle.
+  const seenAlerts = useRef(null);
+  useEffect(() => {
+    const ids = alerts.map((a) => a.id);
+    if (seenAlerts.current) {
+      const fresh = alerts.filter((a) => !seenAlerts.current.has(a.id));
+      if (fresh.some((a) => a.kind === 'repair')) play('newRepair');
+      else if (fresh.length) play('newNeedle');
+    }
+    seenAlerts.current = new Set([...(seenAlerts.current ?? []), ...ids]);
+  }, [alerts.map((a) => a.id).join()]);
   const openTailor = floor.find((x) => x.id === openId);
 
   if (!sv.supervisorId) {
@@ -61,6 +74,7 @@ export default function App() {
     fix: (alertId) => setSv((s) => ({ ...s, ...fixAlert(s, alertId, now, s.supervisorId) })),
     approve: (tailor, entries) => {
       setSv((s) => ({ ...s, ...approveBatch(s, entries, now, s.supervisorId) }));
+      play('saved');
       const n = entries.reduce((a, e) => a + e.qty - Number(e.returned), 0);
       setToast(tr('approvedToast', { n, name: tailor.name }));
       setOpenId(null);

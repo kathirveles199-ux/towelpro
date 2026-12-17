@@ -11,7 +11,7 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | Sign in with employee ID + PIN | T-01 |
 | Hours follow the clock: 9–10, 10–11 … 5–6 (9 slots). Starting at 9:40 gives a short 9:40–10:00 slot, then 10–11. Each slot is a bead on the "seam" timeline | T-04, T-05 |
 | When a slot ends: sound plays, entry sheet opens. The next slot starts on the clock anyway; finished slots stay "due" and the app keeps asking until they are entered. A phone that slept catches up and lists every due slot | T-06, BR-04 |
-| Tap a bead to see that slot's production and maintenance | T-07 |
+| Tap any past hour to open a read-only pop-up of its production and maintenance (also from My work). Saved entries cannot be edited by the tailor. Hours not worked show "No work recorded" instead of being greyed out | T-07 |
 | Pause for breaks: the slot still ends on the clock; paused time only reduces working hours | T-08, BR-15 |
 | Repair alert pauses working time until the supervisor marks it fixed | T-09, BR-05 |
 | End shift early → the current slot closes now as a part slot → enter it → shift closes | T-10 |
@@ -24,6 +24,14 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | Warning if pieces would exceed the item's remaining balance | BR-07 (proposed) |
 | My work: today's hours and earlier days | – |
 | Tamil / English switch | – |
+
+## Sounds
+Each event has its own short sound (`src/shared/sounds.js`, no sound files):
+hour finished (two rising chimes) · hour saved (short tick) · repair sent (low double buzz) · needle alert (two quick beeps) ·
+repair fixed (rising three notes) · pieces approved (bright arpeggio) · approved with returns (falling two-tone) ·
+6 PM (three soft falling notes) · shift ended (long low tone).
+Supervisor mode: new repair alert (urgent repeating tone), new needle alert (single ping), batch approved (tick).
+The demo controls have a "Hear each sound" row for showing the client.
 
 ## Files
 
@@ -63,5 +71,6 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 - Standard hours (9 AM–6 PM) are fixed in code for now; they will come from Settings & Masters.
 - Times use the phone's own clock. In production the server's clock should decide slot times, so a phone set to the wrong time cannot shift them.
 - If a tailor never presses End shift, the day stays open; auto-closing at a set time needs the backend.
-- Sound needs the phone volume on; some phones block sound until the page has been tapped once.
+- Sound needs the phone volume on. Phones allow sound only after the page has been tapped once; the app unlocks sound on the first tap.
+- There is no mute switch yet; it can go in Settings.
 - Bonus rules are not included (later phase).
