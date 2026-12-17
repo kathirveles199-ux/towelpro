@@ -25,6 +25,25 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | My work: today's hours and earlier days | – |
 | Tamil / English switch | – |
 
+## Layout (December 2026 refinement)
+One panel style throughout: white panels with a thin border and the same 14px corners on a light blue-grey background. Navy, indigo and amber stay; green means done or OK, amber means needs entry, red means repair or returned.
+
+**Home, top to bottom**
+1. **Header (one sticky bar):** name, employee ID, machine, bill number, current time, date and shift, language, sign out. About 60px tall; on phones under 400px the time and shift go on a second line (about 82px). Content is never hidden under it.
+2. **Production panel:** an amber band at the top when an hour still needs pieces ("9:38 am – 10:00 am – pieces not entered" + **Enter pieces**); the running hour with a coloured top band (indigo = working, slate = break, red = repair, brown = overtime), the large countdown, a progress bar, and **Pause / Resume** and **Repair** buttons (58px tall). After 6 PM the same panel offers **Add overtime hour / End shift**.
+3. **Today's hours** (inside the production panel): one cell per clock hour plus overtime hours. Entered = indigo with the piece count · Now = amber outline that fills as the hour passes · Paused = slate outline with a pause sign · **Missed** = amber with a warning sign (finished, pieces not entered; tap it to see, use Enter pieces to fill it) · Later = dashed · a past hour with no work shows "–". A **red strip** along the bottom marks an hour in which a repair stopped work. A small legend explains the colours. All 9 hours fit on a 320px phone; with overtime the row scrolls sideways and keeps the current hour in view.
+4. **Machine & alerts:** open issues first, each as a coloured row: repair requested (red, with the time the supervisor was notified), needle change requested (amber), machine changed (amber, can be dismissed). "No open issues. Machine running." in green when all is well. Below: needle, thread and oil logging.
+5. **Today's total:** stitched, approved, returned and net in one strip; zero figures show in a quieter grey, and a line explains that figures appear after the first hour. Rates per piece sit underneath.
+6. **End shift**, sound on/off, and the demo controls at the end.
+
+**My work**
+1. **Needs your attention:** hours still to enter (with an **Enter pieces** button), pieces returned today, and pieces waiting for approval; or "Nothing pending".
+2. **Job order:** bill, customer, due date, the items with colours, and the rate for each stitch size.
+3. **Today:** net pieces and hours, then each hour with a status tag (Missed, In progress, Waiting approval, Approved, N returned); tap for the read-only details.
+4. **Earlier days** (sample data).
+
+The **My work** tab shows an amber number when hours are waiting to be entered.
+
 ## Sounds
 Each event has its own short tune (`src/shared/sounds.js`, no sound files). Notes ring on and fade slowly, in a high register that carries over machine noise:
 hour finished (three rising notes) · hour saved (one clear note) · repair sent (falling twice) · needle alert (two quick high notes) ·
@@ -42,24 +61,26 @@ Supervisor mode: new repair alert (repeats three times), new needle alert (singl
 | `src/tailor/state.js` | Every tailor action (start, pause, repair, save slot, add overtime, end shift) as one reducer, plus the demo clock. Each action becomes an API call later. |
 | `src/tailor/sampleData.js` | Invented tailors, job order and history. Sample data only. |
 | `src/tailor/i18n.js` | English and Tamil wording. **Tamil needs review by the client.** |
-| `src/tailor/App.jsx` | Shell: header, tabs, clock tick, hour-end sound. |
-| `src/tailor/Home.jsx` | Hour block, totals, maintenance, rates, shift summary. |
-| `src/tailor/SlotTimeline.jsx` | The slot beads (9 standard + overtime) and slot details. |
+| `src/tailor/App.jsx` | Shell: compact header, tabs (with the missed-hours badge), clock tick, event sounds. |
+| `src/tailor/Home.jsx` | Production panel, machine & alerts, today's total with rates, shift summary. |
+| `src/tailor/SlotTimeline.jsx` | Today's hours strip with its six states and legend, and the read-only hour details. |
 | `src/tailor/SlotSheet.jsx` | The entry form for a finished slot, with validation. |
-| `src/tailor/MyWork.jsx` | Today's hours and earlier days (shown as a list so it fits small phones). |
+| `src/tailor/MyWork.jsx` | Needs your attention, job order, today's hours with status tags, earlier days. |
+| `src/tailor/tailor-mode.css` | Tailor-only layout (loaded only by `tailor.html`, every rule under `.tm`, so supervisor mode is unaffected). |
 | `src/tailor/DemoPanel.jsx` | Demo-only: a demo day starting 9:38 AM where 1 hour = 1 minute, skip ahead 1 hour, simulate supervisor approval and repair fix. Remove once supervisor mode exists. |
-| `src/tailor/rules.test.js` | 22 automated tests for the rules and the workflow. Run `npm test`. |
+| `src/tailor/rules.test.js` | 24 automated tests for the rules and the workflow (incl. the hour states). Run `npm test`. |
 
 ## How it was tested
 - `npm test`: 22 tests pass (clock slots incl. late/early start, catch-up after sleep, 9-slot day, overtime, pauses across the hour, repair, every stitch on every item, stitch-to-rate mapping, balance warning, end shift, earnings, demo clock).
 - Full demo day walked through in the browser: 9:38 start → slots on the clock → catch-up → 6 PM overtime prompt → overtime hour → end shift → summary. No console errors.
 - `npm run build` succeeds.
 - Walked through sign-in → start → hour end → entry → approval → repair → end shift → My work in a 390px-wide phone browser, in English and Tamil; no console errors.
+- December 2026 refinement: `npm run build` succeeds; `npm test` 56 pass. Walked through at 320px Tamil, 360px English, 390px English, 412px Tamil, 844×390 landscape and 1280×800: start → timer counts down → pause (slate band, paused cell) → resume → repair (red band, red alert row) → supervisor marks fixed (cleared) → hour ends → entry sheet opens → closed it → hour shows **Missed** with the red repair strip and the My work badge → entered 42 pieces → approved 40 / returned 2 → My work shows the returned pieces and tags. Supervisor page in the same browser saw the live repair, marked it fixed, saw the entry and approved it; the tailor screen updated. No sideways overflow, header never covers content, the last panel always ends above the tab bar, no console errors.
 - Responsive check (automated, no sideways overflow): 320px and 360px phones, phone landscape (844×390), tablet (768×1024), desktop (1280×800). Every screen also checked in Tamil at 320px, the hardest case.
 
-## Layout
+## Responsive rules
 - Mobile-first single column, max 560px wide and centred on larger screens; the header spans the full width.
-- Below 380px: totals become 2 × 2 and the entry form stacks one field per row.
+- Below 400px the header's time and shift go on a second line; below 360px the Pause/Repair icons sit above their words and the hour cells narrow so all 9 still fit; at 360px and below the totals strip becomes 2 × 2.
 - Phone landscape: header stops sticking and the tab bar shrinks, to free up height.
 - Buttons wrap their labels instead of overflowing (Tamil labels are longer).
 - Font: Hind Madurai (Tamil + Latin, full-height numbers), bundled with the app so it works without internet.
@@ -74,3 +95,4 @@ Supervisor mode: new repair alert (repeats three times), new needle alert (singl
 - Sound needs the phone volume on. Phones allow sound only after the page has been tapped once; the app unlocks sound on the first tap.
 - There is no mute switch yet; it can go in Settings.
 - Bonus rules are not included (later phase).
+- **Not built (by decision, Dec 2026):** messages from the supervisor to a tailor ("supervisor instructions"), and a rework flow in which the tailor marks returned pieces as reworked and sends them back for approval. Returned pieces are shown, with the note to rework them and hand them to the supervisor.

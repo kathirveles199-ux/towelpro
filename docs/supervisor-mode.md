@@ -1,13 +1,13 @@
-# Supervisor mode – stage 1 (front end with sample data)
+# Supervisor mode – stages 1 and 2 (front end with sample data)
 
 **Status:** working front end for client review. **Not** connected to a server or database yet.
 Open `supervisor.html` (in development: `npm run dev`, then `/supervisor.html`).
 Demo sign-in: `S01` / `5678` (sample account only).
 
 **Stage 1:** Dashboard and Production Floor, with batch approval and alerts.
-**Stage 2 (next):** Machine Management, Employee Development, Production Handover.
+**Stage 2 (done):** Machine Management, Employee Development, Production Handover. All 5 supervisor tabs now exist.
 
-## What it does (rule IDs from "TOWEL PRO – Requirements & Workflow" v1.1)
+## What it does (rule IDs from "TOWEL PRO – Requirements & Workflow" v1.2)
 
 | Screen / behaviour | Rules |
 |---|---|
@@ -21,6 +21,39 @@ Demo sign-in: `S01` / `5678` (sample account only).
 | **Count & approve**: tick the bundles counted, enter returns **per entry line**; approved = stitched − returned | S-06, BR-08, BR-09 |
 | Tap a tailor to see their day slot by slot | S-04 |
 | Tamil / English switch; built for tablets and phones | – |
+
+## Stage 2 screens
+
+### Machines tab – Machine Management (S-08 to S-10)
+| Screen / behaviour | Rules |
+|---|---|
+| Period: Today, Last 7 days, Last 30 days. Totals: material cost, service cost, repairs, downtime | S-08 |
+| One row per machine M01–M20: status, **assigned to** (who is on it now, after any machine change), material cost, service cost | S-08 |
+| **Material cost** = thread (kg), needles and oil used on that machine × prices set by the admin. The supervisor sees the total only; the thread/needle split is for the admin | S-08, A-06 |
+| **Service cost** is entered by the supervisor when marking a repair fixed: an optional rupee amount (mechanic, parts) and a short note. Empty = no charge | S-08, BR-05 |
+| Tap a machine: quantities used, history of consumables and repairs (downtime, cost, note) | S-08 |
+| **Add consumable**: thread (kg, up to 2 decimals, max 5 kg at once), needles or oil (whole numbers, max 20 at once) | S-09 |
+| **Edit** any entry, including a tailor's. The correction shows who changed it, when, and the original figure | S-09, BR-12, BR-13 |
+| A machine under repair shows **Change machine** and **Mark fixed** in its pop-up | S-10 |
+
+### Team tab – Employee Development (S-11, S-12)
+| Screen / behaviour | Rules |
+|---|---|
+| Filters: Today / Last 3 days / Last 7 days, bill number, customer | S-11 |
+| One row per tailor, **most approved pieces first** (client's choice). Shows approved, submitted, return % (quality), pieces per working hour (speed), days worked | S-12 |
+| Return % of 3% or more is shown in red | S-12 |
+| Tap a tailor: day-by-day table with bill number, submitted, approved, returned, and pieces still awaiting approval | S-12 |
+| Pieces per hour = approved pieces ÷ hours in finished slots | S-12 |
+
+### Handover tab – Production Handover (S-13 to S-15)
+| Screen / behaviour | Rules |
+|---|---|
+| Choose the job order (bill). Flow: **Arrival** (pieces, date received) → **Stitching** (stitched, approved) → **To complete** (ordered − approved) → **Ready to dispatch** → **Dispatched** | S-13 |
+| Item table: ordered, stitched, approved, to complete, ready, dispatched, per job order item | S-13 |
+| **Mark ready to dispatch**, counted **per item** (client's choice), after finishing and packing. Cannot exceed approved pieces not yet marked ready | S-14, BR-10 |
+| **Record dispatch**: date (not in the future), **received by** (name, required), pieces per item. Partial dispatch allowed; cannot exceed pieces ready and not yet sent | S-15, BR-11 |
+| When every piece is dispatched the job order shows **complete** | BR-11 |
+| Dispatch and "marked ready" history with who recorded it | S-15, BR-13 |
 
 ## Link with tailor mode (demo only)
 On the **same device and browser**, tailor mode and supervisor mode talk to each other:
@@ -60,18 +93,30 @@ The locked Factory floor set (see tailor-mode.md). A Sound on / off button is on
 | `src/supervisor/Dashboard.jsx` | Alerts, cards, machine map, pieces by hour, job order. |
 | `src/supervisor/Floor.jsx` | Hour filter and machine cards. |
 | `src/supervisor/TailorSheet.jsx` | A tailor's day and the count-and-approve form. |
+| `src/supervisor/stage2.js` | Stage 2 rules as plain functions: consumables, corrections, costs, repairs, team history, handover flow, ready and dispatch checks. Sample prices, earlier job orders and earlier figures live here. |
+| `src/supervisor/stage2.test.js` | 10 automated tests for stage 2. |
+| `src/supervisor/Machines.jsx` | Machines tab and the machine pop-up. |
+| `src/supervisor/Team.jsx` | Team tab. |
+| `src/supervisor/Handover.jsx` | Handover tab with the ready and dispatch forms. |
+| `src/supervisor/FixSheet.jsx` | Mark fixed, with service cost and note. |
+| `src/supervisor/Sheet.jsx` | Shared pop-up frame. |
+| `src/supervisor/MachinePicker.jsx` | Machine change (swap). |
 | `src/supervisor/i18n.js` | English and Tamil wording. **Tamil needs review by the client.** |
 | `src/supervisor/supervisor.css` | Supervisor layout (builds on the tailor styles). |
 | `src/shared/bus.js` | The demo link between the two modes (browser storage). Replaced by the API later. |
 
 ## How it was tested
-- `npm test`: 36 tests pass (22 tailor + 14 supervisor).
+- `npm test`: 54 tests pass (tailor, supervisor, machine change, sounds, stage 2).
+- Stage 2 walkthrough at 390px English, 320px Tamil and 1280px laptop: marked a repair fixed with ₹450.50 and a note (a 3-decimal amount was refused); the cost showed on the machine row; added 2 needles (25 was refused); corrected it to 3 and the correction showed who, when and the original 2; filtered the team by bill 2476 and opened a tailor's day-by-day table; marked 300 pieces ready (empty and too-many were refused); recorded a dispatch of 500 to Ravi (missing name was refused); the earlier bill showed complete; everything stayed after a page reload. No console errors, no sideways scrolling of the page (the item table scrolls inside its box on phones).
 - Two pages in one browser: the tailor entered pieces and raised a repair; the supervisor saw it live, approved 158 of 160 with 2 returned and marked the repair fixed; the tailor's screen updated and the repair pause ended. No console errors.
 - Screen sizes: 320px and 390px phones (English and Tamil), 768px and 1024px tablets. No sideways scrolling (the hour filter scrolls within its own row by design).
 
 ## Known limitations
 - 19 tailors are **sample data**, generated the same way every time for a given day and time. Before 9 AM nobody is present; after 6 PM everyone shows "Shift over".
 - The link between modes works only on one device; real multi-device use needs the backend.
-- Reassigning a tailor to a spare machine, machine costs and consumables come in stage 2 (Machine Management).
+- Prices for thread, needles and oil are **sample prices**; the admin will set them (A-06).
+- Earlier days (consumables, repairs, team history, earlier approvals, ready and dispatches, bill 2476) are **sample data**. Sample days include Sundays; real data will show only days worked.
+- Corrections to ready-to-dispatch and dispatch records (undo, edit) are not built yet; they come with the backend audit log (BR-13).
+- Machine costs over a period use today's machine assignment for "assigned to"; the backend will keep the full history.
 - Approvals cannot be undone yet; a correction flow with a reason (BR-13) comes with the backend audit log.
 - "To approve" counts can be large in the demo because sample tailors leave the last two hours uncounted.

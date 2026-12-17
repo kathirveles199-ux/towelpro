@@ -35,7 +35,7 @@ export default function Dashboard({ ctx, floor, alerts, now, actions }) {
                       <ArrowLeftRight size={16} aria-hidden="true" /> {tr('changeMachine')}
                     </button>
                   )}
-                  <button className="tp-outline" onClick={() => actions.fix(a.id)}>{a.kind === 'repair' ? tr('markFixed') : tr('markDone')}</button>
+                  <button className="tp-outline" onClick={() => (a.kind === 'repair' ? actions.askFix(a) : actions.fix(a.id))}>{a.kind === 'repair' ? tr('markFixed') : tr('markDone')}</button>
                 </div>
               </li>
             ))}

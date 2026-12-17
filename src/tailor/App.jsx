@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { House, ClipboardList, LogOut, Languages } from 'lucide-react';
 import { reducer, loadState, saveState, clockNow } from './state.js';
-import { dueSlots, runningSlot, formatTime } from './rules.js';
+import { dueSlots, runningSlot, formatTime, atHour, SCHEDULE } from './rules.js';
 import { t } from './i18n.js';
 import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, subscribe } from '../shared/bus.js';
 import { play, tailorEventSounds } from '../shared/sounds.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
-import ShiftInfo from '../shared/ShiftInfo.jsx';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import { SAMPLE_TAILORS, ACTIVE_JOB_ORDER } from './sampleData.js';
 import SignIn from './SignIn.jsx';
@@ -79,39 +78,49 @@ export default function App() {
       onSignIn={(id) => dispatch({ type: 'SIGN_IN', tailorId: id })} />;
   }
 
+  const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
+  const hourTxt = (h) => new Date(atHour(now, h)).toLocaleTimeString(loc, { hour: 'numeric', hour12: true });
+  const dateTxt = new Date(now).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
+
   return (
-    <div className="tp-app">
-      <header className="tp-top">
-        <div className="tp-who">
-          <strong>{tailor.name}</strong>
-          <span>{tr('machine')} {state.machine ?? tailor.machine} · {tr('bill')} {ACTIVE_JOB_ORDER.billNo}</span>
+    <div className="tp-app tm">
+      {/* A. Employee information: one compact sticky bar. */}
+      <header className="tm-top">
+        <div className="tm-top-in">
+          <div className="tm-who">
+            <strong>{tailor.name} <span className="tm-emp" aria-label={`${tr('idLabel')} ${tailor.id}`}>{tailor.id}</span></strong>
+            <span>{tr('machine')} <b>{state.machine ?? tailor.machine}</b> · {tr('bill')} <b>{ACTIVE_JOB_ORDER.billNo}</b></span>
+          </div>
+          <div className="tm-now">
+            <b>{formatTime(now)}{clock && <i className="tm-demo" title={tr('demoTime')}>demo</i>}</b>
+            <span>{dateTxt} · {tr('shift', { from: hourTxt(SCHEDULE.startHour), to: hourTxt(SCHEDULE.endHour) })}</span>
+          </div>
+          <div className="tm-top-btns">
+            <button className="tm-top-btn" onClick={() => dispatch({ type: 'SET_LANG', lang: lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
+              <Languages size={18} aria-hidden="true" /><span>{lang === 'en' ? 'தமிழ்' : 'EN'}</span>
+            </button>
+            <button className="tm-top-btn" onClick={() => dispatch({ type: 'SIGN_OUT' })} aria-label={tr('signOut')}>
+              <LogOut size={18} aria-hidden="true" />
+            </button>
+          </div>
         </div>
-        <ShiftInfo tr={tr} lang={lang} now={now} />
-        {clock && <span className="tp-demo-time" title={tr('demoTime')}>{formatTime(now)}</span>}
-        <button className="tp-ghost" onClick={() => dispatch({ type: 'SET_LANG', lang: lang === 'en' ? 'ta' : 'en' })}
-          aria-label="Language / மொழி">
-          <Languages size={18} aria-hidden="true" /> {lang === 'en' ? 'தமிழ்' : 'English'}
-        </button>
-        <button className="tp-ghost tp-icon" onClick={() => dispatch({ type: 'SIGN_OUT' })} aria-label={tr('signOut')}>
-          <LogOut size={18} aria-hidden="true" />
-        </button>
       </header>
 
-      <main className="tp-main">
+      <main className="tp-main tm-main">
         {tab === 'home'
           ? <Home ctx={ctx} state={state} now={now} dispatch={dispatch} job={ACTIVE_JOB_ORDER}
               onOpenSheet={() => setSheetOpen(true)} />
-          : <MyWork ctx={ctx} state={state} now={now} job={ACTIVE_JOB_ORDER} />}
+          : <MyWork ctx={ctx} state={state} now={now} job={ACTIVE_JOB_ORDER} onOpenSheet={() => setSheetOpen(true)} />}
         <SoundPicker lang={lang} />
         <DemoPanel ctx={ctx} state={state} dispatch={rawDispatch} now={now} />
       </main>
 
-      <nav className="tp-tabs" aria-label="Tabs">
+      <nav className="tp-tabs tm-tabs" aria-label="Tabs">
         <button className={tab === 'home' ? 'on' : ''} onClick={() => setTab('home')} aria-current={tab === 'home'}>
           <House size={22} aria-hidden="true" /> {tr('home')}
         </button>
         <button className={tab === 'work' ? 'on' : ''} onClick={() => setTab('work')} aria-current={tab === 'work'}>
-          <ClipboardList size={22} aria-hidden="true" /> {tr('myWork')}
+          <span className="tm-tab-ico"><ClipboardList size={22} aria-hidden="true" />{due.length > 0 && <i className="tm-badge">{due.length}</i>}</span> {tr('myWork')}
         </button>
       </nav>
 

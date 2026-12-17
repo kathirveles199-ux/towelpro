@@ -21,7 +21,7 @@ export const ROSTER = NAMES.map((name, i) => {
 const SAMPLE_REPAIRS = { T04: 10 * 60 + 20, T15: 11 * 60 + 40 };
 const SAMPLE_NEEDLE = { T09: 14 * 60 + 5 };
 
-export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [] });
+export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {} });
 
 function mulberry32(a) {
   return () => {
@@ -273,8 +273,10 @@ export function approveBatch(overlay, entries, now, by) {
   return { ...overlay, approvals };
 }
 
-export function fixAlert(overlay, alertId, now, by) {
-  return { ...overlay, fixedAlerts: { ...overlay.fixedAlerts, [alertId]: { at: now, by } } };
+// BR-05: only the supervisor marks a repair done. For a repair the supervisor may add the
+// service cost (mechanic charge, parts) in paise and a short note (S-08).
+export function fixAlert(overlay, alertId, now, by, { costPaise = 0, note = '' } = {}) {
+  return { ...overlay, fixedAlerts: { ...overlay.fixedAlerts, [alertId]: { at: now, by, costPaise, note: note.trim() } } };
 }
 
 // Active job order progress: earlier days (sample) + today's pieces on the floor.

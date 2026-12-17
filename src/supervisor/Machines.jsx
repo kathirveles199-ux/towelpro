@@ -1,0 +1,158 @@
+import { useState } from 'react';
+import { Wrench, Cylinder, Scissors, Droplet, ArrowLeftRight, Pencil } from 'lucide-react';
+import Sheet from './Sheet.jsx';
+import { machineTable, validateAmount } from './stage2.js';
+import { formatRupees, formatTime, formatDuration } from '../tailor/rules.js';
+
+const KINDS = [['thread', Cylinder], ['needle', Scissors], ['oil', Droplet]];
+const PERIODS = ['today', 'd7', 'd30'];
+
+// Machine Management (S-08 to S-10): every machine with status, who is on it, material and service cost.
+export default function Machines({ ctx, floor, now, overlay, alerts, actions }) {
+  const { tr, lang } = ctx;
+  const [period, setPeriod] = useState('today');
+  const [openM, setOpenM] = useState(null);
+  const rows = machineTable(floor, now, period, overlay);
+  const money = (p) => formatRupees(p, lang);
+  const total = (k) => rows.reduce((a, r) => a + r[k], 0);
+  const open = rows.find((r) => r.machine === openM);
+
+  return (
+    <>
+      <section className="tp-section">
+        <h2>{tr('machineMgmt')}</h2>
+        <div className="sv-chips" role="group" aria-label={tr('history')}>
+          {PERIODS.map((p) => <button key={p} className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{tr(`p_${p}`)}</button>)}
+        </div>
+        <dl className="sv-sum sv-sum4">
+          <div><dt>{tr('materialCost')}</dt><dd>{money(total('materialPaise'))}</dd></div>
+          <div><dt>{tr('serviceCost')}</dt><dd>{money(total('servicePaise'))}</dd></div>
+          <div><dt>{tr('repairs')}</dt><dd>{rows.reduce((a, r) => a + r.repairs.length, 0)}</dd></div>
+          <div><dt>{tr('downtime')}</dt><dd>{formatDuration(total('downtimeMs'), lang)}</dd></div>
+        </dl>
+        <p className="tp-muted sv-small">{tr('materialHelp')} {tr('samplePrices')}</p>
+      </section>
+
+      <section className="tp-section">
+        <div className="sv-mtable" role="table" aria-label={tr('machineMgmt')}>
+          <div className="sv-mrow sv-mhead" role="row">
+            <span role="columnheader">{tr('machineCol')}</span><span role="columnheader">{tr('assignedTo')}</span>
+            <span role="columnheader">{tr('materialCost')}</span><span role="columnheader">{tr('serviceCost')}</span>
+          </div>
+          {rows.map((r) => (
+            <button key={r.machine} className={`sv-mrow is-${r.status}`} role="row" onClick={() => setOpenM(r.machine)}>
+              <span role="cell" className="sv-mcell-m"><b>{r.machine}</b><i className={`sv-status is-${r.status}`}>{r.status === 'repair' && <Wrench size={13} aria-hidden="true" />} {tr(`status_${r.status}`)}</i></span>
+              <span role="cell" className="sv-mcell-who">{r.tailorName}</span>
+              <span role="cell" data-l={tr('materialCost')}>{money(r.materialPaise)}</span>
+              <span role="cell" data-l={tr('serviceCost')}>{money(r.servicePaise)}{r.repairs.length > 0 && <small className="sv-rep" aria-label={`${tr('repairs')}: ${r.repairs.length}`}> · <Wrench size={12} aria-hidden="true" /> {r.repairs.length}</small>}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {open && (
+        <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} onClose={() => setOpenM(null)} />
+      )}
+    </>
+  );
+}
+
+function MachineSheet({ ctx, row, period, alerts, actions, onClose }) {
+  const { tr, lang } = ctx;
+  const [kind, setKind] = useState('thread');
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState(null);
+  const [flash, setFlash] = useState(false);
+  const [editing, setEditing] = useState(null); // { id, value, error }
+  const openRepair = alerts.find((a) => a.kind === 'repair' && a.machine === row.machine);
+  const money = (p) => formatRupees(p, lang);
+  const unit = (k, n) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(`unit_${k}`)}`;
+
+  function add() {
+    const e = validateAmount(kind, amount);
+    if (e) { setError(e); return; }
+    actions.addConsumable(row.machine, kind, amount);
+    setAmount(''); setFlash(true); setTimeout(() => setFlash(false), 1500);
+  }
+  function saveEdit(log) {
+    const e = validateAmount(log.kind, editing.value);
+    if (e) { setEditing({ ...editing, error: e }); return; }
+    actions.editConsumable(log, editing.value);
+    setEditing(null);
+  }
+
+  const events = [
+    ...row.logs.map((l) => ({ type: 'log', at: l.at, l })),
+    ...row.repairs.map((r) => ({ type: 'repair', at: r.at, r })),
+  ].sort((a, b) => b.at - a.at);
+  const day = (t) => new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' });
+
+  return (
+    <Sheet title={`${row.machine} · ${row.tailorName}`} sub={`${tr(`status_${row.status}`)} · ${tr(`p_${period}`)}`} onClose={onClose} closeLabel={tr('close')}>
+      {openRepair && (
+        <div className="sv-sheet-actions sv-top-actions">
+          <button className="tp-outline" onClick={() => actions.pickMachine(openRepair.tailorId)}><ArrowLeftRight size={16} aria-hidden="true" /> {tr('changeMachine')}</button>
+          <button className="tp-primary" onClick={() => actions.askFix(openRepair)}><Wrench size={16} aria-hidden="true" /> {tr('markFixed')}</button>
+        </div>
+      )}
+      <dl className="sv-sum sv-sum4">
+        <div><dt>{tr('materialCost')}</dt><dd>{money(row.materialPaise)}</dd></div>
+        <div><dt>{tr('serviceCost')}</dt><dd>{money(row.servicePaise)}</dd></div>
+        <div><dt>{tr('repairs')}</dt><dd>{row.repairs.length}</dd></div>
+        <div><dt>{tr('downtime')}</dt><dd>{formatDuration(row.downtimeMs, lang)}</dd></div>
+      </dl>
+      <ul className="sv-qty">
+        {KINDS.map(([k, Icon]) => <li key={k}><Icon size={16} aria-hidden="true" /> {tr(k)} <b>{unit(k, Math.round(row.qty[k] * 100) / 100)}</b></li>)}
+      </ul>
+
+      <h3 className="sv-h3">{tr('addConsumable')}</h3>
+      <div className="sv-seg sv-seg3" role="radiogroup" aria-label={tr('addConsumable')}>
+        {KINDS.map(([k]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setError(null); }}>{tr(k)}</button>)}
+      </div>
+      <div className="sv-add">
+        <label className="sv-add-field">{tr('amount')} ({tr(`unit_${kind}`)})
+          <input value={amount} inputMode={kind === 'thread' ? 'decimal' : 'numeric'} aria-invalid={!!error}
+            onChange={(e) => { setAmount(e.target.value.replace(kind === 'thread' ? /[^\d.]/g : /\D/g, '')); setError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') add(); }} placeholder={kind === 'thread' ? '0.25' : '1'} />
+        </label>
+        <button type="button" className="tp-primary" onClick={add}>{flash ? tr('added') : tr('add')}</button>
+      </div>
+      {error && <p className="tp-error" role="alert">{tr(error)}</p>}
+
+      <h3 className="sv-h3">{tr('history')}</h3>
+      {events.length === 0 ? <p className="tp-muted">{tr('noHistory')}</p> : (
+        <ul className="sv-hist">
+          {events.map((ev) => (ev.type === 'repair' ? (
+            <li key={ev.r.id} className="is-repair">
+              <span className="sv-hist-when">{day(ev.at)} {formatTime(ev.at)}</span>
+              <span><Wrench size={14} aria-hidden="true" /> {tr('repairLine', { d: formatDuration(ev.r.downtimeMs, lang) })}
+                {ev.r.status === 'open' ? <em> · {tr('stillOpen')}</em> : <> · {ev.r.costPaise ? money(ev.r.costPaise) : tr('noCharge')}</>}
+                {ev.r.note && <small> · {ev.r.note}</small>}</span>
+            </li>
+          ) : (
+            <li key={ev.l.id}>
+              <span className="sv-hist-when">{day(ev.at)} {formatTime(ev.at)}</span>
+              {editing?.id === ev.l.id ? (
+                <span className="sv-edit">
+                  <input aria-label={`${tr(ev.l.kind)} ${tr('amount')}`} value={editing.value} inputMode={ev.l.kind === 'thread' ? 'decimal' : 'numeric'}
+                    aria-invalid={!!editing.error} onChange={(e) => setEditing({ ...editing, value: e.target.value.replace(/[^\d.]/g, ''), error: null })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(ev.l); if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); } }} />
+                  <button type="button" className="tp-primary" onClick={() => saveEdit(ev.l)}>{tr('save')}</button>
+                  <button type="button" className="tp-outline" onClick={() => setEditing(null)}>{tr('cancel')}</button>
+                  {editing.error && <span className="tp-error" role="alert">{tr(editing.error)}</span>}
+                </span>
+              ) : (
+                <span>
+                  {tr(ev.l.kind)} <b>{unit(ev.l.kind, ev.l.amount)}</b> · {ev.l.source === 'supervisor' ? tr('supervisorEntry') : tr('enteredBy', { by: ev.l.by })}
+                  {ev.l.edited && <small className="sv-edited">{tr('editedBy', { by: ev.l.edited.by, t: formatTime(ev.l.edited.at), was: ev.l.edited.was })}</small>}
+                  <button type="button" className="tp-link sv-edit-btn" onClick={() => setEditing({ id: ev.l.id, value: String(ev.l.amount), error: null })}
+                    aria-label={`${tr('edit')} ${tr(ev.l.kind)} ${formatTime(ev.at)}`}><Pencil size={14} aria-hidden="true" /> {tr('edit')}</button>
+                </span>
+              )}
+            </li>
+          )))}
+        </ul>
+      )}
+    </Sheet>
+  );
+}

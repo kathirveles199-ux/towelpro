@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   HOUR_MS, firstSlotWindow, nextStandardWindow, overtimeWindow, pausedWithin, slotWorkedMs,
-  validateLine, balanceWarning, rateFor, todaysTotals, earningsPaise, shiftHours, formatClock, dueSlots, runningSlot,
+  validateLine, balanceWarning, rateFor, todaysTotals, earningsPaise, shiftHours, formatClock, dueSlots, runningSlot, hourState, repairHit,
 } from './rules.js';
 import { reducer, initialState, clockNow } from './state.js';
 import { ACTIVE_JOB_ORDER as job } from './sampleData.js';
@@ -159,5 +159,24 @@ describe('demo clock and formatting', () => {
   it('formats the countdown', () => {
     expect(formatClock(59 * MIN + 5000)).toBe('59:05');
     expect(HOUR_MS).toBe(60 * MIN);
+  });
+});
+
+describe('timeline hour states', () => {
+  const t = (h, m = 0) => new Date(2026, 11, 15, h, m).getTime();
+  const slot = (status, a, b) => ({ status, startsAt: t(a), endsAt: t(b), closedAt: status === 'running' ? null : t(b) });
+  const shift = (pause = null, pauses = []) => ({ pause, pauses });
+  it('names each state', () => {
+    expect(hourState(slot('submitted', 9, 10), shift(), t(11))).toBe('done');
+    expect(hourState(slot('due', 9, 10), shift(), t(11))).toBe('missed');
+    expect(hourState(slot('running', 10, 11), shift(), t(10, 30))).toBe('current');
+    expect(hourState(slot('running', 10, 11), shift({ since: t(10, 20), reason: 'break' }), t(10, 30))).toBe('paused');
+    expect(hourState(null, shift(), t(10))).toBeNull();
+  });
+  it('marks hours hit by a repair, not by a break', () => {
+    const rep = shift(null, [{ since: t(9, 20), until: t(9, 40), reason: 'repair' }, { since: t(10, 10), until: t(10, 20), reason: 'break' }]);
+    expect(repairHit(slot('submitted', 9, 10), rep, t(11))).toBe(true);
+    expect(repairHit(slot('submitted', 10, 11), rep, t(11))).toBe(false);
+    expect(repairHit(slot('running', 11, 12), shift({ since: t(11, 5), reason: 'repair' }), t(11, 10))).toBe(true);
   });
 });
