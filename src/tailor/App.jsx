@@ -3,6 +3,7 @@ import { House, ClipboardList, LogOut, Languages } from 'lucide-react';
 import { reducer, loadState, saveState, clockNow } from './state.js';
 import { dueSlots, runningSlot, formatTime } from './rules.js';
 import { t } from './i18n.js';
+import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, subscribe } from '../shared/bus.js';
 import { SAMPLE_TAILORS, ACTIVE_JOB_ORDER } from './sampleData.js';
 import SignIn from './SignIn.jsx';
 import Home from './Home.jsx';
@@ -41,6 +42,13 @@ export default function App() {
   const { tr } = ctx;
 
   useEffect(() => { saveState(state); }, [state]);
+
+  // Approvals and repair fixes from supervisor mode on this device.
+  useEffect(() => {
+    const apply = (sup) => { if (sup) rawDispatch({ type: 'APPLY_SUPERVISOR', overlay: sup, now: clockNow(readJSON(TAILOR_KEY)?.clock ?? null) }); };
+    apply(readJSON(SUPERVISOR_KEY));
+    return subscribe(SUPERVISOR_KEY, apply);
+  }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
     const id = setInterval(() => setRealNow(Date.now()), 500);

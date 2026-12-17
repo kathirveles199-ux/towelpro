@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 
-// Two pages: index.html (original prototype, unchanged) and tailor.html (tailor mode).
+// Pages: index.html (original prototype, unchanged), tailor.html (tailor mode), supervisor.html (supervisor mode).
 export default defineConfig({
   plugins: [react()],
   base: './',
@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         tailor: resolve(import.meta.dirname, 'tailor.html'),
+        supervisor: resolve(import.meta.dirname, 'supervisor.html'),
       },
     },
   },

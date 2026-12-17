@@ -18,14 +18,14 @@ export const ACTIVE_JOB_ORDER = {
     { stitch: '3/4', ratePaise: 100 },
   ],
   items: [
-    { id: 'i1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 1200, colours: ['White', 'Navy', 'Maroon'] },
-    { id: 'i2', towelType: 'Bath towel', dimensions: '27 × 54 in', quantity: 600, colours: ['White', 'Navy'] },
-    { id: 'i3', towelType: 'Hand towel', dimensions: '16 × 24 in', quantity: 1500, colours: ['White', 'Grey'] },
+    { id: 'i1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 12000, colours: ['White', 'Navy', 'Maroon'] },
+    { id: 'i2', towelType: 'Bath towel', dimensions: '27 × 54 in', quantity: 6000, colours: ['White', 'Navy'] },
+    { id: 'i3', towelType: 'Hand towel', dimensions: '16 × 24 in', quantity: 9000, colours: ['White', 'Grey'] },
   ],
 };
 
-// Pieces already entered by the whole floor, per item (from the server in production).
-export const FLOOR_ENTERED = { i1: 900, i2: 120, i3: 410 };
+// Pieces already stitched by the whole floor on earlier days, per item (from the server in production).
+export const FLOOR_ENTERED = { i1: 5200, i2: 1800, i3: 3400 };
 
 // Earlier days for the "My work" tab.
 export const SAMPLE_HISTORY = [

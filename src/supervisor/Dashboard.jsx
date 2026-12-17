@@ -1,0 +1,99 @@
+import { Wrench, Scissors, Check } from 'lucide-react';
+import { floorStats, piecesByHour, jobProgress, tailorTotals } from './floor.js';
+import { formatTime } from '../tailor/rules.js';
+import { FLOOR_ENTERED, ACTIVE_JOB_ORDER as JOB } from '../tailor/sampleData.js';
+
+const hour12 = (h) => ((h + 11) % 12) + 1;
+
+// Supervisor dashboard (S-01 to S-03): the floor at a glance, alerts first.
+export default function Dashboard({ ctx, floor, alerts, now, actions }) {
+  const { tr, lang } = ctx;
+  const stats = floorStats(floor);
+  const hours = piecesByHour(floor);
+  const maxH = Math.max(1, ...hours.map((h) => h.qty));
+  const nowHour = new Date(now).getHours();
+  const job = jobProgress(floor, Object.values(FLOOR_ENTERED).reduce((a, b) => a + b, 0));
+  const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
+
+  return (
+    <div className="sv-grid">
+      <section className={`tp-section sv-alerts${alerts.length ? ' has' : ''}`}>
+        <h2>{tr('alerts')}{alerts.length > 0 && <span className="sv-count">{alerts.length}</span>}</h2>
+        {alerts.length === 0 ? <p className="tp-muted"><Check size={16} aria-hidden="true" /> {tr('noAlerts')}</p> : (
+          <ul className="sv-alert-list">
+            {alerts.map((a) => (
+              <li key={a.id} className={`sv-alert is-${a.kind}`}>
+                <span className="sv-alert-icon" aria-hidden="true">{a.kind === 'repair' ? <Wrench size={20} /> : <Scissors size={20} />}</span>
+                <button className="sv-alert-body" onClick={() => actions.open(a.tailorId)}>
+                  <b>{a.machine} · {a.tailorName}</b>
+                  <span>{a.kind === 'repair' ? tr('repairAlert') : tr('needleAlert')} · {tr('since', { t: formatTime(a.at) })}</span>
+                </button>
+                <button className="tp-outline" onClick={() => actions.fix(a.id)}>{a.kind === 'repair' ? tr('markFixed') : tr('markDone')}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="sv-kpis" aria-label={tr('dashboard')}>
+        <div className="sv-kpi"><dt>{tr('present')}</dt><dd>{stats.present}<small>/{stats.staff}</small></dd></div>
+        <div className={`sv-kpi${stats.underRepair ? ' warn' : ''}`}>
+          <dt>{tr('machines')}</dt><dd>{stats.machinesRunning}<small>/{stats.machinesTotal}</small></dd>
+          {stats.underRepair > 0 && <span>{tr('underRepair', { n: stats.underRepair })}</span>}
+        </div>
+        <div className="sv-kpi"><dt>{tr('submitted')}</dt><dd>{fmt(stats.submitted)}</dd></div>
+        <div className="sv-kpi accent"><dt>{tr('pending')}</dt><dd>{fmt(stats.pending)}</dd></div>
+        <div className="sv-kpi ok"><dt>{tr('approved')}</dt><dd>{fmt(stats.approved)}</dd></div>
+        <div className="sv-kpi bad"><dt>{tr('returned')}</dt><dd>{fmt(stats.returned)}</dd></div>
+      </section>
+
+      <section className="tp-section sv-map">
+        <h2>{tr('floorMap')}</h2>
+        <ol className="sv-machines">
+          {floor.map((x) => {
+            const tot = tailorTotals(x);
+            return (
+              <li key={x.id}>
+                <button className={`sv-mc is-${x.status}`} onClick={() => actions.open(x.id)}
+                  aria-label={`${x.machine} ${x.name}: ${tr(`status_${x.status}`)}${tot.pending ? `, ${tr('pending')} ${tot.pending}` : ''}`}>
+                  <b>{x.machine.replace('M', '')}</b>
+                  {x.status === 'repair' ? <Wrench size={14} aria-hidden="true" /> : <small>{x.name}</small>}
+                  {x.live && <i className="sv-live-dot" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <ul className="sv-legend">
+          {['working', 'break', 'repair', 'due', 'notStarted'].map((s) => <li key={s} className={`is-${s}`}>{tr(`status_${s}`)}</li>)}
+        </ul>
+      </section>
+
+      <section className="tp-section sv-hours">
+        <h2>{tr('piecesByHour')}</h2>
+        <ol className="sv-bars">
+          {hours.map((h) => (
+            <li key={h.hour} className={h.hour === nowHour ? 'is-now' : h.qty === 0 ? 'is-empty' : ''}>
+              <span className="sv-bar-val">{h.qty || ''}</span>
+              <span className="sv-bar" style={{ height: `${(h.qty / maxH) * 100}%` }} />
+              <small>{hour12(h.hour)}</small>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="tp-section sv-job">
+        <h2>{tr('jobOrder')}</h2>
+        <p className="sv-job-head"><b>{tr('bill')} {JOB.billNo}</b> · {JOB.company} · {tr('deadline', { d: new Date(JOB.deadline).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' }) })}</p>
+        <div className="sv-progress" role="progressbar" aria-valuenow={Math.round((job.done / job.ordered) * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{ width: `${Math.min(100, (job.done / job.ordered) * 100)}%` }} />
+        </div>
+        <dl className="sv-job-nums">
+          <div><dt>{tr('ordered')}</dt><dd>{fmt(job.ordered)}</dd></div>
+          <div><dt>{tr('stitchedSoFar')}</dt><dd>{fmt(job.done)}</dd></div>
+          <div><dt>{tr('balance')}</dt><dd>{fmt(job.balance)}</dd></div>
+        </dl>
+      </section>
+    </div>
+  );
+}

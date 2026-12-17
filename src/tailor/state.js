@@ -2,6 +2,7 @@
 // In production each action becomes an API call; the server is the source of truth.
 // Every action carries `now`, the factory clock time, so the rules stay testable.
 import { SCHEDULE, firstSlotWindow, nextStandardWindow, overtimeWindow, dueSlots, runningSlot } from './rules.js';
+import { TAILOR_KEY } from '../shared/bus.js';
 
 let seq = 0;
 export const newId = (p) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
@@ -158,6 +159,34 @@ export function reducer(state, action) {
       return withShift(state, { slots });
     }
 
+    // The supervisor's decisions arriving from supervisor mode (BR-05, BR-08).
+    // In production these come from the server.
+    case 'APPLY_SUPERVISOR': {
+      const { approvals = {}, fixedAlerts = {} } = action.overlay ?? {};
+      let s = state;
+      if (s.shift) {
+        let changed = false;
+        const slots = s.shift.slots.map((sl) => ({
+          ...sl,
+          lines: sl.lines.map((l) => {
+            const a = approvals[l.id];
+            if (!a || l.approved != null) return l;
+            changed = true;
+            return { ...l, approved: a.approved, returned: a.returned };
+          }),
+        }));
+        if (changed) s = withShift(s, { slots });
+      }
+      const fixedRepair = s.alerts.some((a) => a.status === 'open' && a.kind === 'repair' && fixedAlerts[a.id]);
+      if (s.alerts.some((a) => a.status === 'open' && fixedAlerts[a.id])) {
+        s = { ...s, alerts: s.alerts.map((a) => (a.status === 'open' && fixedAlerts[a.id] ? { ...a, status: 'closed', closedAt: fixedAlerts[a.id].at } : a)) };
+      }
+      if (fixedRepair && s.shift?.pause?.reason === 'repair' && !s.alerts.some((a) => a.status === 'open' && a.kind === 'repair')) {
+        s = reducer(s, { type: 'RESUME', now });
+      }
+      return s;
+    }
+
     case 'CLOSE_DAY':
       return { ...state, shift: null, alerts: [] };
 
@@ -166,7 +195,7 @@ export function reducer(state, action) {
   }
 }
 
-const KEY = 'towelpro.tailor.demo.v2';
+const KEY = TAILOR_KEY;
 
 // Browser storage is used only so the demo survives a refresh. Not a system of record.
 export function loadState() {
