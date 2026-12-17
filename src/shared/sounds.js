@@ -95,6 +95,13 @@ const needleRun = (from, to, at, d, v0, v1) => [
   { clicks: [from, to], f: 2400, q: 6, at, d, vol: 0.45, click: 0.012, env: [v0, v1] },
   { clicks: [from, to], f: 380, q: 2, at, d, vol: 0.5, click: 0.02, env: [v0, v1] },
 ];
+// Sewing-machine motor, built from three parts:
+//  rotor: the spinning armature's whine (pitch follows speed, with a slight wobble from the rotation),
+//  mains: the 100 Hz electrical hum while power is on, whir: air from the fan and pulley.
+const rotor = (from, to, at, d, vol, hold, attack = 0.015) => ({ f: from, to, glide: d, at, d, hold: d * hold, attack, vol: vol * 0.9,
+  wave: 'sawtooth', lp: 1900, partials: [[1, 1], [2, 0.45], [3, 0.25], [4, 0.12]], trem: [19, 0.18] });
+const mains = (at, d, fade = 0.02) => ({ f: 100, at, d: d + fade, hold: d, attack: 0.01, vol: 0.55, wave: 'square', lp: 450 });
+const whir = (from, to, at, d, vol, attack = 0.02) => ({ noise: true, f: from, to, q: 3, at, d, attack, hold: d * 0.5, vol: vol * 1.4 });
 // A chain's metal links rattling as it falls off the sprocket: many small, quickly fading metal taps.
 function chainLinks(seed, count, at, span) {
   const r = seeded(seed);
@@ -111,27 +118,24 @@ DESIGNS.factory = {
   hourEnd: [{ clicks: [2, 2], f: 3200, q: 8, at: 0, d: 0.9, vol: 0.7, click: 0.02 }, { f: 1047, at: 0.95, d: 2.6, vol: 0.9, partials: [[1, 1], [2, 0.45], [2.76, 0.3], [5.4, 0.12]], attack: 0.004 }],
   // Pen writes in the register, then the rubber stamp
   saved: [{ clicks: [45, 30], f: 4500, q: 1.5, at: 0, d: 0.35, vol: 0.25, click: 0.015 }, ...thud(0.42, 1.2)],
-  // De-chained / de-geared: running, then the gear teeth skip and grind, the chain slips off and clatters,
-  // the motor spins free and dies away, final clunk
+  // Motor failing: it runs, cuts out twice (sputter), loses power and winds down to silence
   repairSent: [
-    ...needleRun(55, 55, 0, 0.35, 1, 1), whine(720, 720, 0, 0.4, 0.7),
-    { clicks: [70, 18], f: 1900, fTo: 1100, q: 5, at: 0.35, d: 0.55, vol: 0.9, click: 0.018, env: [1, 0.6] },          // teeth skipping
-    { clicks: [64, 20], f: 3400, fTo: 2200, q: 7, at: 0.36, d: 0.5, vol: 0.6, click: 0.01 },
-    { noise: true, f: 1600, to: 500, q: 3, at: 0.35, d: 0.5, attack: 0.01, vol: 1.3 },                                  // grinding
-    ...chainLinks(41, 16, 0.75, 0.7),                                                                                    // chain falls and rattles
-    { ...whine(720, 160, 0.38, 0.9, 0.6, { hold: 0.2 }), vib: [14, 20] },                                                // motor spins free
-    ...thud(1.5, 1.2),
+    rotor(240, 240, 0, 0.58, 1, 0.95, 0.08), mains(0, 0.56),
+    rotor(238, 222, 0.6, 0.12, 0.9, 0.1), mains(0.6, 0.12),
+    rotor(222, 205, 0.76, 0.12, 0.85, 0.1), mains(0.76, 0.1),
+    rotor(205, 30, 0.92, 1.3, 0.85, 0.15),
+    whir(960, 120, 0.92, 1.3, 0.9),
   ],
   // A needle dropping on the table and bouncing
   needleSent: [0, 0.22, 0.38, 0.49, 0.56].map((at, i) => ping(4200, at, 0.9 * 0.7 ** i, 0.5)),
-  // Geared up: the chain catches the teeth (ratchet speeding up), engages with a ka-chunk,
-  // then the motor shifts up through two gears to full running speed
+  // Motor starting: the switch clicks, the motor hums and spins up to full running speed
   repairFixed: [
-    { clicks: [8, 34], f: 1400, fTo: 2800, q: 8, at: 0, d: 0.6, vol: 0.9, click: 0.012, env: [0.6, 1] },
-    ...thud(0.62, 0.8), ping(1150, 0.62, 0.7, 0.35),
-    whine(160, 480, 0.66, 0.4, 0.6, { attack: 0.08, hold: 0.4 }), whine(430, 760, 1.08, 0.4, 0.65, { attack: 0.03, hold: 0.4 }), // gear 1, gear 2
-    whine(760, 760, 1.48, 0.6, 0.6, { attack: 0.02, hold: 0.2 }),
-    ...needleRun(10, 35, 0.66, 0.42, 0.6, 0.8), ...needleRun(32, 55, 1.08, 0.42, 0.8, 1), ...needleRun(55, 55, 1.5, 0.55, 1, 0.2),
+    { clicks: [1, 1], f: 2600, q: 4, at: 0, d: 0.05, vol: 1.2, click: 0.01 },
+    mains(0.03, 1.6, 0.6),
+    { ...rotor(35, 240, 0.06, 1.0, 0.9, 1.0, 0.95), linear: true },
+    { ...whir(140, 960, 0.06, 1.0, 0.9, 0.9), linear: true },
+    rotor(240, 240, 1.0, 1.3, 0.95, 0.45, 0.06),
+    whir(960, 960, 1.0, 1.3, 0.9),
   ],
   // Ka-ching: money earned (cash bell, coins, drawer)
   approved: [ping(2637, 0, 1.0, 1.6), ping(3520, 0.02, 0.6, 1.4), ...glitter(31, 9, 0.35, 4200, 6400, 0.5).map((g) => ({ ...g, at: g.at + 0.12, d: 0.25, partials: METAL })), ...thud(0.05, 0.6)],
@@ -217,7 +221,8 @@ function playDesign(ac, voices) {
     const amp = ac.createGain();
     const peak = 0.14 * (v.vol ?? 0.5);
     amp.gain.setValueAtTime(0.0001, start);
-    amp.gain.exponentialRampToValueAtTime(peak, start + attack);
+    if (v.linear) amp.gain.linearRampToValueAtTime(peak, start + attack); // steady build-up, like a motor gaining speed
+    else amp.gain.exponentialRampToValueAtTime(peak, start + attack);
     if (v.hold) amp.gain.setValueAtTime(peak, start + v.hold); // stays loud, like a hooter, then fades
     amp.gain.exponentialRampToValueAtTime(0.0001, end);
     let node = amp;
