@@ -6,14 +6,21 @@ export const SAMPLE_TAILORS = [
   { id: 'T12', pin: '4321', name: 'Murugan', machine: 'M12' },
 ];
 
+// A job order sets the rate per stitch size. Any towel item can be stitched
+// with any of these sizes; the tailor picks the size each hour.
 export const ACTIVE_JOB_ORDER = {
   billNo: '2481',
   company: 'Sample Textiles',
   deadline: '2026-12-22',
+  stitchRates: [
+    { stitch: '1/4', ratePaise: 30 },
+    { stitch: '1/2', ratePaise: 80 },
+    { stitch: '3/4', ratePaise: 100 },
+  ],
   items: [
-    { id: 'i1', towelType: 'Bath towel', dimensions: '30 × 60 in', stitch: '½ inch', ratePaise: 80, quantity: 1200, colours: ['White', 'Navy', 'Maroon'] },
-    { id: 'i2', towelType: 'Bath towel', dimensions: '30 × 60 in', stitch: '¾ inch', ratePaise: 100, quantity: 600, colours: ['White', 'Navy'] },
-    { id: 'i3', towelType: 'Hand towel', dimensions: '16 × 24 in', stitch: '¼ inch', ratePaise: 30, quantity: 1500, colours: ['White', 'Grey'] },
+    { id: 'i1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 1200, colours: ['White', 'Navy', 'Maroon'] },
+    { id: 'i2', towelType: 'Bath towel', dimensions: '27 × 54 in', quantity: 600, colours: ['White', 'Navy'] },
+    { id: 'i3', towelType: 'Hand towel', dimensions: '16 × 24 in', quantity: 1500, colours: ['White', 'Grey'] },
   ],
 };
 

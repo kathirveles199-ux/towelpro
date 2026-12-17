@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration } from './rules.js';
+import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel } from './rules.js';
 import { SAMPLE_HISTORY } from './sampleData.js';
-import { HourDetails } from './HourTimeline.jsx';
+import { SlotDetails } from './SlotTimeline.jsx';
 
 // "My work": today's hours (tap to see details) and earlier days.
-export default function MyWork({ ctx, state, now, items }) {
+export default function MyWork({ ctx, state, now, job }) {
   const { tr, lang } = ctx;
   const { shift } = state;
   const [open, setOpen] = useState(null);
@@ -18,15 +18,15 @@ export default function MyWork({ ctx, state, now, items }) {
           <>
             <TodayStrip ctx={ctx} shift={shift} now={now} />
             <ul className="tp-hourlist">
-              {shift.hours.map((h) => {
-                const pcs = h.lines.reduce((s, l) => s + l.qty, 0);
+              {shift.slots.map((sl) => {
+                const pcs = sl.lines.reduce((s, l) => s + l.qty, 0);
                 return (
-                  <li key={h.n}>
-                    <button onClick={() => setOpen(open === h.n ? null : h.n)} aria-expanded={open === h.n}>
-                      <span>{tr('hour')} {h.n} · {new Date(h.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
-                      <b>{h.status === 'submitted' ? `${pcs} ${tr('pieces').toLowerCase()}` : tr(h.status === 'due' ? 'due' : h.status === 'paused' ? 'paused' : 'inProgress')}</b>
+                  <li key={sl.id}>
+                    <button onClick={() => setOpen(open === sl.id ? null : sl.id)} aria-expanded={open === sl.id}>
+                      <span>{slotLabel(sl)}{sl.overtime ? ` · ${tr('overtime')}` : ''}</span>
+                      <b>{sl.status === 'submitted' ? `${pcs} ${tr('pieces').toLowerCase()}` : tr(sl.status === 'due' ? 'due' : 'inProgress')}</b>
                     </button>
-                    {open === h.n && <HourDetails ctx={ctx} hour={h} items={items} />}
+                    {open === sl.id && <SlotDetails ctx={ctx} slot={sl} job={job} />}
                   </li>
                 );
               })}
@@ -60,14 +60,14 @@ export default function MyWork({ ctx, state, now, items }) {
 
 function TodayStrip({ ctx, shift, now }) {
   const { tr, lang } = ctx;
-  const totals = todaysTotals(shift.hours);
+  const totals = todaysTotals(shift.slots);
   const { totalMs, workingMs } = shiftHours(shift, now);
   return (
     <dl className="tp-hours">
       <div><dt>{tr('net')}</dt><dd>{totals.net}</dd></div>
       <div><dt>{tr('workingHours')}</dt><dd>{formatDuration(workingMs, lang)}</dd></div>
       <div><dt>{tr('totalHours')}</dt><dd>{formatDuration(totalMs, lang)}</dd></div>
-      {shift.endedAt && <div><dt>{tr('earnings')}</dt><dd>{formatRupees(earningsPaise(shift.hours), lang)}</dd></div>}
+      {shift.endedAt && <div><dt>{tr('earnings')}</dt><dd>{formatRupees(earningsPaise(shift.slots), lang)}</dd></div>}
     </dl>
   );
 }

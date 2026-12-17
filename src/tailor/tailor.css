@@ -96,13 +96,17 @@ h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
 .tp-details h3 { font-size: 15px; color: var(--muted); margin: 12px 0 4px; font-weight: 700; }
 
 /* Seam timeline */
-.tp-seam-row { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; position: relative; }
-.tp-seam-row::before { content: ''; position: absolute; left: 4%; right: 4%; top: 25px; border-top: 3px dashed var(--line); }
+.tp-seam-row { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(var(--n, 9), minmax(0, 1fr)); gap: 2px; position: relative; }
+.tp-seam-row::before { content: ''; position: absolute; left: 4%; right: 4%; top: 21px; border-top: 3px dashed var(--line); }
 .tp-bead { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
-.tp-bead button, .tp-bead > span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; border: 3px solid var(--line); background: var(--paper); position: relative; overflow: hidden; padding: 0; }
+.tp-bead button, .tp-bead-dot { width: min(40px, 100%); aspect-ratio: 1; height: auto; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; border: 3px solid var(--line); background: var(--paper); position: relative; overflow: hidden; padding: 0; }
 .tp-bead button::before { content: ''; position: absolute; inset: auto 0 0 0; height: calc(var(--fill, 0) * 100%); background: var(--thread-soft); transition: height .5s linear; }
 .tp-bead button span { position: relative; }
-.tp-bead.is-future > span { color: #9aa6c2; border-style: dashed; }
+.tp-bead-dot { display: block; }
+.tp-bead.is-future .tp-bead-dot { border-style: dashed; }
+.tp-bead.is-missed .tp-bead-dot { background: var(--wash); border-color: var(--wash); }
+.tp-bead.is-missed small { text-decoration: line-through; opacity: .7; }
+.tp-bead.is-ot small { color: var(--thread); font-weight: 700; }
 .tp-bead.is-running button { border-color: var(--thread); }
 .tp-bead.is-paused button { border-color: #8a94ad; }
 .tp-bead.is-due button { border-color: var(--thread); background: var(--thread); color: var(--ink); }
@@ -188,8 +192,8 @@ h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
   .tp-totals { grid-template-columns: repeat(2, 1fr); }
   .tp-rates { grid-template-columns: 1fr 1fr; }
   .tp-clock b { font-size: 54px; }
-  .tp-bead button, .tp-bead > span { width: 36px; height: 36px; font-size: 13px; }
-  .tp-seam-row::before { top: 21px; }
+  .tp-bead button { font-size: 12px; }
+  .tp-seam-row::before { top: 17px; }
 }
 
 /* Phone held sideways: free up height for content */
@@ -219,3 +223,15 @@ h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
 .tp-day-counts dd { margin: 0; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
 .tp-day-counts .ok dd { color: var(--ok); }
 .tp-day-counts .bad dd { color: var(--bad); }
+
+/* Clock slots and overtime */
+.tp-hour + .tp-hour { margin-top: 12px; }
+.tp-hour.is-ot { background: #5a3f0e; }
+.tp-hour.is-after { background: var(--ink); }
+.tp-hour-head span:first-child { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: lining-nums tabular-nums; }
+.tp-after-title { font-size: 22px; font-weight: 700; margin: 12px 0 4px; }
+.tp-after-text { margin: 0; color: #d4ddf4; }
+.tp-light.tp-solid { background: var(--thread); border-color: var(--thread); color: var(--ink); }
+.tp-due-more { font-size: 15px !important; font-weight: 400 !important; color: #d4ddf4; margin: -8px 0 14px !important; }
+.tp-demo-time { background: var(--thread); color: var(--ink); font-weight: 700; font-size: 14px; padding: 2px 8px; border-radius: 99px; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.tp-bead small { font-variant-numeric: lining-nums; }

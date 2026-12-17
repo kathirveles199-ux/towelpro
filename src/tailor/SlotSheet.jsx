@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Plus, Minus, Trash2 } from 'lucide-react';
-import { validateLine, balanceWarning, enteredForItem, formatRate } from './rules.js';
+import { validateLine, balanceWarning, enteredForItem, formatRate, rateFor, slotLabel, stitchLabel } from './rules.js';
 import { FLOOR_ENTERED } from './sampleData.js';
 
 const blank = () => ({ towelType: '', dimensions: '', stitch: '', colour: '', qty: '' });
 
-function resolveItem(line, items) {
-  return items.find((i) => i.towelType === line.towelType && i.dimensions === line.dimensions && i.stitch === line.stitch);
+function resolveItem(line, job) {
+  return job.items.find((i) => i.towelType === line.towelType && i.dimensions === line.dimensions);
 }
 
-// The hourly entry sheet (T-06, T-11, T-12). The next hour starts only after saving (BR-04).
-export default function HourSheet({ ctx, hour, items, allHours, ending, onSubmit, onClose }) {
+// Entry for one finished slot (T-06, T-11, T-12). Choices come from the active job order:
+// towel type and size from its items, stitch size and rate from its stitch rates.
+export default function SlotSheet({ ctx, slot, job, allSlots, remaining, ending, onSubmit, onClose }) {
   const { tr, lang } = ctx;
   const [lines, setLines] = useState([blank()]);
   const [errors, setErrors] = useState([]);
@@ -23,16 +24,14 @@ export default function HourSheet({ ctx, hour, items, allHours, ending, onSubmit
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const types = [...new Set(items.map((i) => i.towelType))];
+  const types = [...new Set(job.items.map((i) => i.towelType))];
 
   function update(idx, patch) {
     setLines((ls) => ls.map((l, i) => {
       if (i !== idx) return l;
       const next = { ...l, ...patch };
-      // Clear choices that no longer fit the narrower selection.
-      if ('towelType' in patch) { next.dimensions = ''; next.stitch = ''; next.colour = ''; }
-      if ('dimensions' in patch) { next.stitch = ''; next.colour = ''; }
-      if ('stitch' in patch) next.colour = '';
+      if ('towelType' in patch) { next.dimensions = ''; next.colour = ''; }
+      if ('dimensions' in patch) next.colour = '';
       return next;
     }));
     setErrors((es) => es.map((e, i) => (i === idx ? {} : e)));
@@ -40,30 +39,32 @@ export default function HourSheet({ ctx, hour, items, allHours, ending, onSubmit
 
   function submit(e) {
     e.preventDefault();
-    const built = lines.map((l) => {
-      const item = resolveItem(l, items);
-      return { itemId: item?.id, colour: l.colour, qty: l.qty, ratePaise: item?.ratePaise };
-    });
-    const errs = built.map((b) => validateLine(b, items));
+    const built = lines.map((l) => ({
+      itemId: resolveItem(l, job)?.id, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: rateFor(job, l.stitch),
+    }));
+    const errs = built.map((b) => validateLine(b, job));
     if (errs.some((x) => Object.keys(x).length)) { setErrors(errs); return; }
     onSubmit(built);
   }
+
+  const last = ending && remaining === 0;
 
   return (
     <div className="tp-sheet-backdrop" role="presentation">
       <form className="tp-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" onSubmit={submit} noValidate>
         <div className="tp-sheet-head">
-          <h2 id="sheet-title">{tr('hour')} {hour.n}{hour.partial ? ` · ${tr('partialHour')}` : ''}</h2>
+          <h2 id="sheet-title">{slotLabel(slot)}</h2>
           <button type="button" className="tp-ghost tp-icon tp-dark" onClick={onClose} aria-label={tr('close')}><X size={22} aria-hidden="true" /></button>
         </div>
-        <p className="tp-muted">{tr('zeroOk')}</p>
+        <p className="tp-muted">
+          {slot.overtime ? `${tr('overtime')} · ` : ''}{slot.partial ? `${tr('partialHour')} · ` : ''}{tr('zeroOk')}
+        </p>
 
         {lines.map((l, idx) => {
-          const dims = [...new Set(items.filter((i) => i.towelType === l.towelType).map((i) => i.dimensions))];
-          const stitches = items.filter((i) => i.towelType === l.towelType && i.dimensions === l.dimensions);
-          const item = resolveItem(l, items);
+          const dims = [...new Set(job.items.filter((i) => i.towelType === l.towelType).map((i) => i.dimensions))];
+          const item = resolveItem(l, job);
           const err = errors[idx] || {};
-          const warn = item && l.qty !== '' && balanceWarning(item, (FLOOR_ENTERED[item.id] ?? 0) + enteredForItem(allHours, item.id), l.qty);
+          const warn = item && l.qty !== '' && balanceWarning(item, (FLOOR_ENTERED[item.id] ?? 0) + enteredForItem(allSlots, item.id), l.qty);
           return (
             <fieldset key={idx} className="tp-line">
               <legend className="sr-only">{tr('pieces')} {idx + 1}</legend>
@@ -81,20 +82,20 @@ export default function HourSheet({ ctx, hour, items, allHours, ending, onSubmit
                   </select>
                 </label>
               </div>
+              {err.itemId && <p className="tp-error">{tr(err.itemId)}</p>}
 
               <div className="tp-field">
                 <span>{tr('stitchType')}</span>
                 <div className="tp-chips" role="radiogroup" aria-label={tr('stitchType')}>
-                  {stitches.length === 0 && <span className="tp-muted">—</span>}
-                  {stitches.map((s) => (
-                    <button type="button" key={s.id} role="radio" aria-checked={l.stitch === s.stitch}
-                      className={l.stitch === s.stitch ? 'on' : ''} onClick={() => update(idx, { stitch: s.stitch })}>
-                      {s.stitch}<small>{formatRate(s.ratePaise, lang)}</small>
+                  {job.stitchRates.map((r) => (
+                    <button type="button" key={r.stitch} role="radio" aria-checked={l.stitch === r.stitch}
+                      className={l.stitch === r.stitch ? 'on' : ''} onClick={() => update(idx, { stitch: r.stitch })}>
+                      {stitchLabel(r.stitch, lang)}<small>{formatRate(r.ratePaise, lang)}</small>
                     </button>
                   ))}
                 </div>
+                {err.stitch && <p className="tp-error">{tr(err.stitch)}</p>}
               </div>
-              {err.itemId && <p className="tp-error">{tr(err.itemId)}</p>}
 
               <div className="tp-grid2">
                 <label>{tr('colour')}
@@ -126,7 +127,8 @@ export default function HourSheet({ ctx, hour, items, allHours, ending, onSubmit
         <button type="button" className="tp-outline tp-wide" onClick={() => setLines([...lines, blank()])}>
           <Plus size={18} aria-hidden="true" /> {tr('addLine')}
         </button>
-        <button type="submit" className="tp-primary tp-wide tp-big">{ending ? tr('submitLast') : tr('submitHour')}</button>
+        {remaining > 0 && <p className="tp-muted">{tr('moreDue', { n: remaining })}</p>}
+        <button type="submit" className="tp-primary tp-wide tp-big">{last ? tr('submitLast') : tr('submitHour')}</button>
       </form>
     </div>
   );

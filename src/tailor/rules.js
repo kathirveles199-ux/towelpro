@@ -1,47 +1,92 @@
 // Business rules for tailor mode.
 // Pure functions only: no React, no storage. The future backend must enforce
 // the same rules; these exist so the screens behave correctly and can be tested.
-// Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.0 draft).
+// Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.1).
+// All times are milliseconds on the factory's local clock.
 
 export const HOUR_MS = 60 * 60 * 1000;
 
-// Paise are used everywhere for money so no floating-point rounding errors creep in.
-export function formatRupees(paise, lang = 'en') {
-  const rupees = paise / 100;
-  return new Intl.NumberFormat(lang === 'ta' ? 'ta-IN' : 'en-IN', {
-    style: 'currency', currency: 'INR', minimumFractionDigits: 2,
-  }).format(rupees);
+// Standard working day. Will come from Settings & Masters (Admin tab 10).
+export const SCHEDULE = { startHour: 9, endHour: 18 };
+
+export const STITCHES = ['1/4', '1/2', '3/4'];
+
+export function atHour(t, h) {
+  const d = new Date(t);
+  d.setHours(h, 0, 0, 0);
+  return d.getTime();
 }
 
-export function formatRate(paise, lang = 'en') {
-  if (paise < 100) return lang === 'ta' ? `${paise} பைசா` : `${paise} paise`;
-  return formatRupees(paise, lang);
+export function nextClockHour(t) {
+  const d = new Date(t);
+  d.setMinutes(0, 0, 0);
+  return d.getTime() + HOUR_MS;
 }
 
-// Active time spent in an hour, excluding pauses (T-05, T-08, BR-15).
-export function hourElapsed(hour, now) {
-  if (!hour) return 0;
-  const running = hour.status === 'running' && hour.resumedAt != null ? now - hour.resumedAt : 0;
-  return Math.max(0, hour.activeMs + running);
+// T-05: the slot a tailor enters when pressing Start at time t.
+// Slots follow the clock (9–10, 10–11 … 5–6). A late start gets a short first slot
+// (9:40 → 9:40–10:00). An early start joins the 9–10 slot. After the last
+// standard hour there is no slot: only overtime (T-20).
+export function firstSlotWindow(t, schedule = SCHEDULE) {
+  const dayStart = atHour(t, schedule.startHour);
+  const dayEnd = atHour(t, schedule.endHour);
+  if (t >= dayEnd) return null;
+  if (t < dayStart) return { startsAt: t, endsAt: dayStart + HOUR_MS };
+  return { startsAt: t, endsAt: nextClockHour(t) };
 }
 
-// An hour is due for entry when its active time reaches the hour length (T-06).
-export function isHourDue(hour, now, hourMs = HOUR_MS) {
-  return hour?.status === 'running' && hourElapsed(hour, now) >= hourMs;
+// The standard slot that follows one ending at `endsAt`, or null after the last hour.
+export function nextStandardWindow(endsAt, schedule = SCHEDULE) {
+  if (endsAt >= atHour(endsAt, schedule.endHour)) return null;
+  return { startsAt: endsAt, endsAt: endsAt + HOUR_MS };
 }
 
-// The tailor may not move to the next hour until the current one is submitted (BR-04).
-export function canStartNextHour(shift) {
-  if (!shift || shift.endedAt) return false;
-  const current = shift.hours[shift.hours.length - 1];
-  return !current || current.status === 'submitted';
+// T-20: an overtime slot runs from now to the next clock hour.
+export function overtimeWindow(t) {
+  return { startsAt: t, endsAt: nextClockHour(t) };
 }
 
-// Validate one production line before submitting an hour (T-11, T-12).
-export function validateLine(line, items) {
+// Time paused inside [from, to). An open pause has no `until`.
+export function pausedWithin(pauses, from, to) {
+  return pauses.reduce((sum, p) => {
+    const a = Math.max(from, p.since);
+    const b = Math.min(to, p.until ?? to);
+    return sum + Math.max(0, b - a);
+  }, 0);
+}
+
+// Working time in a slot (BR-15): clock time in the slot minus pauses.
+export function slotWorkedMs(slot, pauses, now) {
+  const end = Math.min(now, slot.closedAt ?? slot.endsAt);
+  if (end <= slot.startsAt) return 0;
+  return end - slot.startsAt - pausedWithin(pauses, slot.startsAt, end);
+}
+
+export function allPauses(shift) {
+  return shift.pause ? [...shift.pauses, { since: shift.pause.since }] : shift.pauses;
+}
+
+// BR-04: every finished slot must be entered. The next slot still starts on the clock,
+// but the app keeps asking until these are filled in.
+export function dueSlots(shift) {
+  return shift ? shift.slots.filter((s) => s.status === 'due') : [];
+}
+
+export function runningSlot(shift) {
+  return shift?.slots.find((s) => s.status === 'running') ?? null;
+}
+
+export function rateFor(job, stitch) {
+  return job.stitchRates.find((r) => r.stitch === stitch)?.ratePaise;
+}
+
+// Validate one production line before saving a slot (T-11, T-12).
+// Any towel item can be stitched with any of the job order's stitch sizes.
+export function validateLine(line, job) {
   const errors = {};
-  const item = items.find((i) => i.id === line.itemId);
+  const item = job.items.find((i) => i.id === line.itemId);
   if (!item) errors.itemId = 'chooseItem';
+  if (rateFor(job, line.stitch) == null) errors.stitch = 'chooseStitch';
   if (item && !item.colours.includes(line.colour)) errors.colour = 'chooseColour';
   const qty = Number(line.qty);
   if (line.qty === '' || line.qty == null) errors.qty = 'enterQty';
@@ -50,22 +95,21 @@ export function validateLine(line, items) {
   return errors;
 }
 
-// Pieces already entered for an item by this tailor (all shifts in view).
-export function enteredForItem(hours, itemId) {
-  return hours.flatMap((h) => h.lines).filter((l) => l.itemId === itemId)
+// Pieces already entered for an item by this tailor today.
+export function enteredForItem(slots, itemId) {
+  return slots.flatMap((s) => s.lines).filter((l) => l.itemId === itemId)
     .reduce((sum, l) => sum + Number(l.qty || 0), 0);
 }
 
 // Proposed BR-07: warn (not block) when entries would exceed the item's balance.
-// `alreadyEnteredOnFloor` comes from the server in production; sample data here.
 export function balanceWarning(item, alreadyEnteredOnFloor, newQty) {
   const remaining = item.quantity - alreadyEnteredOnFloor;
   return Number(newQty) > remaining ? { remaining } : null;
 }
 
 // Today's total (T-15): net = stitched − returned.
-export function todaysTotals(hours) {
-  const lines = hours.flatMap((h) => h.lines);
+export function todaysTotals(slots) {
+  const lines = slots.flatMap((s) => s.lines);
   const stitched = lines.reduce((s, l) => s + Number(l.qty || 0), 0);
   const approved = lines.reduce((s, l) => s + (l.approved ?? 0), 0);
   const returned = lines.reduce((s, l) => s + (l.returned ?? 0), 0);
@@ -73,19 +117,46 @@ export function todaysTotals(hours) {
   return { stitched, approved, returned, net: stitched - returned, awaiting };
 }
 
-// Earnings (BR-01): approved pieces × that line's rate, captured when entered (BR-02).
-export function earningsPaise(hours) {
-  return hours.flatMap((h) => h.lines)
+// Earnings (BR-01): approved pieces × the rate captured when the line was saved (BR-02).
+export function earningsPaise(slots) {
+  return slots.flatMap((s) => s.lines)
     .reduce((sum, l) => sum + (l.approved ?? 0) * l.ratePaise, 0);
 }
 
-// Hours for attendance (BR-15): total = sign-in to end; working = excluding pauses.
+// Hours for attendance (BR-15): total = Start to end; working = slots minus pauses.
 export function shiftHours(shift, now) {
   if (!shift) return { totalMs: 0, workingMs: 0 };
   const end = shift.endedAt ?? now;
+  const pauses = allPauses(shift);
   const totalMs = Math.max(0, end - shift.startedAt);
-  const workingMs = shift.hours.reduce((s, h) => s + hourElapsed(h, end), 0);
+  const workingMs = shift.slots.reduce((s, slot) => s + slotWorkedMs(slot, pauses, end), 0);
   return { totalMs, workingMs };
+}
+
+// ---- Formatting ----
+
+export function formatRupees(paise, lang = 'en') {
+  return new Intl.NumberFormat(lang === 'ta' ? 'ta-IN' : 'en-IN', {
+    style: 'currency', currency: 'INR', minimumFractionDigits: 2,
+  }).format(paise / 100);
+}
+
+export function formatRate(paise, lang = 'en') {
+  if (paise < 100) return lang === 'ta' ? `${paise} பைசா` : `${paise} paise`;
+  return formatRupees(paise, lang);
+}
+
+export function stitchLabel(stitch, lang = 'en') {
+  const glyph = { '1/4': '¼', '1/2': '½', '3/4': '¾' }[stitch] ?? stitch;
+  return lang === 'ta' ? `${glyph} அங்குலம்` : `${glyph} inch`;
+}
+
+export function formatTime(t) {
+  return new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+export function slotLabel(slot) {
+  return `${formatTime(slot.startsAt)} – ${formatTime(slot.closedAt ?? slot.endsAt)}`;
 }
 
 export function formatClock(ms) {

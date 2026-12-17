@@ -1,135 +1,163 @@
 import { describe, it, expect } from 'vitest';
 import {
-  HOUR_MS, hourElapsed, isHourDue, canStartNextHour, validateLine, balanceWarning,
-  todaysTotals, earningsPaise, shiftHours, formatClock,
+  HOUR_MS, firstSlotWindow, nextStandardWindow, overtimeWindow, pausedWithin, slotWorkedMs,
+  validateLine, balanceWarning, rateFor, todaysTotals, earningsPaise, shiftHours, formatClock, dueSlots, runningSlot,
 } from './rules.js';
-import { reducer, initialState } from './state.js';
-import { ACTIVE_JOB_ORDER } from './sampleData.js';
+import { reducer, initialState, clockNow } from './state.js';
+import { ACTIVE_JOB_ORDER as job } from './sampleData.js';
 
-const items = ACTIVE_JOB_ORDER.items;
-const T0 = Date.UTC(2026, 11, 15, 3, 30); // 09:00 IST
+// Local factory time on 15 Dec 2026 (constructed in local time, so tests pass in any time zone).
+const at = (h, m = 0) => new Date(2026, 11, 15, h, m).getTime();
+const MIN = 60000;
+const run = (state, ...actions) => actions.reduce((s, a) => reducer(s, a), state);
+const start = (t) => reducer({ ...initialState, tailorId: 'T07' }, { type: 'START_SHIFT', now: t });
+const line = (itemId, stitch, qty, colour = 'White') => ({ itemId, stitch, colour, qty: String(qty), ratePaise: rateFor(job, stitch) });
 
-describe('hour timer (T-05, T-08, BR-15)', () => {
-  it('counts only active time while running', () => {
-    const h = { status: 'running', resumedAt: T0, activeMs: 10 * 60000 };
-    expect(hourElapsed(h, T0 + 5 * 60000)).toBe(15 * 60000);
+describe('clock slots (T-05)', () => {
+  it('a late start gets a short slot ending on the clock hour', () => {
+    expect(firstSlotWindow(at(9, 40))).toEqual({ startsAt: at(9, 40), endsAt: at(10) });
   });
-  it('does not count time while paused', () => {
-    const h = { status: 'paused', resumedAt: null, activeMs: 20 * 60000 };
-    expect(hourElapsed(h, T0 + 99 * 60000)).toBe(20 * 60000);
+  it('an early start joins the 9–10 slot', () => {
+    expect(firstSlotWindow(at(8, 45))).toEqual({ startsAt: at(8, 45), endsAt: at(10) });
   });
-  it('is due once a full hour of active time is reached', () => {
-    const h = { status: 'running', resumedAt: T0, activeMs: 0 };
-    expect(isHourDue(h, T0 + HOUR_MS - 1)).toBe(false);
-    expect(isHourDue(h, T0 + HOUR_MS)).toBe(true);
+  it('the last standard slot is 5–6; there is no standard slot after 6', () => {
+    expect(nextStandardWindow(at(17))).toEqual({ startsAt: at(17), endsAt: at(18) });
+    expect(nextStandardWindow(at(18))).toBeNull();
+    expect(firstSlotWindow(at(18, 5))).toBeNull();
+  });
+  it('an overtime slot runs to the next clock hour (T-20)', () => {
+    expect(overtimeWindow(at(18, 10))).toEqual({ startsAt: at(18, 10), endsAt: at(19) });
   });
 });
 
-describe('BR-04: must enter pieces before the next hour', () => {
-  it('blocks while the current hour is not submitted', () => {
-    expect(canStartNextHour({ hours: [{ status: 'due' }] })).toBe(false);
-    expect(canStartNextHour({ hours: [{ status: 'submitted' }] })).toBe(true);
+describe('slots through the day', () => {
+  it('Start at 9:40 → 9:40–10:00, then 10–11 on the clock', () => {
+    let s = start(at(9, 40));
+    s = reducer(s, { type: 'TICK', now: at(10, 0) });
+    expect(s.shift.slots.map((x) => [x.startsAt, x.endsAt, x.status])).toEqual([
+      [at(9, 40), at(10), 'due'], [at(10), at(11), 'running'],
+    ]);
+  });
+
+  it('a phone that slept catches up: several slots become due at once', () => {
+    let s = start(at(9));
+    s = reducer(s, { type: 'TICK', now: at(12, 15) });
+    expect(dueSlots(s.shift)).toHaveLength(3);
+    expect(runningSlot(s.shift)).toMatchObject({ startsAt: at(12), endsAt: at(13) });
+  });
+
+  it('a full day has 9 standard slots and then asks about overtime', () => {
+    let s = start(at(9));
+    s = reducer(s, { type: 'TICK', now: at(18, 1) });
+    expect(s.shift.slots).toHaveLength(9);
+    expect(runningSlot(s.shift)).toBeNull();
+    expect(s.shift.afterHours).toBe(true);
+  });
+
+  it('overtime adds one clock hour at a time, then asks again (T-20)', () => {
+    let s = start(at(17, 30));
+    s = run(s, { type: 'TICK', now: at(18) }, { type: 'ADD_OVERTIME', now: at(18, 2) });
+    expect(runningSlot(s.shift)).toMatchObject({ startsAt: at(18, 2), endsAt: at(19), overtime: true });
+    s = reducer(s, { type: 'TICK', now: at(19) });
+    expect(runningSlot(s.shift)).toBeNull();
+    expect(s.shift.afterHours).toBe(true);
+  });
+
+  it('starting after 6 PM offers overtime only', () => {
+    const s = start(at(18, 20));
+    expect(s.shift.slots).toHaveLength(0);
+    expect(s.shift.afterHours).toBe(true);
   });
 });
 
-describe('line validation (T-11, T-12)', () => {
-  it('accepts a complete line, including 0 pieces', () => {
-    expect(validateLine({ itemId: 'i1', colour: 'White', qty: '0' }, items)).toEqual({});
+describe('pauses (T-08, BR-15)', () => {
+  it('a pause does not move the slot end; it only reduces working time', () => {
+    let s = start(at(10));
+    s = run(s, { type: 'PAUSE', reason: 'break', now: at(10, 20) }, { type: 'RESUME', now: at(10, 35) }, { type: 'TICK', now: at(11) });
+    const first = s.shift.slots[0];
+    expect(first.closedAt).toBe(at(11));
+    expect(slotWorkedMs(first, s.shift.pauses, at(11, 30))).toBe(45 * MIN);
   });
-  it('rejects missing item, wrong colour, and bad quantities', () => {
-    expect(validateLine({ itemId: undefined, colour: '', qty: '' }, items)).toMatchObject({ itemId: 'chooseItem', qty: 'enterQty' });
-    expect(validateLine({ itemId: 'i3', colour: 'Navy', qty: '5' }, items)).toMatchObject({ colour: 'chooseColour' });
-    expect(validateLine({ itemId: 'i1', colour: 'White', qty: '2.5' }, items)).toMatchObject({ qty: 'wholeNumber' });
-    expect(validateLine({ itemId: 'i1', colour: 'White', qty: '5000' }, items)).toMatchObject({ qty: 'tooMany' });
+  it('a pause that crosses the hour is split between the two slots', () => {
+    expect(pausedWithin([{ since: at(10, 50), until: at(11, 10) }], at(10), at(11))).toBe(10 * MIN);
+    expect(pausedWithin([{ since: at(10, 50), until: at(11, 10) }], at(11), at(12))).toBe(10 * MIN);
+  });
+  it('repair alert pauses; the supervisor fix resumes (T-09, BR-05)', () => {
+    let s = start(at(10));
+    s = reducer(s, { type: 'RAISE_ALERT', kind: 'repair', now: at(10, 10) });
+    expect(s.shift.pause).toMatchObject({ reason: 'repair' });
+    s = reducer(s, { type: 'SUPERVISOR_FIXED', now: at(10, 40) });
+    expect(s.shift.pause).toBeNull();
+    expect(slotWorkedMs(s.shift.slots[0], s.shift.pauses, at(11))).toBe(30 * MIN);
+  });
+  it('needle change alerts without pausing', () => {
+    const s = reducer(start(at(10)), { type: 'RAISE_ALERT', kind: 'needle', now: at(10, 5) });
+    expect(s.shift.pause).toBeNull();
+  });
+});
+
+describe('line validation (T-11, T-12): any towel, any stitch', () => {
+  it('accepts every stitch size on every item, including 0 pieces', () => {
+    for (const item of job.items) for (const st of ['1/4', '1/2', '3/4']) {
+      expect(validateLine({ itemId: item.id, stitch: st, colour: item.colours[0], qty: '0' }, job)).toEqual({});
+    }
+  });
+  it('rejects a missing item or stitch, wrong colour and bad quantities', () => {
+    expect(validateLine({ qty: '' }, job)).toMatchObject({ itemId: 'chooseItem', stitch: 'chooseStitch', qty: 'enterQty' });
+    expect(validateLine({ itemId: 'i3', stitch: '1/4', colour: 'Navy', qty: '5' }, job)).toMatchObject({ colour: 'chooseColour' });
+    expect(validateLine({ itemId: 'i1', stitch: '1/2', colour: 'White', qty: '2.5' }, job)).toMatchObject({ qty: 'wholeNumber' });
+    expect(validateLine({ itemId: 'i1', stitch: '1/2', colour: 'White', qty: '5000' }, job)).toMatchObject({ qty: 'tooMany' });
+  });
+  it('maps stitch size to the job order rate: ¼ = 30p, ½ = 80p, ¾ = ₹1', () => {
+    expect([rateFor(job, '1/4'), rateFor(job, '1/2'), rateFor(job, '3/4')]).toEqual([30, 80, 100]);
   });
 });
 
 describe('BR-07 (proposed): balance warning', () => {
   it('warns only when the entry exceeds what is left in the bill', () => {
-    const item = { quantity: 1200 };
-    expect(balanceWarning(item, 1150, 50)).toBeNull();
-    expect(balanceWarning(item, 1150, 51)).toEqual({ remaining: 50 });
+    expect(balanceWarning({ quantity: 1200 }, 1150, 50)).toBeNull();
+    expect(balanceWarning({ quantity: 1200 }, 1150, 51)).toEqual({ remaining: 50 });
   });
 });
 
-describe('totals and earnings (T-15, BR-01, BR-02)', () => {
-  const hours = [
-    { lines: [{ qty: 40, approved: 38, returned: 2, ratePaise: 80 }, { qty: 10, approved: null, returned: null, ratePaise: 100 }] },
-    { lines: [{ qty: 25, approved: 25, returned: 0, ratePaise: 30 }] },
-  ];
-  it('net = stitched − returned', () => {
-    expect(todaysTotals(hours)).toEqual({ stitched: 75, approved: 63, returned: 2, net: 73, awaiting: 10 });
+describe('entry, end of shift and earnings', () => {
+  it('BR-04: a finished slot stays due until entered, while the next slot runs', () => {
+    let s = reducer(start(at(9, 40)), { type: 'TICK', now: at(10, 5) });
+    const due = dueSlots(s.shift)[0];
+    s = reducer(s, { type: 'SUBMIT_SLOT', slotId: due.id, lines: [line('i1', '1/2', 12)], now: at(10, 6) });
+    expect(dueSlots(s.shift)).toHaveLength(0);
+    expect(runningSlot(s.shift)).toBeTruthy();
   });
-  it('earnings use approved pieces × the rate captured on each line', () => {
-    expect(earningsPaise(hours)).toBe(38 * 80 + 25 * 30);
+
+  it('ending early makes a part slot; the shift closes once everything is entered (T-10)', () => {
+    let s = start(at(15, 10));
+    s = run(s, { type: 'TICK', now: at(16) }, { type: 'END_SHIFT', now: at(16, 25) });
+    expect(dueSlots(s.shift)).toHaveLength(2);
+    expect(s.shift.slots[1]).toMatchObject({ partial: true, closedAt: at(16, 25) });
+    expect(s.shift.endedAt).toBeNull();
+    for (const d of dueSlots(s.shift)) s = reducer(s, { type: 'SUBMIT_SLOT', slotId: d.id, lines: [line('i3', '1/4', 20, 'Grey')], now: at(16, 30) });
+    expect(s.shift.endedAt).toBe(at(16, 25));
+    expect(shiftHours(s.shift, at(20)).totalMs).toBe(75 * MIN);
+  });
+
+  it('only approved pieces earn, at the rate of the stitch entered', () => {
+    let s = run(start(at(9)), { type: 'END_SHIFT', now: at(9, 30) });
+    s = reducer(s, { type: 'SUBMIT_SLOT', slotId: s.shift.slots[0].id, lines: [line('i1', '3/4', 50), line('i2', '1/4', 10)], now: at(9, 31) });
+    expect(earningsPaise(s.shift.slots)).toBe(0);
+    s = reducer(s, { type: 'SUPERVISOR_REVIEW', now: at(10) });
+    const [a, b] = s.shift.slots[0].lines;
+    expect(earningsPaise(s.shift.slots)).toBe(a.approved * 100 + b.approved * 30);
+    expect(todaysTotals(s.shift.slots)).toMatchObject({ stitched: 60, net: 60 - a.returned - b.returned });
   });
 });
 
-describe('shift hours (BR-15)', () => {
-  it('working hours exclude pauses; total runs from start to end', () => {
-    const shift = { startedAt: T0, endedAt: T0 + 3 * HOUR_MS, hours: [
-      { status: 'submitted', activeMs: HOUR_MS }, { status: 'submitted', activeMs: 90 * 60000 / 1.5 },
-    ] };
-    const r = shiftHours(shift, T0 + 5 * HOUR_MS);
-    expect(r.totalMs).toBe(3 * HOUR_MS);
-    expect(r.workingMs).toBe(2 * HOUR_MS);
+describe('demo clock and formatting', () => {
+  it('runs simulated time faster from an anchor', () => {
+    expect(clockNow({ simAt: at(9, 38), realAt: 1000, speed: 60 }, 1000 + MIN)).toBe(at(10, 38));
+    expect(clockNow(null, 5)).toBe(5);
   });
-  it('formats the clock', () => {
-    expect(formatClock(59 * 60000 + 5000)).toBe('59:05');
-  });
-});
-
-describe('workflow through the reducer', () => {
-  const start = (s) => reducer(s, { type: 'START_SHIFT', date: '2026-12-15', now: T0 });
-
-  it('runs an hour, pauses for a break, becomes due, and starts hour 2 only after saving', () => {
-    let s = start({ ...initialState, tailorId: 'T07' });
-    s = reducer(s, { type: 'PAUSE', reason: 'break', now: T0 + 30 * 60000 });
-    s = reducer(s, { type: 'RESUME', now: T0 + 45 * 60000 });
-    s = reducer(s, { type: 'TICK', now: T0 + 70 * 60000 });
-    expect(s.shift.hours[0].status).toBe('running'); // 55 active minutes so far
-    s = reducer(s, { type: 'TICK', now: T0 + 75 * 60000 });
-    expect(s.shift.hours[0].status).toBe('due');
-    expect(s.shift.hours).toHaveLength(1);
-    s = reducer(s, { type: 'SUBMIT_HOUR', lines: [{ itemId: 'i1', colour: 'White', qty: '40', ratePaise: 80 }], now: T0 + 76 * 60000 });
-    expect(s.shift.hours).toHaveLength(2);
-    expect(s.shift.hours[1].status).toBe('running');
-    expect(s.shift.pauses).toHaveLength(1);
-  });
-
-  it('repair alert pauses the timer; supervisor fix resumes it (T-09, BR-05)', () => {
-    let s = start({ ...initialState });
-    s = reducer(s, { type: 'RAISE_ALERT', kind: 'repair', now: T0 + 10 * 60000 });
-    expect(s.shift.hours[0].status).toBe('paused');
-    expect(s.alerts[0]).toMatchObject({ kind: 'repair', status: 'open' });
-    s = reducer(s, { type: 'SUPERVISOR_FIXED', now: T0 + 40 * 60000 });
-    expect(s.shift.hours[0].status).toBe('running');
-    expect(hourElapsed(s.shift.hours[0], T0 + 50 * 60000)).toBe(20 * 60000);
-  });
-
-  it('needle change alerts without pausing', () => {
-    let s = start({ ...initialState });
-    s = reducer(s, { type: 'RAISE_ALERT', kind: 'needle', now: T0 + 5 * 60000 });
-    expect(s.shift.hours[0].status).toBe('running');
-  });
-
-  it('ending the shift makes the part-hour due and closes the shift on save (T-10)', () => {
-    let s = start({ ...initialState });
-    s = reducer(s, { type: 'END_SHIFT', now: T0 + 20 * 60000 });
-    expect(s.shift.hours[0]).toMatchObject({ status: 'due', partial: true, activeMs: 20 * 60000 });
-    s = reducer(s, { type: 'SUBMIT_HOUR', lines: [{ itemId: 'i3', colour: 'Grey', qty: '12', ratePaise: 30 }], now: T0 + 21 * 60000 });
-    expect(s.shift.endedAt).toBe(T0 + 21 * 60000);
-    expect(s.shift.hours).toHaveLength(1);
-  });
-
-  it('only approved pieces earn after supervisor review', () => {
-    let s = start({ ...initialState });
-    s = reducer(s, { type: 'END_SHIFT', now: T0 + HOUR_MS / 2 });
-    s = reducer(s, { type: 'SUBMIT_HOUR', lines: [{ itemId: 'i1', colour: 'Navy', qty: '50', ratePaise: 80 }], now: T0 + HOUR_MS / 2 });
-    expect(earningsPaise(s.shift.hours)).toBe(0);
-    s = reducer(s, { type: 'SUPERVISOR_REVIEW', now: T0 + HOUR_MS });
-    const t = todaysTotals(s.shift.hours);
-    expect(t.approved + t.returned).toBe(50);
-    expect(earningsPaise(s.shift.hours)).toBe(t.approved * 80);
+  it('formats the countdown', () => {
+    expect(formatClock(59 * MIN + 5000)).toBe('59:05');
+    expect(HOUR_MS).toBe(60 * MIN);
   });
 });
