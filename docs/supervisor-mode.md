@@ -82,6 +82,9 @@ Both modes show today's date and the shift (9 AM – 6 PM) at the top. On phones
 ## Sound
 The locked Factory floor set (see tailor-mode.md). A Sound on / off button is on the dashboard; the choice is kept on that device.
 
+## Brand
+The header starts with the TOWEL PRO mark and wordmark (`src/shared/Brand.jsx`); below 720px it moves to the right of the date line. On the smallest phones (360px and under) the language button shows only its icon, so the role name fits.
+
 ## Files
 
 | File | Purpose |

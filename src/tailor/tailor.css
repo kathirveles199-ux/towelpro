@@ -260,3 +260,9 @@ h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.2; }
 .tp-notice p { flex: 1; margin: 0; font-weight: 700; }
 .tp-soundpick summary { display: flex; align-items: center; gap: 8px; }
 .tp-sound-toggle { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0 4px; min-height: 44px; }
+
+/* TOWEL PRO brand in the headers (both modes) */
+.tp-logo { display: inline-flex; align-items: center; gap: 8px; flex: none; color: #fff; }
+.tp-mark { display: block; flex: none; }
+.tp-wordmark { font-weight: 700; font-size: 15px; letter-spacing: .06em; line-height: 1.1; padding-bottom: 2px; border-bottom: 2px dashed var(--thread); white-space: nowrap; }
+.sv-brand { padding-right: 12px; margin-right: 4px; border-right: 1px solid rgba(255, 255, 255, .18); align-self: stretch; }

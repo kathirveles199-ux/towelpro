@@ -292,3 +292,19 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-rep { display: inline-flex; align-items: center; gap: 2px; }
 .sv-seg3 button { min-width: 0; padding: 0 4px; font-size: 15px; overflow-wrap: anywhere; line-height: 1.15; }
 @media (max-width: 380px) { .sv-seg3 button { font-size: 13px; } }
+/* Header with the brand: keep the role and bill on one line each on small phones */
+.sv-app .tp-who strong, .sv-app .tp-who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-app .tp-who span { display: block; }
+@media (max-width: 719px) {
+  .sv-app .tp-top { flex-wrap: wrap; row-gap: 2px; }
+  .sv-app .tp-when { order: 5; flex: 1 1 calc(100% - 150px); min-width: 0; display: flex; flex-wrap: wrap; gap: 0 10px; text-align: left; font-size: 13px; }
+  .sv-app .tp-when b { font-size: 13px; }
+  .sv-brand { order: 6; border-right: 0; padding-right: 0; margin-right: 0; align-self: center; gap: 6px; }
+  .sv-brand .tp-mark { width: 22px; height: 22px; }
+  .sv-brand .tp-wordmark { display: inline; font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .sv-app .tp-top > .tp-ghost:not(.tp-icon):not(.sv-bell) { font-size: 0; gap: 0; width: 44px; padding: 0; }
+  .sv-app .tp-who strong { font-size: 15px; }
+}
+@media (max-width: 340px) { .sv-app .tp-who strong { font-size: 14px; letter-spacing: -.01em; } .sv-app .tp-top { padding-left: 12px; } }

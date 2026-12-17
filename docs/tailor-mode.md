@@ -52,6 +52,9 @@ repair fixed (rising four notes) · pieces approved (quick sparkle) · approved 
 Supervisor mode: new repair alert (repeats three times), new needle alert (single ping), batch approved (one clear note).
 **Locked sound set: Factory floor** (chosen by the client): an electric alarm buzzer when the hour is over, a short buzz when saved, the sewing-machine motor sputtering and winding down for a repair and spinning up when fixed, a needle dropping, ka-ching when approved, cloth stitching when pieces are returned for rework, a stool rolling and a machine starting on a machine change, the mill hooter at 6 PM, a light switch at shift end; the supervisor hears a jammed machine with spanners, and a needle snapping. A **Sound on / off** button is on each screen. The demo controls also have a "Hear each sound" row.
 
+## Brand
+The header shows the TOWEL PRO mark (a towel square with the amber stitched hem from the sign-in screen, "TP") and the wordmark. On phones under 600px it sits at the right of the second header line. The same mark is the browser tab icon (`public/towelpro-mark.svg`); the header version is `src/shared/Brand.jsx`.
+
 ## Files
 
 | File | Purpose |

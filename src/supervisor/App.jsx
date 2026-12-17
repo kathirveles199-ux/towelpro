@@ -17,6 +17,7 @@ import FixSheet from './FixSheet.jsx';
 import { addConsumable, editConsumable, recordReady, recordDispatch, emptyHandover } from './stage2.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import ShiftInfo from '../shared/ShiftInfo.jsx';
+import Brand from '../shared/Brand.jsx';
 
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
 const SUPERVISORS = [{ id: 'S01', pin: '5678', name: 'Supervisor 1' }];
@@ -120,6 +121,7 @@ export default function App() {
   return (
     <div className="tp-app sv-app">
       <header className="tp-top">
+        <Brand className="sv-brand" />
         <div className="tp-who">
           <strong>{tr('supervisor')}</strong>
           <span>{tr('bill')} {JOB.billNo} · {formatTime(now)}</span>
@@ -129,7 +131,7 @@ export default function App() {
           <Bell size={20} aria-hidden="true" />{alerts.length > 0 && <span className="sv-badge">{alerts.length}</span>}
         </button>
         <button className="tp-ghost" onClick={() => setSv({ ...sv, lang: sv.lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
-          <Languages size={18} aria-hidden="true" /> {sv.lang === 'en' ? 'தமிழ்' : 'English'}
+          <Languages size={18} aria-hidden="true" /> {sv.lang === 'en' ? 'தமிழ்' : 'EN'}
         </button>
         <button className="tp-ghost tp-icon" onClick={() => setSv({ ...sv, supervisorId: null })} aria-label={tr('signOut')}>
           <LogOut size={18} aria-hidden="true" />

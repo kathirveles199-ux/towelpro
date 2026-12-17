@@ -7,6 +7,7 @@ import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, subscribe } from '../shared/bus.j
 import { play, tailorEventSounds } from '../shared/sounds.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
+import Brand from '../shared/Brand.jsx';
 import { SAMPLE_TAILORS, ACTIVE_JOB_ORDER } from './sampleData.js';
 import SignIn from './SignIn.jsx';
 import Home from './Home.jsx';
@@ -87,6 +88,7 @@ export default function App() {
       {/* A. Employee information: one compact sticky bar. */}
       <header className="tm-top">
         <div className="tm-top-in">
+          <Brand className="tm-brand" />
           <div className="tm-who">
             <strong>{tailor.name} <span className="tm-emp" aria-label={`${tr('idLabel')} ${tailor.id}`}>{tailor.id}</span></strong>
             <span>{tr('machine')} <b>{state.machine ?? tailor.machine}</b> · {tr('bill')} <b>{ACTIVE_JOB_ORDER.billNo}</b></span>
