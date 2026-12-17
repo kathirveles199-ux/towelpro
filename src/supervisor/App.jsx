@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutDashboard, Factory, LogOut, Languages, Bell } from 'lucide-react';
+import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, approveBatch, fixAlert, changeMachine, movesFor, emptyOverlay, JOB } from './floor.js';
 import { clockNow } from '../tailor/state.js';
@@ -10,6 +10,11 @@ import Dashboard from './Dashboard.jsx';
 import Floor from './Floor.jsx';
 import TailorSheet from './TailorSheet.jsx';
 import MachinePicker from './MachinePicker.jsx';
+import Machines from './Machines.jsx';
+import Team from './Team.jsx';
+import Handover from './Handover.jsx';
+import FixSheet from './FixSheet.jsx';
+import { addConsumable, editConsumable, recordReady, recordDispatch, emptyHandover } from './stage2.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import ShiftInfo from '../shared/ShiftInfo.jsx';
 
@@ -29,6 +34,7 @@ export default function App() {
   const [openId, setOpenId] = useState(null);
   const [approveMode, setApproveMode] = useState(false);
   const [pickFor, setPickFor] = useState(null);
+  const [fixFor, setFixFor] = useState(null);
   const [toast, setToast] = useState('');
   const ctx = useMemo(() => ({ lang: sv.lang, tr: (k, v) => t(sv.lang, k, v) }), [sv.lang]);
   const { tr } = ctx;
@@ -48,11 +54,12 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [] };
+  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {} };
+  const handover = sv.handover ?? emptyHandover();
   const floor = useMemo(() => buildFloor(now, overlay, tailorState),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, tailorState]);
+    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, tailorState]);
   const alerts = openAlerts(floor);
 
   // New alerts make a sound: urgent repeating tone for a repair, single ping for a needle.
@@ -86,7 +93,21 @@ export default function App() {
       setToast(tr('swappedToast', { a: a.name, to, b: b.name, from: a.machine }));
       setPickFor(null);
     },
-    fix: (alertId) => setSv((s) => ({ ...s, ...fixAlert(s, alertId, now, s.supervisorId) })),
+    // Needle changes are marked done at once; a repair asks for the service cost first (S-08).
+    fix: (alertId, extra) => setSv((s) => ({ ...s, ...fixAlert(s, alertId, now, s.supervisorId, extra) })),
+    askFix: (alert) => setFixFor(alert),
+    addConsumable: (machine, kind, amount) => setSv((s) => ({ ...s, ...addConsumable({ ...emptyOverlay(), ...s }, machine, kind, amount, now, s.supervisorId) })),
+    editConsumable: (log, amount) => setSv((s) => ({ ...s, ...editConsumable({ ...emptyOverlay(), ...s }, log, amount, now, s.supervisorId) })),
+    markReady: (flow, entries) => {
+      setSv((s) => ({ ...s, handover: recordReady(s.handover ?? emptyHandover(), flow, entries, now, s.supervisorId) }));
+      play('saved');
+      setToast(tr('readyToast', { n: Object.values(entries).reduce((a, v) => a + (Number(v) || 0), 0) }));
+    },
+    dispatch: (flow, form) => {
+      setSv((s) => ({ ...s, handover: recordDispatch(s.handover ?? emptyHandover(), flow, form, now, s.supervisorId) }));
+      play('approved');
+      setToast(tr('dispatchToast', { n: Object.values(form.items).reduce((a, v) => a + (Number(v) || 0), 0) }));
+    },
     approve: (tailor, entries) => {
       setSv((s) => ({ ...s, ...approveBatch(s, entries, now, s.supervisorId) }));
       play('saved');
@@ -116,11 +137,13 @@ export default function App() {
       </header>
 
       <main className="tp-main sv-main">
-        {tab === 'dashboard'
-          ? <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} />
-          : <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
+        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} />}
+        {tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
+        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} />}
+        {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} />}
+        {tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} />}
         <SoundPicker lang={sv.lang} />
-        <p className="tp-muted sv-note">{tr('sampleNote')} {tr('nextStage')}</p>
+        <p className="tp-muted sv-note">{tr('sampleNote')}</p>
       </main>
 
       <nav className="tp-tabs" aria-label="Tabs">
@@ -129,6 +152,15 @@ export default function App() {
         </button>
         <button className={tab === 'floor' ? 'on' : ''} onClick={() => setTab('floor')} aria-current={tab === 'floor'}>
           <Factory size={22} aria-hidden="true" /> {tr('floorShort')}
+        </button>
+        <button className={tab === 'machines' ? 'on' : ''} onClick={() => setTab('machines')} aria-current={tab === 'machines'}>
+          <Cog size={22} aria-hidden="true" /> {tr('machinesTab')}
+        </button>
+        <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')} aria-current={tab === 'team'}>
+          <Users size={22} aria-hidden="true" /> {tr('teamTab')}
+        </button>
+        <button className={tab === 'handover' ? 'on' : ''} onClick={() => setTab('handover')} aria-current={tab === 'handover'}>
+          <Truck size={22} aria-hidden="true" /> {tr('handoverTab')}
         </button>
       </nav>
 
@@ -141,6 +173,10 @@ export default function App() {
       {pickTailor && (
         <MachinePicker ctx={ctx} tailor={pickTailor} floor={floor} brokenMachines={brokenMachines}
           onConfirm={(id, to) => { actions.changeMachine(id, to); setOpenId(null); }} onClose={() => setPickFor(null)} />
+      )}
+      {fixFor && (
+        <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)}
+          onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {toast && <div className="sv-toast" role="status">{toast}</div>}
     </div>
