@@ -46,8 +46,8 @@ When a machine breaks, the supervisor can move the tailor to another machine so 
 ## Date and shift
 Both modes show today's date and the shift (9 AM – 6 PM) at the top. On phones they sit on a second line.
 
-## Sound style
-"Sound style" on the dashboard (and on the tailor's home screen): Factory floor (default), Modern or Nature sound packs, eight note-tune instruments, or Off. The choice is kept on that device. Each event keeps its own tune; the style changes the instrument.
+## Sound
+The locked Factory floor set (see tailor-mode.md). A Sound on / off button is on the dashboard; the choice is kept on that device.
 
 ## Files
 

@@ -29,7 +29,7 @@ export default function DemoPanel({ ctx, state, dispatch, now }) {
       </div>
       <p className="tp-muted">{tr('hearSounds')}</p>
       <div className="tp-demo-row tp-sounds">
-        {SOUNDS.map((k) => <button key={k} className="tp-outline" onClick={() => play(k)}>{tr(`snd_${k}`)}</button>)}
+        {SOUNDS.map((k) => <button key={k} className="tp-outline" onClick={() => play(k, true)}>{tr(`snd_${k}`)}</button>)}
       </div>
     </details>
   );

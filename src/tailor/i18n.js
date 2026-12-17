@@ -115,11 +115,6 @@ const T = {
   shift: ['Shift {from} – {to}', 'பணி நேரம் {from} – {to}'],
   machineChanged: ['Your machine is now {m}. Continue work on {m}.', 'உங்கள் இயந்திரம் இப்போது {m}. {m}-இல் வேலையைத் தொடரவும்.'],
   snd_machineChanged: ['Machine changed', 'இயந்திரம் மாற்றம்'],
-  soundStyle: ['Sound style', 'ஒலி வகை'],
-  style_bell: ['Bell', 'மணி'],
-  style_glass: ['Glass chime', 'கண்ணாடி மணி'],
-  style_musicbox: ['Music box', 'இசைப் பெட்டி'],
-  style_off: ['Off', 'அணை'],
 };
 
 export function t(lang, key, vars) {
