@@ -95,6 +95,12 @@ const needleRun = (from, to, at, d, v0, v1) => [
   { clicks: [from, to], f: 2400, q: 6, at, d, vol: 0.45, click: 0.012, env: [v0, v1] },
   { clicks: [from, to], f: 380, q: 2, at, d, vol: 0.5, click: 0.02, env: [v0, v1] },
 ];
+// Stitching cloth: each stitch is a sharp needle tick, a hook click and a soft thup as it pierces the fabric.
+const stitching = (from, to, at, d, v0, v1) => [
+  { clicks: [from, to], f: 2600, q: 7, at, d, vol: 0.6, click: 0.01, env: [v0, v1] },
+  { clicks: [from, to], f: 1200, q: 3, at, d, vol: 0.55, click: 0.015, env: [v0, v1] },
+  { clicks: [from, to], f: 260, q: 1, at, d, vol: 1.0, click: 0.035, env: [v0, v1] },
+];
 // Electric buzzer: a harsh square tone, two slightly out-of-tune voices beating against each other,
 // a fast rasp (the striker hitting the plate ~55 times a second) and a metallic resonance. Stops dead, like a real buzzer.
 const buzzer = (f, at, d, vol) => [
@@ -145,8 +151,11 @@ DESIGNS.factory = {
   ],
   // Ka-ching: money earned (cash bell, coins, drawer)
   approved: [ping(2637, 0, 1.0, 1.6), ping(3520, 0.02, 0.6, 1.4), ...glitter(31, 9, 0.35, 4200, 6400, 0.5).map((g) => ({ ...g, at: g.at + 0.12, d: 0.25, partials: METAL })), ...thud(0.05, 0.6)],
-  // A bundle of towels dropped back on the table for rework
-  returned: [{ noise: true, ft: 'lowpass', f: 1400, to: 300, q: 0.7, at: 0, d: 0.45, attack: 0.03, vol: 1.6 }, ...thud(0.08, 1.0), { f: 520, to: 330, glide: 0.5, at: 0.2, d: 0.8, vol: 0.5, wave: 'triangle' }],
+  // Rework: the machine stitching through cloth (needle, fabric, motor), slowing as the pedal is let go
+  returned: [
+    ...stitching(26, 34, 0, 0.25, 0.5, 1), ...stitching(34, 34, 0.25, 0.75, 1, 1), ...stitching(34, 12, 1.0, 0.4, 1, 0.3),
+    { ...rotor(150, 190, 0, 0.3, 0.6, 1, 0.2), linear: true }, rotor(190, 190, 0.3, 0.7, 0.6, 1, 0.02), rotor(190, 90, 1.0, 0.5, 0.6, 0.3, 0.02),
+  ],
   // Stool rolling across, then the other machine switching on
   machineChanged: [{ noise: true, ft: 'lowpass', f: 380, q: 1, at: 0, d: 0.7, attack: 0.08, vol: 2.0, trem: [14, 0.8], pan: -1, panTo: 1 }, motor(50, 150, 0.7, 0.6, 0.8), { clicks: [5, 22], f: 2600, q: 4, at: 0.7, d: 0.7, vol: 0.5, fade: true }],
   // The mill hooter at 6 PM
