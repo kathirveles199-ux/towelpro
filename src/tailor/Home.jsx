@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Play, Pause, Wrench, Flag, ClipboardPen, Scissors, Cylinder, Droplet, Check, Moon } from 'lucide-react';
+import { Play, Pause, Wrench, Flag, ClipboardPen, Scissors, Cylinder, Droplet, Check, Moon, ArrowLeftRight, X } from 'lucide-react';
 import {
   todaysTotals, earningsPaise, shiftHours, formatClock, formatRate, formatRupees, formatDuration,
   dueSlots, runningSlot, slotLabel, formatTime, stitchLabel,
@@ -30,6 +30,13 @@ export default function Home({ ctx, state, now, dispatch, job, onOpenSheet }) {
 
   return (
     <>
+      {state.machineNotice && (
+        <div className="tp-notice" role="status">
+          <ArrowLeftRight size={22} aria-hidden="true" />
+          <p>{tr('machineChanged', { m: state.machineNotice.to })}</p>
+          <button className="tp-ghost tp-icon tp-dark" onClick={() => dispatch({ type: 'DISMISS_MACHINE_NOTICE' })} aria-label={tr('close')}><X size={20} aria-hidden="true" /></button>
+        </div>
+      )}
       {due.length > 0 && (
         <section className="tp-hour is-due" aria-live="polite">
           <div className="tp-hour-head">
@@ -91,7 +98,7 @@ function RunningSlot({ ctx, slot, shift, alerts, now, dispatch }) {
   const progress = Math.min(1, Math.max(0, (now - slot.startsAt) / (slot.endsAt - slot.startsAt)));
   const paused = !!shift.pause;
   const onRepair = shift.pause?.reason === 'repair';
-  const openRepair = alerts.some((a) => a.status === 'open' && a.kind === 'repair');
+  const openRepair = alerts.some((a) => a.status === 'open' && a.kind === 'repair' && !a.leftMachine);
   const state = paused ? (onRepair ? tr('repair') : tr('onBreak')) : slot.overtime ? tr('overtime') : tr('inProgress');
   return (
     <section className={`tp-hour ${paused ? 'is-paused' : 'is-running'}${slot.overtime ? ' is-ot' : ''}`} aria-live="polite">

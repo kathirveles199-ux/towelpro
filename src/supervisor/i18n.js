@@ -65,11 +65,23 @@ const T = {
   overtime: ['Overtime', 'கூடுதல் நேரம்'],
   running: ['In progress', 'நடைபெறுகிறது'],
   due: ['Not entered', 'உள்ளிடவில்லை'],
+  changeMachine: ['Change machine', 'இயந்திரம் மாற்று'],
+  changeMachineFor: ['Change machine for {name}', '{name} – இயந்திரம் மாற்று'],
+  changeMachineHelp: ['{m} is under repair. Pick a machine to move to. The tailor on it will swap and move to {m}.', '{m} பழுதில் உள்ளது. மாற வேண்டிய இயந்திரத்தைத் தேர்ந்தெடுக்கவும். அதில் உள்ள தையல்காரர் {m}-க்கு மாறுவார்.'],
+  pickMachine: ['Tap a machine above.', 'மேலே ஒரு இயந்திரத்தைத் தொடவும்.'],
+  swapExplain: ['{a} moves to {to}. {b} moves to {from} and waits for the repair.', '{a} {to}-க்கு மாறுவார். {b} {from}-க்கு மாறி பழுது சரியாகும் வரை காத்திருப்பார்.'],
+  swapMachines: ['Swap machines', 'இயந்திரங்களை மாற்று'],
+  cancel: ['Cancel', 'ரத்து'],
+  swappedToast: ['{a} is now on {to}. {b} is on {from}.', '{a} இப்போது {to}-இல். {b} {from}-இல்.'],
+  movedNote: ['Raised by {name}, who moved to another machine', '{name} எழுப்பியது; அவர் வேறு இயந்திரத்திற்கு மாறினார்'],
+  movesToday: ['Machine changes today', 'இன்றைய இயந்திர மாற்றங்கள்'],
+  movedLine: ['{t}: {from} → {to} (swapped with {name})', '{t}: {from} → {to} ({name} உடன் மாற்றம்)'],
+  shift: ['Shift {from} – {to}', 'பணி நேரம் {from} – {to}'],
 };
 
 export function t(lang, key, vars) {
   const pair = T[key];
   let s = pair ? pair[lang === 'ta' ? 1 : 0] : key;
-  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v);
   return s;
 }

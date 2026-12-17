@@ -26,12 +26,12 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | Tamil / English switch | – |
 
 ## Sounds
-Each event has its own short sound (`src/shared/sounds.js`, no sound files):
-hour finished (two rising chimes) · hour saved (short tick) · repair sent (low double buzz) · needle alert (two quick beeps) ·
-repair fixed (rising three notes) · pieces approved (bright arpeggio) · approved with returns (falling two-tone) ·
-6 PM (three soft falling notes) · shift ended (long low tone).
-Supervisor mode: new repair alert (urgent repeating tone), new needle alert (single ping), batch approved (tick).
-The demo controls have a "Hear each sound" row for showing the client.
+Each event has its own short tune (`src/shared/sounds.js`, no sound files). Notes ring on and fade slowly, in a high register that carries over machine noise:
+hour finished (three rising notes) · hour saved (one clear note) · repair sent (falling twice) · needle alert (two quick high notes) ·
+repair fixed (rising four notes) · pieces approved (quick sparkle) · approved with returns (falling three) · machine changed (back and forth) ·
+6 PM (slow soft falling) · shift ended (four falling notes).
+Supervisor mode: new repair alert (repeats three times), new needle alert (single ping), batch approved (one clear note).
+**Sound style**: Bell, Glass chime, Music box or Off, chosen on the device. The demo controls also have a "Hear each sound" row.
 
 ## Files
 

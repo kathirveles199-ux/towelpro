@@ -1,0 +1,27 @@
+import { useState } from 'react';
+import { Volume2 } from 'lucide-react';
+import { STYLE_NAMES, getStyle, setStyle, play } from './sounds.js';
+
+const L = {
+  title: ['Sound style', 'ஒலி வகை'],
+  help: ['Each event has its own tune. Pick the instrument; it plays a sample.', 'ஒவ்வொரு நிகழ்வுக்கும் தனி இசை. இசைக்கருவியைத் தேர்வுசெய்யவும்; மாதிரி ஒலிக்கும்.'],
+  bell: ['Bell', 'மணி'], glass: ['Glass chime', 'கண்ணாடி மணி'], musicbox: ['Music box', 'இசைப் பெட்டி'], off: ['Off', 'அணை'],
+};
+
+// Choose the sound style for this device. Will move to Settings when the admin screens are built.
+export default function SoundPicker({ lang }) {
+  const [style, set] = useState(getStyle);
+  const tr = (k) => L[k][lang === 'ta' ? 1 : 0];
+  return (
+    <details className="tp-demo tp-soundpick">
+      <summary><Volume2 size={18} aria-hidden="true" /> {tr('title')}: {tr(style)}</summary>
+      <p className="tp-muted">{tr('help')}</p>
+      <div className="tp-demo-row" role="radiogroup" aria-label={tr('title')}>
+        {STYLE_NAMES.map((s) => (
+          <button key={s} type="button" role="radio" aria-checked={style === s} className={`tp-outline${style === s ? ' on' : ''}`}
+            onClick={() => { set(s); setStyle(s); play('hourEnd', s); }}>{tr(s)}</button>
+        ))}
+      </div>
+    </details>
+  );
+}

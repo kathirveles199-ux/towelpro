@@ -1,4 +1,4 @@
-import { Wrench, Scissors, Check } from 'lucide-react';
+import { Wrench, Scissors, Check, ArrowLeftRight } from 'lucide-react';
 import { floorStats, piecesByHour, jobProgress, tailorTotals } from './floor.js';
 import { formatTime } from '../tailor/rules.js';
 import { FLOOR_ENTERED, ACTIVE_JOB_ORDER as JOB } from '../tailor/sampleData.js';
@@ -27,8 +27,16 @@ export default function Dashboard({ ctx, floor, alerts, now, actions }) {
                 <button className="sv-alert-body" onClick={() => actions.open(a.tailorId)}>
                   <b>{a.machine} · {a.tailorName}</b>
                   <span>{a.kind === 'repair' ? tr('repairAlert') : tr('needleAlert')} · {tr('since', { t: formatTime(a.at) })}</span>
+                  {a.moved && <span>{tr('movedNote', { name: a.raisedByName })}</span>}
                 </button>
-                <button className="tp-outline" onClick={() => actions.fix(a.id)}>{a.kind === 'repair' ? tr('markFixed') : tr('markDone')}</button>
+                <div className="sv-alert-actions">
+                  {a.kind === 'repair' && (
+                    <button className="tp-outline" onClick={() => actions.pickMachine(a.tailorId)}>
+                      <ArrowLeftRight size={16} aria-hidden="true" /> {tr('changeMachine')}
+                    </button>
+                  )}
+                  <button className="tp-outline" onClick={() => actions.fix(a.id)}>{a.kind === 'repair' ? tr('markFixed') : tr('markDone')}</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -50,7 +58,7 @@ export default function Dashboard({ ctx, floor, alerts, now, actions }) {
       <section className="tp-section sv-map">
         <h2>{tr('floorMap')}</h2>
         <ol className="sv-machines">
-          {floor.map((x) => {
+          {[...floor].sort((a, b) => a.machine.localeCompare(b.machine)).map((x) => {
             const tot = tailorTotals(x);
             return (
               <li key={x.id}>

@@ -1,7 +1,7 @@
 import { HOUR_MS, atHour } from './rules.js';
 import { play } from '../shared/sounds.js';
 
-const SOUNDS = ['hourEnd', 'saved', 'repairSent', 'needleSent', 'repairFixed', 'approved', 'returned', 'afterHours', 'shiftEnded'];
+const SOUNDS = ['hourEnd', 'saved', 'repairSent', 'needleSent', 'repairFixed', 'approved', 'returned', 'afterHours', 'shiftEnded', 'machineChanged'];
 
 // Demo-only controls so the client can see a whole day in a few minutes.
 // Remove when the real backend and supervisor screens exist.

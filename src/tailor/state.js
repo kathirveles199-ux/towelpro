@@ -73,7 +73,7 @@ export function reducer(state, action) {
 
     // Demo only: switching the clock starts a fresh day so timestamps stay consistent.
     case 'SET_CLOCK':
-      return { ...state, clock: action.clock, shift: null, alerts: [] };
+      return { ...state, clock: action.clock, shift: null, alerts: [], machine: undefined, machineNotice: null };
     case 'SKIP_CLOCK':
       return state.clock ? { ...state, clock: { ...state.clock, simAt: state.clock.simAt + action.ms } } : state;
 
@@ -181,11 +181,22 @@ export function reducer(state, action) {
       if (s.alerts.some((a) => a.status === 'open' && fixedAlerts[a.id])) {
         s = { ...s, alerts: s.alerts.map((a) => (a.status === 'open' && fixedAlerts[a.id] ? { ...a, status: 'closed', closedAt: fixedAlerts[a.id].at } : a)) };
       }
-      if (fixedRepair && s.shift?.pause?.reason === 'repair' && !s.alerts.some((a) => a.status === 'open' && a.kind === 'repair')) {
+      if (fixedRepair && s.shift?.pause?.reason === 'repair' && !s.alerts.some((a) => a.status === 'open' && a.kind === 'repair' && !a.leftMachine)) {
         s = reducer(s, { type: 'RESUME', now });
+      }
+      // BR-05a: the supervisor moved this tailor to another machine (a swap).
+      // Leaving a broken machine ends the repair wait; the repair alert stays with that machine.
+      if (action.machine && action.machine !== (s.machine ?? action.homeMachine)) {
+        const from = s.machine ?? action.homeMachine;
+        s = { ...s, machine: action.machine, machineNotice: { from, to: action.machine, at: now } };
+        s = { ...s, alerts: s.alerts.map((a) => (a.status === 'open' && a.kind === 'repair' ? { ...a, leftMachine: true } : a)) };
+        if (s.shift?.pause?.reason === 'repair') s = reducer(s, { type: 'RESUME', now });
       }
       return s;
     }
+
+    case 'DISMISS_MACHINE_NOTICE':
+      return { ...state, machineNotice: null };
 
     case 'CLOSE_DAY':
       return { ...state, shift: null, alerts: [] };

@@ -145,3 +145,20 @@
 
 /* Toast */
 .sv-toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
+
+/* Machine change */
+.sv-alert-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.sv-alert-actions .tp-outline { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 420px) { .sv-alert-actions { grid-column: 1 / -1; } .sv-alert-actions .tp-outline { flex: 1 1 0; } }
+.sv-change { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; }
+.sv-moves { margin-top: 10px; background: var(--wash); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.sv-moves ul { margin: 4px 0 0; padding-left: 18px; }
+.sv-over { z-index: 30; }
+.sv-pick { margin-top: 12px; }
+.sv-pick .sv-mc:disabled { opacity: .45; cursor: not-allowed; }
+.sv-pick .sv-mc.is-picked { outline: 3px solid var(--thread); outline-offset: 2px; }
+.sv-swap { display: flex; gap: 10px; align-items: center; background: var(--thread-soft); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+.sv-swap p { margin: 0; font-weight: 700; }
+.sv-swap-empty { margin-top: 14px; }
+.sv-sheet-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.sv-sheet-actions button { flex: 1 1 140px; }
