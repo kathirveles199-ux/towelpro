@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck } from 'lucide-react';
 import { t } from './i18n.js';
-import { buildFloor, openAlerts, approveBatch, fixAlert, changeMachine, movesFor, emptyOverlay, JOB } from './floor.js';
+import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
+import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
+import { useAdminData } from '../shared/adminData.js';
+import { withStatus } from './stage2.js';
 import { clockNow } from '../tailor/state.js';
 import { formatTime } from '../tailor/rules.js';
 import { TAILOR_KEY, SUPERVISOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
@@ -14,7 +17,7 @@ import Machines from './Machines.jsx';
 import Team from './Team.jsx';
 import Handover from './Handover.jsx';
 import FixSheet from './FixSheet.jsx';
-import { addConsumable, editConsumable, recordReady, recordDispatch, emptyHandover } from './stage2.js';
+import { emptyHandover } from './stage2.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import ShiftInfo from '../shared/ShiftInfo.jsx';
 import Brand, { BrandMark, Wordmark } from '../shared/Brand.jsx';
@@ -38,11 +41,18 @@ export default function App() {
   const [fixFor, setFixFor] = useState(null);
   const [toast, setToast] = useState('');
   const ctx = useMemo(() => ({ lang: sv.lang, tr: (k, v) => t(sv.lang, k, v) }), [sv.lang]);
+  // Job orders, the active one and prices come from the admin and update live.
+  const admin = useAdminData();
+  const job = admin.activeJob;
+  const jobs = withStatus(admin.jobs, admin.activeBill).filter((j) => !j.cancelled);
   const { tr } = ctx;
 
   useEffect(() => { writeJSON(SUPERVISOR_KEY, sv); }, [sv]);
   useEffect(() => { document.documentElement.lang = sv.lang; }, [sv.lang]);
   useEffect(() => subscribe(TAILOR_KEY, setTailorState), []);
+  // The owner (admin mode) can approve, fix and record too: take in floor changes made in another tab,
+  // keeping this supervisor's own sign-in and language.
+  useEffect(() => subscribe(SUPERVISOR_KEY, (v) => setSv((s) => ({ ...s, ...pickOverlay(v ?? {}) }))), []);
   useEffect(() => {
     const id = setInterval(() => setRealNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -57,10 +67,10 @@ export default function App() {
   const now = clockNow(tailorState?.clock ?? null, realNow);
   const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {} };
   const handover = sv.handover ?? emptyHandover();
-  const floor = useMemo(() => buildFloor(now, overlay, tailorState),
+  const floor = useMemo(() => buildFloor(now, overlay, tailorState, job),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, tailorState]);
+    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, tailorState, job]);
   const alerts = openAlerts(floor);
 
   // New alerts make a sound: urgent repeating tone for a repair, single ping for a needle.
@@ -84,39 +94,15 @@ export default function App() {
       onSignIn={(supervisorId) => setSv({ ...sv, supervisorId })} />;
   }
 
-  const actions = {
-    open: (id, approve = false) => { setOpenId(id); setApproveMode(approve); },
-    pickMachine: (tailorId) => setPickFor(tailorId),
-    changeMachine: (tailorId, to) => {
-      const a = floor.find((x) => x.id === tailorId); const b = floor.find((x) => x.machine === to);
-      setSv((s) => ({ ...s, ...changeMachine({ ...emptyOverlay(), ...s }, floor, tailorId, to, now, s.supervisorId) }));
-      play('machineChanged');
-      setToast(tr('swappedToast', { a: a.name, to, b: b.name, from: a.machine }));
-      setPickFor(null);
+  const actions = floorActions({
+    floor, now, by: sv.supervisorId, tr, toast: setToast,
+    update: (fn) => setSv((s) => ({ ...s, ...fn(withOverlayDefaults(s)) })),
+    ui: {
+      open: (id, approve = false) => { setOpenId(id); setApproveMode(approve); },
+      pick: setPickFor,
+      askFix: setFixFor,
     },
-    // Needle changes are marked done at once; a repair asks for the service cost first (S-08).
-    fix: (alertId, extra) => setSv((s) => ({ ...s, ...fixAlert(s, alertId, now, s.supervisorId, extra) })),
-    askFix: (alert) => setFixFor(alert),
-    addConsumable: (machine, kind, amount) => setSv((s) => ({ ...s, ...addConsumable({ ...emptyOverlay(), ...s }, machine, kind, amount, now, s.supervisorId) })),
-    editConsumable: (log, amount) => setSv((s) => ({ ...s, ...editConsumable({ ...emptyOverlay(), ...s }, log, amount, now, s.supervisorId) })),
-    markReady: (flow, entries) => {
-      setSv((s) => ({ ...s, handover: recordReady(s.handover ?? emptyHandover(), flow, entries, now, s.supervisorId) }));
-      play('saved');
-      setToast(tr('readyToast', { n: Object.values(entries).reduce((a, v) => a + (Number(v) || 0), 0) }));
-    },
-    dispatch: (flow, form) => {
-      setSv((s) => ({ ...s, handover: recordDispatch(s.handover ?? emptyHandover(), flow, form, now, s.supervisorId) }));
-      play('approved');
-      setToast(tr('dispatchToast', { n: Object.values(form.items).reduce((a, v) => a + (Number(v) || 0), 0) }));
-    },
-    approve: (tailor, entries) => {
-      setSv((s) => ({ ...s, ...approveBatch(s, entries, now, s.supervisorId) }));
-      play('saved');
-      const n = entries.reduce((a, e) => a + e.qty - Number(e.returned), 0);
-      setToast(tr('approvedToast', { n, name: tailor.name }));
-      setOpenId(null);
-    },
-  };
+  });
 
   return (
     <div className="tp-app sv-app">
@@ -124,7 +110,7 @@ export default function App() {
         <Brand className="sv-brand" />
         <div className="tp-who">
           <strong>{tr('supervisor')}</strong>
-          <span>{tr('bill')} {JOB.billNo} · {formatTime(now)}</span>
+          <span>{tr('bill')} {job.billNo} · {formatTime(now)}</span>
         </div>
         <ShiftInfo tr={tr} lang={sv.lang} now={now} />
         <button className="tp-ghost sv-bell" onClick={() => setTab('dashboard')} aria-label={`${tr('alerts')}: ${alerts.length}`}>
@@ -139,11 +125,11 @@ export default function App() {
       </header>
 
       <main className="tp-main sv-main">
-        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} />}
+        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} job={job} />}
         {tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
-        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} />}
-        {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} />}
-        {tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} />}
+        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={admin.priceAt} />}
+        {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
+        {tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs} />}
         <SoundPicker lang={sv.lang} />
         <p className="tp-muted sv-note">{tr('sampleNote')}</p>
       </main>
@@ -167,7 +153,7 @@ export default function App() {
       </nav>
 
       {openTailor && (
-        <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode}
+        <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode} jobs={admin.jobs}
           onApprove={(entries) => actions.approve(openTailor, entries)} onClose={() => setOpenId(null)}
           moves={movesFor(overlay, openTailor.id, now)} nameOf={nameOf}
           onChangeMachine={brokenMachines.has(openTailor.machine) && openTailor.status === 'repair' ? () => setPickFor(openTailor.id) : null} />

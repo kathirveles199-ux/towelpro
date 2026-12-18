@@ -6,13 +6,13 @@ const PERIODS = ['today', 'd3', 'd7'];
 
 // Employee Development (S-11, S-12): each tailor's production and approval history,
 // most approved pieces first, so speed (pieces per hour) and quality (return %) show together.
-export default function Team({ ctx, floor, now }) {
+export default function Team({ ctx, floor, now, jobs = JOB_ORDERS }) {
   const { tr, lang } = ctx;
   const [period, setPeriod] = useState('d7');
   const [billNo, setBillNo] = useState('');
   const [company, setCompany] = useState('');
   const [openId, setOpenId] = useState(null);
-  const rows = teamHistory(floor, now, { period, billNo, company }).filter((r) => r.days > 0);
+  const rows = teamHistory(floor, now, { period, billNo, company }, jobs).filter((r) => r.days > 0);
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const fmt = (n) => n.toLocaleString(loc);
   const pct = (n) => `${n.toLocaleString(loc, { maximumFractionDigits: 1 })}%`;
@@ -29,13 +29,13 @@ export default function Team({ ctx, floor, now }) {
           <label>{tr('billNo')}
             <select value={billNo} onChange={(e) => setBillNo(e.target.value)}>
               <option value="">{tr('all')}</option>
-              {JOB_ORDERS.map((j) => <option key={j.billNo} value={j.billNo}>{j.billNo}</option>)}
+              {jobs.map((j) => <option key={j.billNo} value={j.billNo}>{j.billNo}</option>)}
             </select>
           </label>
           <label>{tr('customer')}
             <select value={company} onChange={(e) => setCompany(e.target.value)}>
               <option value="">{tr('all')}</option>
-              {companies().map((c) => <option key={c} value={c}>{c}</option>)}
+              {companies(jobs).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
         </div>

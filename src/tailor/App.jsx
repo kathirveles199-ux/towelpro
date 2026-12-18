@@ -8,7 +8,8 @@ import { play, tailorEventSounds } from '../shared/sounds.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand from '../shared/Brand.jsx';
-import { SAMPLE_TAILORS, ACTIVE_JOB_ORDER } from './sampleData.js';
+import { SAMPLE_TAILORS } from './sampleData.js';
+import { useAdminData } from '../shared/adminData.js';
 import SignIn from './SignIn.jsx';
 import Home from './Home.jsx';
 import MyWork from './MyWork.jsx';
@@ -25,6 +26,8 @@ export default function App() {
   const now = clockNow(clock, realNow);
   const dispatch = (a) => rawDispatch({ now: clockNow(clock), ...a });
   const tailor = SAMPLE_TAILORS.find((x) => x.id === state.tailorId);
+  // The active job order (bill, items, rates) comes from the admin and updates live.
+  const job = useAdminData().activeJob;
   const ctx = useMemo(() => ({ lang, tr: (k, v) => t(lang, k, v) }), [lang]);
   const { tr } = ctx;
 
@@ -91,7 +94,7 @@ export default function App() {
           <Brand className="tm-brand" />
           <div className="tm-who">
             <strong>{tailor.name} <span className="tm-emp" aria-label={`${tr('idLabel')} ${tailor.id}`}>{tailor.id}</span></strong>
-            <span>{tr('machine')} <b>{state.machine ?? tailor.machine}</b> · {tr('bill')} <b>{ACTIVE_JOB_ORDER.billNo}</b></span>
+            <span>{tr('machine')} <b>{state.machine ?? tailor.machine}</b> · {tr('bill')} <b>{job.billNo}</b></span>
           </div>
           <div className="tm-now">
             <b>{formatTime(now)}{clock && <i className="tm-demo" title={tr('demoTime')}>demo</i>}</b>
@@ -110,9 +113,9 @@ export default function App() {
 
       <main className="tp-main tm-main">
         {tab === 'home'
-          ? <Home ctx={ctx} state={state} now={now} dispatch={dispatch} job={ACTIVE_JOB_ORDER}
+          ? <Home ctx={ctx} state={state} now={now} dispatch={dispatch} job={job}
               onOpenSheet={() => setSheetOpen(true)} />
-          : <MyWork ctx={ctx} state={state} now={now} job={ACTIVE_JOB_ORDER} onOpenSheet={() => setSheetOpen(true)} />}
+          : <MyWork ctx={ctx} state={state} now={now} job={job} onOpenSheet={() => setSheetOpen(true)} />}
         <SoundPicker lang={lang} />
         <DemoPanel ctx={ctx} state={state} dispatch={rawDispatch} now={now} />
       </main>
@@ -127,7 +130,7 @@ export default function App() {
       </nav>
 
       {sheetOpen && oldestDue && (
-        <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} job={ACTIVE_JOB_ORDER} allSlots={shift.slots}
+        <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} job={job} allSlots={shift.slots}
           remaining={due.length - 1} ending={shift.ending}
           onSubmit={(lines) => { dispatch({ type: 'SUBMIT_SLOT', slotId: oldestDue.id, lines }); if (due.length <= 1) setSheetOpen(false); }}
           onClose={() => setSheetOpen(false)} />

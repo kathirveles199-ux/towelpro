@@ -6,26 +6,11 @@ export const SAMPLE_TAILORS = [
   { id: 'T12', pin: '4321', name: 'Murugan', machine: 'M12' },
 ];
 
-// A job order sets the rate per stitch size. Any towel item can be stitched
-// with any of these sizes; the tailor picks the size each hour.
-export const ACTIVE_JOB_ORDER = {
-  billNo: '2481',
-  company: 'Sample Textiles',
-  deadline: '2026-12-22',
-  stitchRates: [
-    { stitch: '1/4', ratePaise: 30 },
-    { stitch: '1/2', ratePaise: 80 },
-    { stitch: '3/4', ratePaise: 100 },
-  ],
-  items: [
-    { id: 'i1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 12000, colours: ['White', 'Navy', 'Maroon'] },
-    { id: 'i2', towelType: 'Bath towel', dimensions: '27 × 54 in', quantity: 6000, colours: ['White', 'Navy'] },
-    { id: 'i3', towelType: 'Hand towel', dimensions: '16 × 24 in', quantity: 9000, colours: ['White', 'Grey'] },
-  ],
-};
-
-// Pieces already stitched by the whole floor on earlier days, per item (from the server in production).
-export const FLOOR_ENTERED = { i1: 5200, i2: 1800, i3: 3400 };
+// Job orders now live in the shared admin data (src/shared/adminData.js). These names remain for
+// code and tests that need the default sample order.
+import { SAMPLE_JOB_ORDERS, EARLIER_ENTERED } from '../shared/adminData.js';
+export const ACTIVE_JOB_ORDER = SAMPLE_JOB_ORDERS[0];
+export const FLOOR_ENTERED = EARLIER_ENTERED['2481'];
 
 // Earlier days for the "My work" tab.
 export const SAMPLE_HISTORY = [

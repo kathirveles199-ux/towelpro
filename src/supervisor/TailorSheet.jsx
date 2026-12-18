@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X, Minus, Plus, ArrowLeftRight } from 'lucide-react';
-import { pendingLines, tailorTotals, validateReturn, JOB } from './floor.js';
+import { pendingLines, tailorTotals, validateReturn } from './floor.js';
+import { findItem } from '../shared/adminData.js';
 import { slotLabel, stitchLabel, formatTime } from '../tailor/rules.js';
 
 // One tailor's day, and the batch-approval form (S-06, BR-08, BR-09).
 // The supervisor ticks the bundles they have physically counted and enters returns per line.
-export default function TailorSheet({ ctx, tailor, approveMode, onApprove, onClose, moves = [], nameOf = (id) => id, onChangeMachine = null }) {
+export default function TailorSheet({ ctx, tailor, jobs = [], approveMode, onApprove, onClose, moves = [], nameOf = (id) => id, onChangeMachine = null, readOnly = false }) {
   const { tr, lang } = ctx;
   const pending = useMemo(() => pendingLines(tailor), [tailor]);
   const [mode, setMode] = useState(approveMode && pending.length ? 'approve' : 'day');
@@ -21,7 +22,7 @@ export default function TailorSheet({ ctx, tailor, approveMode, onApprove, onClo
   }, [onClose]);
 
   const describe = (l) => {
-    const item = JOB.items.find((i) => i.id === l.itemId);
+    const item = findItem(jobs, l.itemId);
     return `${item ? `${item.towelType} · ${item.dimensions}` : l.itemId} · ${stitchLabel(l.stitch, lang)} · ${l.colour}`;
   };
   const selected = pending.filter((l) => rows[l.id]?.on);
@@ -64,13 +65,13 @@ export default function TailorSheet({ ctx, tailor, approveMode, onApprove, onClo
           </div>
         )}
 
-        <div className="sv-seg" role="tablist">
+        {!readOnly && <div className="sv-seg" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'approve'} className={mode === 'approve' ? 'on' : ''}
             disabled={!pending.length} onClick={() => setMode('approve')}>{tr('countApprove', { n: tot.pending })}</button>
           <button type="button" role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>{tr('today')}</button>
-        </div>
+        </div>}
 
-        {mode === 'approve' ? (
+        {mode === 'approve' && !readOnly ? (
           <>
             <p className="tp-muted">{tr('approveHelp')}</p>
             <ul className="sv-approve-list">

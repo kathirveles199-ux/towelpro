@@ -1,0 +1,48 @@
+// The floor actions shared by supervisor and admin (the owner can do everything the supervisor can).
+// Each change is recorded with who made it: the supervisor's ID (S01) or the admin's (A01).
+import { approveBatch, fixAlert, changeMachine, emptyOverlay } from './floor.js';
+import { addConsumable, editConsumable, recordReady, recordDispatch, emptyHandover } from './stage2.js';
+import { play } from '../shared/sounds.js';
+
+// The parts of the supervisor record that are shared floor data (not one person's settings).
+export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover'];
+export const pickOverlay = (s) => Object.fromEntries(OVERLAY_KEYS.filter((k) => s?.[k] !== undefined).map((k) => [k, s[k]]));
+
+// update(fn): fn gets the current floor record and returns the parts that change.
+export function floorActions({ floor, now, by, update, tr, toast, ui }) {
+  return {
+    open: (id, approve = false) => ui.open(id, approve),
+    pickMachine: (tailorId) => ui.pick(tailorId),
+    askFix: (alert) => ui.askFix(alert),
+    changeMachine: (tailorId, to) => {
+      const a = floor.find((x) => x.id === tailorId); const b = floor.find((x) => x.machine === to);
+      update((s) => changeMachine(s, floor, tailorId, to, now, by));
+      play('machineChanged');
+      toast(tr('swappedToast', { a: a.name, to, b: b.name, from: a.machine }));
+      ui.pick(null);
+    },
+    // Needle changes are marked done at once; a repair asks for the service cost first (S-08).
+    fix: (alertId, extra) => update((s) => fixAlert(s, alertId, now, by, extra)),
+    addConsumable: (machine, kind, amount) => update((s) => addConsumable(s, machine, kind, amount, now, by)),
+    editConsumable: (log, amount) => update((s) => editConsumable(s, log, amount, now, by)),
+    markReady: (flow, entries) => {
+      update((s) => ({ handover: recordReady(s.handover ?? emptyHandover(), flow, entries, now, by) }));
+      play('saved');
+      toast(tr('readyToast', { n: Object.values(entries).reduce((a, v) => a + (Number(v) || 0), 0) }));
+    },
+    dispatch: (flow, form) => {
+      update((s) => ({ handover: recordDispatch(s.handover ?? emptyHandover(), flow, form, now, by) }));
+      play('approved');
+      toast(tr('dispatchToast', { n: Object.values(form.items).reduce((a, v) => a + (Number(v) || 0), 0) }));
+    },
+    approve: (tailor, entries) => {
+      update((s) => approveBatch(s, entries, now, by));
+      play('saved');
+      const n = entries.reduce((a, e) => a + e.qty - Number(e.returned), 0);
+      toast(tr('approvedToast', { n, name: tailor.name }));
+      ui.open(null);
+    },
+  };
+}
+
+export const withOverlayDefaults = (s) => ({ ...emptyOverlay(), ...s });

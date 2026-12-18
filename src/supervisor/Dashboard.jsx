@@ -5,18 +5,19 @@ import { FLOOR_COLUMNS, floorPlace } from '../shared/floorLayout.js';
 
 // Machines sit in the grid where they stand on the factory floor.
 export const placeStyle = (m) => { const p = floorPlace(m); return p ? { gridColumn: p.col, gridRow: p.row } : undefined; };
-import { FLOOR_ENTERED, ACTIVE_JOB_ORDER as JOB } from '../tailor/sampleData.js';
+import { earlierEntered } from '../shared/adminData.js';
 
 const hour12 = (h) => ((h + 11) % 12) + 1;
 
 // Supervisor dashboard (S-01 to S-03): the floor at a glance, alerts first.
-export default function Dashboard({ ctx, floor, alerts, now, actions }) {
+// extra: anything the admin adds above the cards (today's cost).
+export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, extra = null }) {
   const { tr, lang } = ctx;
   const stats = floorStats(floor);
   const hours = piecesByHour(floor);
   const maxH = Math.max(1, ...hours.map((h) => h.qty));
   const nowHour = new Date(now).getHours();
-  const job = jobProgress(floor, Object.values(FLOOR_ENTERED).reduce((a, b) => a + b, 0));
+  const job = jobProgress(floor, Object.values(earlierEntered(JOB)).reduce((a, b) => a + b, 0), JOB);
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
 
   return (
@@ -47,6 +48,7 @@ export default function Dashboard({ ctx, floor, alerts, now, actions }) {
         )}
       </section>
 
+      {extra}
       <section className="sv-kpis" aria-label={tr('dashboard')}>
         <div className="sv-kpi"><dt>{tr('present')}</dt><dd>{stats.present}<small>/{stats.staff}</small></dd></div>
         <div className={`sv-kpi${stats.underRepair ? ' warn' : ''}`}>

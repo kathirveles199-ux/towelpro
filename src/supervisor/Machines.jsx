@@ -8,11 +8,11 @@ const KINDS = [['thread', Cylinder], ['needle', Scissors], ['oil', Droplet]];
 const PERIODS = ['today', 'd7', 'd30'];
 
 // Machine Management (S-08 to S-10): every machine with status, who is on it, material and service cost.
-export default function Machines({ ctx, floor, now, overlay, alerts, actions }) {
+export default function Machines({ ctx, floor, now, overlay, alerts, actions, prices }) {
   const { tr, lang } = ctx;
   const [period, setPeriod] = useState('today');
   const [openM, setOpenM] = useState(null);
-  const rows = machineTable(floor, now, period, overlay);
+  const rows = machineTable(floor, now, period, overlay, prices);
   const money = (p) => formatRupees(p, lang);
   const total = (k) => rows.reduce((a, r) => a + r[k], 0);
   const open = rows.find((r) => r.machine === openM);
@@ -57,7 +57,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions }) 
   );
 }
 
-function MachineSheet({ ctx, row, period, alerts, actions, onClose }) {
+export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra = null }) {
   const { tr, lang } = ctx;
   const [kind, setKind] = useState('thread');
   const [amount, setAmount] = useState('');
@@ -105,6 +105,7 @@ function MachineSheet({ ctx, row, period, alerts, actions, onClose }) {
         {KINDS.map(([k, Icon]) => <li key={k}><Icon size={16} aria-hidden="true" /> {tr(k)} <b>{unit(k, Math.round(row.qty[k] * 100) / 100)}</b></li>)}
       </ul>
 
+      {extra}
       <h3 className="sv-h3">{tr('addConsumable')}</h3>
       <div className="sv-seg sv-seg3" role="radiogroup" aria-label={tr('addConsumable')}>
         {KINDS.map(([k]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setError(null); }}>{tr(k)}</button>)}

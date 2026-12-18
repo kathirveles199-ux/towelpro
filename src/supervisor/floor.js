@@ -5,7 +5,9 @@
 // A repair alert belongs to the MACHINE: if the supervisor moves the tailor to another machine,
 // the alert stays with the broken machine and whoever is now on it waits for the repair.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.1).
-import { ACTIVE_JOB_ORDER as JOB } from '../tailor/sampleData.js';
+import { SAMPLE_JOB_ORDERS } from '../shared/adminData.js';
+
+const JOB = SAMPLE_JOB_ORDERS[0]; // default when no job order is passed (tests, earlier sample days)
 import { SCHEDULE, HOUR_MS, atHour, nextClockHour, slotLabel } from '../tailor/rules.js';
 import { machineAt, machineTimeline, todaysMoves } from '../shared/machines.js';
 
@@ -63,6 +65,22 @@ function sampleAlerts(t, now, overlay) {
   return alerts;
 }
 
+// SAMPLE: an earlier day is over, so its sample breakdowns were fixed. Without this a past day
+// would count the rest of the day as lost to an open repair. Typical times: repair 40 min, needle 10.
+const PAST_FIX_MIN = { repair: 40, needle: 10 };
+export function pastDayOverlay(dayStart) {
+  const day = dayKey(dayStart + 12 * HOUR_MS);
+  const fixedAlerts = {};
+  for (const [kind, table] of [['repair', SAMPLE_REPAIRS], ['needle', SAMPLE_NEEDLE]]) {
+    for (const [id, min] of Object.entries(table)) {
+      fixedAlerts[`AL-${id}-${day}-${kind}`] = { at: dayStart + (min + PAST_FIX_MIN[kind]) * 60000, by: 'sample', costPaise: 0, note: '' };
+    }
+  }
+  return { ...emptyOverlay(), fixedAlerts };
+}
+// One sample tailor's whole earlier day.
+export const pastSampleDay = (t, dayStart, job = JOB) => sampleTailor(t, dayStart + 21 * HOUR_MS, pastDayOverlay(dayStart), null, job);
+
 // Repair windows of every machine: { machine, from, to }.
 function repairWindows(alerts, now) {
   return alerts.filter((a) => a.kind === 'repair').map((a) => ({ machine: a.machine, from: a.at, to: a.closedAt ?? now }));
@@ -84,7 +102,7 @@ function blockedFor(t, now, overlay, windows) {
 
 // One invented tailor's day up to `now`. Same day + same time → same result.
 // `blocked` = time windows lost to a machine under repair (worked out by buildFloor).
-export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null) {
+export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, job = JOB) {
   const day = dayKey(now);
   const r = rngFor(`${t.id}-${day}`);
   const startedAt = atHour(now, SCHEDULE.startHour) + Math.floor(r() * 20 - 8) * 60000; // 8:52 – 9:11
@@ -110,8 +128,8 @@ export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null) {
       for (let k = 0; k < n; k++) {
         const qty = k === n - 1 ? total : Math.round(total * (0.4 + rs() * 0.2));
         total -= qty;
-        const item = pick(rs, JOB.items);
-        const rate = pick(rs, JOB.stitchRates);
+        const item = pick(rs, job.items);
+        const rate = pick(rs, job.stitchRates);
         const lineId = `${id}-${k}`;
         const ret = Math.floor(rs() * 3); // sample returns for work approved earlier in the day
         let approved = null; let returned = null;
@@ -154,7 +172,7 @@ export function liveTailor(t, tailorState, overlay = emptyOverlay()) {
   return { ...t, live: true, present: !!shift, startedAt: shift?.startedAt ?? null, status, slots, alerts: myAlerts, pause: shift?.pause ?? null };
 }
 
-export function buildFloor(now, overlay = emptyOverlay(), tailorState = null) {
+export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, job = JOB) {
   const liveId = tailorState?.tailorId && tailorState.shift !== undefined ? tailorState.tailorId : null;
   const moves = todaysMoves(overlay.moves, now);
   const ov = { ...overlay, moves };
@@ -162,7 +180,7 @@ export function buildFloor(now, overlay = emptyOverlay(), tailorState = null) {
   const windows = repairWindows(ROSTER.filter((t) => t.id !== liveId).flatMap((t) => sampleAlerts(t, now, ov)), now);
   const floor = ROSTER.map((t) => (t.id === liveId
     ? liveTailor(t, tailorState, ov)
-    : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows))));
+    : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows), job)));
   const broken = new Set(floor.flatMap((t) => t.alerts).filter((a) => a.kind === 'repair' && a.status === 'open').map((a) => a.machine));
   return floor.map((t) => {
     const machine = machineAt(t.id, t.machine, moves, now);
@@ -280,8 +298,8 @@ export function fixAlert(overlay, alertId, now, by, { costPaise = 0, note = '' }
 }
 
 // Active job order progress: earlier days (sample) + today's pieces on the floor.
-export function jobProgress(floor, earlierPieces) {
-  const ordered = JOB.items.reduce((a, i) => a + i.quantity, 0);
+export function jobProgress(floor, earlierPieces, job = JOB) {
+  const ordered = job.items.reduce((a, i) => a + i.quantity, 0);
   const today = floor.reduce((a, t) => a + tailorTotals(t).submitted, 0);
   const done = earlierPieces + today;
   return { ordered, done, balance: Math.max(0, ordered - done) };

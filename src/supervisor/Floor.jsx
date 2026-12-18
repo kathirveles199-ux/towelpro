@@ -6,7 +6,7 @@ import { SCHEDULE } from '../tailor/rules.js';
 const hour12 = (h) => ((h + 11) % 12) + 1;
 
 // Production floor (S-04 to S-07): every machine with its pieces, and batch approval.
-export default function Floor({ ctx, floor, now, actions }) {
+export default function Floor({ ctx, floor, now, actions, readOnly = false, head = null }) {
   const { tr, lang } = ctx;
   const [hour, setHour] = useState(null);
   const nowHour = new Date(now).getHours();
@@ -22,6 +22,7 @@ export default function Floor({ ctx, floor, now, actions }) {
   return (
     <>
       <section className="tp-section sv-floor-head">
+        {head}
         <div className="sv-chips" role="group" aria-label={tr('piecesByHour')}>
           <button className={hour == null ? 'on' : ''} aria-pressed={hour == null} onClick={() => setHour(null)}>{tr('allDay')}</button>
           {hours.map((h) => (
@@ -49,7 +50,9 @@ export default function Floor({ ctx, floor, now, actions }) {
               <div className="bad"><dt>{tr('rework')}</dt><dd>{tot.returned}</dd></div>
               <div className="ok"><dt>{tr('approved')}</dt><dd>{tot.approved}</dd></div>
             </dl>
-            {all.pending > 0 ? (
+            {all.pending > 0 && readOnly ? (
+              <p className="sv-done sv-waiting">{tr('awaitingSupervisor', { n: all.pending })}</p>
+            ) : all.pending > 0 ? (
               <button className="tp-primary sv-approve" onClick={() => actions.open(x.id, true)}>
                 <ClipboardCheck size={18} aria-hidden="true" /> {tr('countApprove', { n: all.pending })}
               </button>

@@ -65,6 +65,13 @@ To demo: open `tailor.html` and `supervisor.html` in two tabs of the same browse
 Across **different** phones and tablets this needs the backend (each mode will read and write through the API).
 
 
+## Link with admin mode (demo only)
+- The active job order, all job orders and consumable prices come from the admin. When the admin presses **Make active**, the header, dashboard and handover switch to the new bill without a reload.
+- The handover list shows each order as Active, Queued, Stitching done or Complete.
+- The owner can do everything the supervisor can. Both pages write to the same floor record and take in each other's changes live; the history shows who did what (S01 or A01).
+- Cancelled orders are not listed. Material cost uses the price in force on each entry's day.
+- On earlier sample days, the sample breakdowns (T04, T15) now count as fixed after 40 minutes. Before, those two tailors lost the rest of every earlier day, so their Team history was too low.
+
 ## Machine change during a repair (BR-05a)
 When a machine breaks, the supervisor can move the tailor to another machine so they keep stitching.
 - Where: the **Change machine** button on a repair alert, or in the tailor's pop-up while their machine is under repair.
@@ -98,7 +105,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 | `src/supervisor/Dashboard.jsx` | Alerts, cards, machine map, pieces by hour, job order. |
 | `src/supervisor/Floor.jsx` | Hour filter and machine cards. |
 | `src/supervisor/TailorSheet.jsx` | A tailor's day and the count-and-approve form. |
-| `src/supervisor/stage2.js` | Stage 2 rules as plain functions: consumables, corrections, costs, repairs, team history, handover flow, ready and dispatch checks. Sample prices, earlier job orders and earlier figures live here. |
+| `src/supervisor/stage2.js` | Stage 2 rules as plain functions: consumables, corrections, costs, repairs, team history, handover flow, ready and dispatch checks. Earlier sample figures live here; job orders and prices now come from the admin (`src/shared/adminData.js`). |
 | `src/supervisor/stage2.test.js` | 10 automated tests for stage 2. |
 | `src/supervisor/Machines.jsx` | Machines tab and the machine pop-up. |
 | `src/supervisor/Team.jsx` | Team tab. |
@@ -111,7 +118,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 | `src/shared/bus.js` | The demo link between the two modes (browser storage). Replaced by the API later. |
 
 ## How it was tested
-- `npm test`: 54 tests pass (tailor, supervisor, machine change, sounds, stage 2).
+- `npm test`: 76 tests pass (tailor, supervisor, admin, machine change, sounds, stage 2). Re-run after the admin release; both walkthroughs below pass again.
 - Stage 2 walkthrough at 390px English, 320px Tamil and 1280px laptop: marked a repair fixed with ₹450.50 and a note (a 3-decimal amount was refused); the cost showed on the machine row; added 2 needles (25 was refused); corrected it to 3 and the correction showed who, when and the original 2; filtered the team by bill 2476 and opened a tailor's day-by-day table; marked 300 pieces ready (empty and too-many were refused); recorded a dispatch of 500 to Ravi (missing name was refused); the earlier bill showed complete; everything stayed after a page reload. No console errors, no sideways scrolling of the page (the item table scrolls inside its box on phones).
 - Two pages in one browser: the tailor entered pieces and raised a repair; the supervisor saw it live, approved 158 of 160 with 2 returned and marked the repair fixed; the tailor's screen updated and the repair pause ended. No console errors.
 - Screen sizes: 320px and 390px phones (English and Tamil), 768px and 1024px tablets. No sideways scrolling (the hour filter scrolls within its own row by design).
@@ -119,7 +126,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 ## Known limitations
 - 19 tailors are **sample data**, generated the same way every time for a given day and time. Before 9 AM nobody is present; after 6 PM everyone shows "Shift over".
 - The link between modes works only on one device; real multi-device use needs the backend.
-- Prices for thread, needles and oil are **sample prices**; the admin will set them (A-06).
+- Prices for thread, needles and oil start as **sample prices**; the admin can change them (A-06, see admin-mode.md).
 - Earlier days (consumables, repairs, team history, earlier approvals, ready and dispatches, bill 2476) are **sample data**. Sample days include Sundays; real data will show only days worked.
 - Corrections to ready-to-dispatch and dispatch records (undo, edit) are not built yet; they come with the backend audit log (BR-13).
 - Machine costs over a period use today's machine assignment for "assigned to"; the backend will keep the full history.
