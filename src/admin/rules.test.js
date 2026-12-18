@@ -171,3 +171,58 @@ describe('earlier days', () => {
     expect(qty(broken)).toBeGreaterThan(qty(normal) * 0.7); // only ~40 minutes lost, not the whole day
   });
 });
+
+describe('made active by mistake (move back, cancel, restore)', () => {
+  it('moves the order back to the queue and makes the one it replaced active again', async () => {
+    const { moveBackToQueue, canMoveBack } = await import('./rules.js');
+    const s1 = makeActive(createJobOrder(emptyStore(), goodJob(), NOW, 'A01'), '2501', NOW + 1000, 'S01');
+    expect(canMoveBack(s1, '2501')).toBe(true);
+    expect(canMoveBack(s1, '2481')).toBe(false);
+    const s2 = moveBackToQueue(s1, '2501', NOW + 5000, 'A01');
+    expect(s2.activeBill).toBe('2481');
+    const back = s2.jobOrders.find((j) => j.billNo === '2501');
+    const prev = s2.jobOrders.find((j) => j.billNo === '2481');
+    expect(jobStatus(back, s2.activeBill)).toBe('queued');
+    expect(back.activeSpells).toEqual([{ from: NOW + 1000, to: NOW + 5000, by: 'S01' }]);
+    expect(prev.stitchingEndedAt).toBeUndefined();
+    expect(s2.log.at(-1)).toMatchObject({ action: 'moveBack', billNo: '2501', activeAgain: '2481', by: 'A01' });
+    expect(() => moveBackToQueue(s2, '2501', NOW, 'A01')).toThrow();
+  });
+  it('a moved-back order keeps its item ids when edited, and its items cannot be removed', async () => {
+    const { moveBackToQueue, updateQueuedJob, jobToDraft } = await import('./rules.js');
+    const two = { ...goodJob(), items: [...goodJob().items, { name: 'Hand', towelType: 'Terry', dimensions: '40 x 60 cm', colours: 'Grey', quantity: '900' }] };
+    const s = moveBackToQueue(makeActive(createJobOrder(emptyStore(), two, NOW, 'A01'), '2501', NOW, 'A01'), '2501', NOW + 1, 'A01');
+    const d = jobToDraft(s.jobOrders.find((j) => j.billNo === '2501'));
+    expect(() => updateQueuedJob(s, '2501', { ...d, items: d.items.slice(1) }, NOW, 'A01')).toThrow();
+    const e = updateQueuedJob(s, '2501', { ...d, items: [...d.items, { ...d.items[0], name: 'Face' }] }, NOW, 'A01');
+    const j = e.jobOrders.find((x) => x.billNo === '2501');
+    expect(j.items.map((i) => i.id)).toEqual(['2501-1', '2501-2', '2501-3']);
+    expect(j.activeSpells).toHaveLength(1);
+  });
+  it('cancels a queued order (kept for the record) and can restore it', async () => {
+    const { cancelJob, restoreJob } = await import('./rules.js');
+    const s0 = emptyStore();
+    expect(() => cancelJob(s0, '2481', '', NOW, 'A01')).toThrow(); // the active order cannot be cancelled
+    const s = cancelJob(s0, '2490', 'Customer withdrew', NOW, 'A01');
+    const j = s.jobOrders.find((x) => x.billNo === '2490');
+    expect(jobStatus(j, s.activeBill)).toBe('cancelled');
+    expect(j).toMatchObject({ cancelledBy: 'A01', cancelReason: 'Customer withdrew' });
+    expect(() => makeActive(s, '2490', NOW, 'A01')).toThrow();
+    expect(jobStatus(restoreJob(s, '2490', NOW, 'A01').jobOrders.find((x) => x.billNo === '2490'), '2481')).toBe('queued');
+  });
+});
+
+describe('prices by date', () => {
+  it('a new price applies from the start of the day it was saved; earlier days keep the old one', async () => {
+    const { priceOn } = await import('../shared/adminData.js');
+    const { materialPaise } = await import('../supervisor/stage2.js');
+    const s = setPrices(emptyStore(), { thread: '640', needle: '8', oil: '15' }, NOW, 'A01');
+    const at = (t) => priceOn(s.prices, s.priceLog, t);
+    const morning = new Date(NOW); morning.setHours(9, 0, 0, 0);
+    expect(at(morning.getTime()).thread).toBe(64000);
+    expect(at(morning.getTime() - 24 * 3600000).thread).toBe(32000);
+    const logs = [{ kind: 'thread', amount: 1, at: morning.getTime() }, { kind: 'thread', amount: 1, at: morning.getTime() - 24 * 3600000 }];
+    expect(materialPaise(logs, at)).toBe(64000 + 32000);
+    expect(materialPaise(logs, s.prices)).toBe(128000); // a plain price list still works
+  });
+});

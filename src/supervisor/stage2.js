@@ -17,7 +17,7 @@ export const JOB_ORDERS = withStatus(SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL);
 // Mark each job order: active (the floor is on it), queued (waiting for "Make active"),
 // or done stitching (was active before; dispatch may continue).
 export function withStatus(jobs, activeBill) {
-  return jobs.map((j) => ({ ...j, active: j.billNo === activeBill, queued: j.billNo !== activeBill && !j.activatedAt }));
+  return jobs.map((j) => ({ ...j, active: j.billNo === activeBill, queued: j.billNo !== activeBill && !j.activatedAt, cancelled: !!j.cancelledAt }));
 }
 // Which job order the floor worked on, by how many days ago (the whole floor works one order at a time, BR-06).
 export function billForDaysAgo(n) { return n <= 4 ? '2481' : '2476'; }
@@ -113,8 +113,10 @@ export function editConsumable(overlay, log, amount, now, by) {
   return { ...overlay, consumableEdits: { ...(overlay.consumableEdits ?? {}), [log.id]: { amount: Number(amount), at: now, by, was: first } } };
 }
 
+// prices: a price list, or a function giving the prices in force at a time (admin's price history).
 export function materialPaise(logs, prices = SAMPLE_PRICES) {
-  return Math.round(logs.reduce((a, l) => a + l.amount * (prices[l.kind] ?? 0), 0));
+  const at = typeof prices === 'function' ? prices : () => prices;
+  return Math.round(logs.reduce((a, l) => a + l.amount * (at(l.at)[l.kind] ?? 0), 0));
 }
 
 // ---------- Repairs and service cost (BR-05, S-10) ----------

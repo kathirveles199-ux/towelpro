@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Plus, Trash2, PlayCircle, Pencil, ListTree } from 'lucide-react';
+import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { handoverFlow } from '../supervisor/stage2.js';
 import { formatRate, stitchLabel } from '../tailor/rules.js';
 import {
   STITCHES, blankJob, blankItem, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
+  canMoveBack, moveBackToQueue, cancelJob, restoreJob,
 } from './rules.js';
 
-const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3 };
-const FILTERS = ['all', 'active', 'queued', 'stitchingDone', 'complete'];
+const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3, cancelled: 4 };
+const FILTERS = ['all', 'active', 'queued', 'stitchingDone', 'complete', 'cancelled'];
 const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // A-03 to A-05: create job orders, queue them, make one active, follow each one's progress.
@@ -18,6 +19,9 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
   const [form, setForm] = useState(null);       // { mode: 'create' | 'edit', billNo? }
   const [detail, setDetail] = useState(null);   // bill number
   const [confirm, setConfirm] = useState(null); // bill number to make active
+  const [undo, setUndo] = useState(null);       // { kind: 'moveBack' | 'cancel', billNo }
+  const [reason, setReason] = useState('');
+  const when = (t) => `${new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} ${new Date(t).toLocaleTimeString(lang === 'ta' ? 'ta-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}`;
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
   const date = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
@@ -57,7 +61,9 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                   {j.items.length === 1 ? tr('item1') : tr('itemsN', { n: j.items.length })} · {fmt(flow.totals.quantity)} {tr('pcs')} · {tr('due', { d: date(j.deadline) })}
                 </p>
                 <p className="ad-job-sub">{tr('receivedOn', { d: date(j.received), t: j.receivedTime || '', by: j.receivedBy })}</p>
-                {status === 'queued' ? <p className="ad-job-sub ad-queued">{tr('queuedHelp')}</p> : (
+                {j.activeSpells?.length > 0 && status === 'queued' && <p className="ad-job-sub">{tr('wasActive', { from: when(j.activeSpells.at(-1).from), to: when(j.activeSpells.at(-1).to) })}</p>}
+                {status === 'cancelled' ? <p className="ad-job-sub ad-cancelled">{tr('cancelledOn', { d: when(j.cancelledAt), by: j.cancelledBy })}{j.cancelReason && <> · {j.cancelReason}</>}</p>
+                : status === 'queued' ? <p className="ad-job-sub ad-queued">{tr('queuedHelp')}</p> : (
                   <div className="ad-job-prog">
                     <div className="sv-progress" role="progressbar" aria-label={tr('completedLabel')} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
                     <span>{fmt(flow.totals.approved)} / {fmt(flow.totals.quantity)} · {tr('dispatchedLabel')} {fmt(flow.totals.dispatched)}</span>
@@ -68,10 +74,17 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                 </ul>
                 <div className="ad-job-actions">
                   <button className="tp-outline" onClick={() => setDetail(j.billNo)}><ListTree size={16} aria-hidden="true" /> {tr('details')}</button>
+                  {status === 'active' && canMoveBack(store, j.billNo) && (
+                    <button className="tp-outline" onClick={() => setUndo({ kind: 'moveBack', billNo: j.billNo })}><Undo2 size={16} aria-hidden="true" /> {tr('moveBack')}</button>
+                  )}
                   {status === 'queued' && <>
                     <button className="tp-outline" onClick={() => setForm({ mode: 'edit', billNo: j.billNo })}><Pencil size={16} aria-hidden="true" /> {tr('edit')}</button>
+                    <button className="tp-outline ad-danger" onClick={() => { setReason(''); setUndo({ kind: 'cancel', billNo: j.billNo }); }}><XCircle size={16} aria-hidden="true" /> {tr('cancelJob')}</button>
                     <button className="tp-primary" onClick={() => setConfirm(j.billNo)}><PlayCircle size={18} aria-hidden="true" /> {tr('makeActive')}</button>
                   </>}
+                  {status === 'cancelled' && (
+                    <button className="tp-outline" onClick={() => save(restoreJob(store, j.billNo, now, by), tr('restoredToast', { b: j.billNo }))}><RotateCcw size={16} aria-hidden="true" /> {tr('restoreJob')}</button>
+                  )}
                 </div>
               </li>
             );
@@ -89,6 +102,37 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
           }} />
       )}
       {detailRow && <JobDetail ctx={ctx} row={detailRow} date={date} fmt={fmt} onClose={() => setDetail(null)} />}
+      {undo?.kind === 'moveBack' && (() => {
+        const prev = store.jobOrders.find((x) => x.billNo === store.jobOrders.find((y) => y.billNo === undo.billNo).replaced);
+        return (
+          <Sheet title={tr('moveBackTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}>
+            <p className="ad-confirm">{tr('moveBackBody', { b: undo.billNo, prev: prev.billNo })}</p>
+            <div className="sv-sheet-actions">
+              <button className="tp-outline" onClick={() => setUndo(null)}>{tr('cancel')}</button>
+              <button className="tp-primary" onClick={() => {
+                save(moveBackToQueue(store, undo.billNo, now, by), null, 'saved');
+                onToast(tr('movedBackToast', { b: undo.billNo, prev: prev.billNo }));
+                setUndo(null); setFilter('all');
+              }}><Undo2 size={18} aria-hidden="true" /> {tr('moveBackOk')}</button>
+            </div>
+          </Sheet>
+        );
+      })()}
+      {undo?.kind === 'cancel' && (
+        <Sheet title={tr('cancelTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}
+          onSubmit={() => { save(cancelJob(store, undo.billNo, reason, now, by), tr('cancelledToast', { b: undo.billNo })); setUndo(null); }}>
+          <div className="ad-form">
+            <p className="ad-confirm">{tr('cancelBody')}</p>
+            <label>{tr('reason')} <small>({tr('optional')})</small>
+              <input value={reason} onChange={(e) => setReason(e.target.value.slice(0, 120))} autoComplete="off" />
+            </label>
+            <div className="sv-sheet-actions">
+              <button type="button" className="tp-outline" onClick={() => setUndo(null)}>{tr('keepJob')}</button>
+              <button type="submit" className="tp-primary ad-danger-solid"><XCircle size={18} aria-hidden="true" /> {tr('cancelJobOk')}</button>
+            </div>
+          </div>
+        </Sheet>
+      )}
       {confirm && (
         <Sheet title={tr('makeActiveTitle', { b: confirm })} onClose={() => setConfirm(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr('makeActiveBody', { b: confirm, old: active?.j.billNo ?? '—' })}</p>
@@ -183,7 +227,7 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
               <li key={i}>
                 <div className="ad-item-head">
                   <b>{tr('itemN', { n: i + 1 })}</b>
-                  {d.items.length > 1 && (
+                  {d.items.length > 1 && !(editing?.activeSpells?.length && i < editing.items.length) && (
                     <button type="button" className="tp-link ad-remove" onClick={() => set('items', d.items.filter((_, n) => n !== i))} aria-label={tr('removeItem', { n: i + 1 })}>
                       <Trash2 size={16} aria-hidden="true" />
                     </button>

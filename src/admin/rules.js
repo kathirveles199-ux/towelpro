@@ -79,18 +79,67 @@ export function createJobOrder(store, draft, now, by) {
 // stitching; its dispatch can continue. Rates already saved on entries never change (BR-02).
 export function makeActive(store, billNo, now, by) {
   const job = store.jobOrders.find((j) => j.billNo === billNo);
-  if (!job || store.activeBill === billNo) throw new Error('Cannot activate');
+  if (!job || store.activeBill === billNo || job.cancelledAt) throw new Error('Cannot activate');
   const prev = store.activeBill;
   return {
     ...store,
     activeBill: billNo,
-    jobOrders: store.jobOrders.map((j) => (j.billNo === billNo ? { ...j, activatedAt: now, activatedBy: by }
+    // `replaced` lets a mistake be undone: Move back to queue makes `prev` active again.
+    jobOrders: store.jobOrders.map((j) => (j.billNo === billNo ? { ...j, activatedAt: now, activatedBy: by, replaced: prev }
       : j.billNo === prev ? { ...j, stitchingEndedAt: now } : j)),
     log: logged(store, { at: now, by, action: 'makeActive', billNo, from: prev }),
   };
 }
 
+// Made active by mistake (client's decision, 18 Dec 2026): the order goes back to the queue and the
+// order it replaced becomes active again. Pieces already entered on it stay recorded, at their rates.
+export function canMoveBack(store, billNo) {
+  const job = store.jobOrders.find((j) => j.billNo === billNo);
+  const prev = job && store.jobOrders.find((j) => j.billNo === job.replaced);
+  return !!(job && store.activeBill === billNo && prev && !prev.cancelledAt);
+}
+export function moveBackToQueue(store, billNo, now, by) {
+  if (!canMoveBack(store, billNo)) throw new Error('Cannot move back');
+  const job = store.jobOrders.find((j) => j.billNo === billNo);
+  const prev = job.replaced;
+  return {
+    ...store,
+    activeBill: prev,
+    jobOrders: store.jobOrders.map((j) => {
+      if (j.billNo === billNo) {
+        const { activatedAt, activatedBy, replaced, ...rest } = j;
+        return { ...rest, activeSpells: [...(j.activeSpells ?? []), { from: activatedAt, to: now, by: activatedBy }], movedBackAt: now, movedBackBy: by };
+      }
+      if (j.billNo === prev) { const { stitchingEndedAt, ...rest } = j; return rest; }
+      return j;
+    }),
+    log: logged(store, { at: now, by, action: 'moveBack', billNo, activeAgain: prev }),
+  };
+}
+
+// Only an order in the queue can be cancelled. It stays in the list, marked Cancelled, so the record is kept (BR-13).
+export function cancelJob(store, billNo, reason, now, by) {
+  const job = store.jobOrders.find((j) => j.billNo === billNo);
+  if (!job || jobStatus(job, store.activeBill) !== 'queued') throw new Error('Only queued orders can be cancelled');
+  return {
+    ...store,
+    jobOrders: store.jobOrders.map((j) => (j.billNo === billNo ? { ...j, cancelledAt: now, cancelledBy: by, cancelReason: reason.trim() } : j)),
+    log: logged(store, { at: now, by, action: 'cancelJob', billNo, reason: reason.trim() }),
+  };
+}
+// A cancellation made by mistake can be undone: the order returns to the queue.
+export function restoreJob(store, billNo, now, by) {
+  const job = store.jobOrders.find((j) => j.billNo === billNo);
+  if (!job?.cancelledAt) throw new Error('Not cancelled');
+  return {
+    ...store,
+    jobOrders: store.jobOrders.map((j) => { if (j.billNo !== billNo) return j; const { cancelledAt, cancelledBy, cancelReason, ...rest } = j; return rest; }),
+    log: logged(store, { at: now, by, action: 'restoreJob', billNo }),
+  };
+}
+
 export function jobStatus(job, activeBill, complete = false) {
+  if (job.cancelledAt) return 'cancelled';
   if (job.billNo === activeBill) return 'active';
   if (!job.activatedAt) return 'queued';
   return complete ? 'complete' : 'stitchingDone';
@@ -229,10 +278,22 @@ export function updateQueuedJob(store, billNo, draft, now, by) {
   const others = store.jobOrders.filter((j) => j.billNo !== billNo);
   const d = { ...draft, billNo };
   if (Object.keys(validateJobOrder(d, others)).length) throw new Error('Invalid job order');
+  // An order that was active once may have pieces entered on its items: those items cannot be removed.
+  if (old.activeSpells?.length && draft.items.length < old.items.length) throw new Error('Items with pieces cannot be removed');
   const rebuilt = createJobOrder({ ...store, jobOrders: others }, d, old.createdAt, old.createdBy).jobOrders.at(-1);
+  // Keep item ids by position, so entries already made still point to their item.
+  const used = new Set(old.items.map((i) => i.id));
+  let n = old.items.length;
+  const items = rebuilt.items.map((it, i) => {
+    if (old.items[i]) return { ...it, id: old.items[i].id };
+    do { n += 1; } while (used.has(`${billNo}-${n}`));
+    return { ...it, id: `${billNo}-${n}` };
+  });
+  const { activeSpells, movedBackAt, movedBackBy } = old;
   return {
     ...store,
-    jobOrders: store.jobOrders.map((j) => (j.billNo === billNo ? { ...rebuilt, editedAt: now, editedBy: by } : j)),
+    jobOrders: store.jobOrders.map((j) => (j.billNo === billNo
+      ? { ...rebuilt, items, editedAt: now, editedBy: by, ...(activeSpells ? { activeSpells, movedBackAt, movedBackBy } : {}) } : j)),
     log: logged(store, { at: now, by, action: 'editJob', billNo }),
   };
 }

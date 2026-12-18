@@ -238,3 +238,9 @@
 .ad-rgroup li { display: flex; gap: 8px; }
 .ad-rgroup span, :root:lang(ta) .ad-rgroup span { min-width: 0; flex: none; }
 @media (max-width: 480px) { .ad-emp-items div { grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); } }
+.ad-note-top { margin: 0 2px 12px; max-width: 75ch; }
+.ad-st.is-cancelled { background: var(--wash); color: var(--muted); text-decoration: line-through; }
+.ad-job.is-cancelled { opacity: .78; }
+.ad-cancelled { color: var(--muted); }
+.tp-outline.ad-danger { color: var(--bad); border-color: var(--tp-bad-050); }
+.tp-primary.ad-danger-solid { background: var(--bad); }

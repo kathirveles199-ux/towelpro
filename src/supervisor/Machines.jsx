@@ -57,7 +57,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
   );
 }
 
-export function MachineSheet({ ctx, row, period, alerts, actions, onClose, readOnly = false, extra = null }) {
+export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra = null }) {
   const { tr, lang } = ctx;
   const [kind, setKind] = useState('thread');
   const [amount, setAmount] = useState('');
@@ -89,7 +89,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, readO
 
   return (
     <Sheet title={`${row.machine} · ${row.tailorName}`} sub={`${tr(`status_${row.status}`)} · ${tr(`p_${period}`)}`} onClose={onClose} closeLabel={tr('close')}>
-      {openRepair && !readOnly && (
+      {openRepair && (
         <div className="sv-sheet-actions sv-top-actions">
           <button className="tp-outline" onClick={() => actions.pickMachine(openRepair.tailorId)}><ArrowLeftRight size={16} aria-hidden="true" /> {tr('changeMachine')}</button>
           <button className="tp-primary" onClick={() => actions.askFix(openRepair)}><Wrench size={16} aria-hidden="true" /> {tr('markFixed')}</button>
@@ -106,7 +106,6 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, readO
       </ul>
 
       {extra}
-      {!readOnly && <>
       <h3 className="sv-h3">{tr('addConsumable')}</h3>
       <div className="sv-seg sv-seg3" role="radiogroup" aria-label={tr('addConsumable')}>
         {KINDS.map(([k]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setError(null); }}>{tr(k)}</button>)}
@@ -120,7 +119,6 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, readO
         <button type="button" className="tp-primary" onClick={add}>{flash ? tr('added') : tr('add')}</button>
       </div>
       {error && <p className="tp-error" role="alert">{tr(error)}</p>}
-      </>}
 
       <h3 className="sv-h3">{tr('history')}</h3>
       {events.length === 0 ? <p className="tp-muted">{tr('noHistory')}</p> : (
@@ -148,8 +146,8 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, readO
                 <span>
                   {tr(ev.l.kind)} <b>{unit(ev.l.kind, ev.l.amount)}</b> · {ev.l.source === 'supervisor' ? tr('supervisorEntry') : tr('enteredBy', { by: ev.l.by })}
                   {ev.l.edited && <small className="sv-edited">{tr('editedBy', { by: ev.l.edited.by, t: formatTime(ev.l.edited.at), was: ev.l.edited.was })}</small>}
-                  {!readOnly && <button type="button" className="tp-link sv-edit-btn" onClick={() => setEditing({ id: ev.l.id, value: String(ev.l.amount), error: null })}
-                    aria-label={`${tr('edit')} ${tr(ev.l.kind)} ${formatTime(ev.at)}`}><Pencil size={14} aria-hidden="true" /> {tr('edit')}</button>}
+                  <button type="button" className="tp-link sv-edit-btn" onClick={() => setEditing({ id: ev.l.id, value: String(ev.l.amount), error: null })}
+                    aria-label={`${tr('edit')} ${tr(ev.l.kind)} ${formatTime(ev.at)}`}><Pencil size={14} aria-hidden="true" /> {tr('edit')}</button>
                 </span>
               )}
             </li>

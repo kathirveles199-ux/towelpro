@@ -14,7 +14,7 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
   const { tr, lang } = ctx;
   const [period, setPeriod] = useState('today');
   const [openM, setOpenM] = useState(null);
-  const rows = machineTable(floor, now, period, overlay, admin.prices);
+  const rows = machineTable(floor, now, period, overlay, admin.priceAt);
   const money = (p) => formatRupees(p, lang);
   const cost = (r) => r.materialPaise + r.servicePaise;
   const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
@@ -69,7 +69,7 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
       <Prices ctx={ctx} store={store} save={save} by={by} now={now} prices={admin.prices} log={admin.priceLog} />
 
       {open && (
-        <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} onClose={() => setOpenM(null)} readOnly
+        <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} onClose={() => setOpenM(null)}
           extra={(
             <dl className="sv-sum ad-split">
               {['thread', 'needle', 'oil'].map((k) => <div key={k}><dt>{tr(k)}</dt><dd>{money(open.costByKind[k])}</dd></div>)}

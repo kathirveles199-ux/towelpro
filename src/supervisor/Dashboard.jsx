@@ -10,8 +10,8 @@ import { earlierEntered } from '../shared/adminData.js';
 const hour12 = (h) => ((h + 11) % 12) + 1;
 
 // Supervisor dashboard (S-01 to S-03): the floor at a glance, alerts first.
-// readOnly: the admin sees the same screen, but approving and fixing stay with the supervisor.
-export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, readOnly = false, extra = null }) {
+// extra: anything the admin adds above the cards (today's cost).
+export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, extra = null }) {
   const { tr, lang } = ctx;
   const stats = floorStats(floor);
   const hours = piecesByHour(floor);
@@ -34,14 +34,14 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, 
                   <span>{a.kind === 'repair' ? tr('repairAlert') : tr('needleAlert')} · {tr('since', { t: formatTime(a.at) })}</span>
                   {a.moved && <span>{tr('movedNote', { name: a.raisedByName })}</span>}
                 </button>
-                {!readOnly && <div className="sv-alert-actions">
+                <div className="sv-alert-actions">
                   {a.kind === 'repair' && (
                     <button className="tp-outline" onClick={() => actions.pickMachine(a.tailorId)}>
                       <ArrowLeftRight size={16} aria-hidden="true" /> {tr('changeMachine')}
                     </button>
                   )}
                   <button className="tp-outline" onClick={() => (a.kind === 'repair' ? actions.askFix(a) : actions.fix(a.id))}>{a.kind === 'repair' ? tr('markFixed') : tr('markDone')}</button>
-                </div>}
+                </div>
               </li>
             ))}
           </ul>

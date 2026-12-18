@@ -14,6 +14,10 @@ import { emptyStore } from './rules.js';
 import { play } from '../shared/sounds.js';
 import Dashboard from '../supervisor/Dashboard.jsx';
 import TailorSheet from '../supervisor/TailorSheet.jsx';
+import MachinePicker from '../supervisor/MachinePicker.jsx';
+import FixSheet from '../supervisor/FixSheet.jsx';
+import Handover from '../supervisor/Handover.jsx';
+import { floorActions, pickOverlay, withOverlayDefaults } from '../supervisor/actions.js';
 import ShiftInfo from '../shared/ShiftInfo.jsx';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand, { BrandMark, Wordmark } from '../shared/Brand.jsx';
@@ -34,7 +38,7 @@ const TABS = [
   { id: 'jobs', Icon: ClipboardList },
   { id: 'machines', Icon: Cog },
   { id: 'inventory', Icon: Package, later: 'wait' },
-  { id: 'delivery', Icon: Truck, later: 'wait' },
+  { id: 'delivery', Icon: Truck },
   { id: 'employees', Icon: Users },
   { id: 'attendance', Icon: CalendarClock, later: 'stage2' },
   { id: 'reports', Icon: BarChart3, later: 'stage2' },
@@ -49,6 +53,9 @@ export default function App() {
   const [realNow, setRealNow] = useState(Date.now());
   const [tab, setTab] = useState(() => (location.hash.slice(1) && TABS.some((x) => x.id === location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard'));
   const [openId, setOpenId] = useState(null);
+  const [approveMode, setApproveMode] = useState(false);
+  const [pickFor, setPickFor] = useState(null);
+  const [fixFor, setFixFor] = useState(null);
   const [toast, setToast] = useState('');
   const ctx = useMemo(() => ({ lang: session.lang, tr: (k, v) => t(session.lang, k, v) }), [session.lang]);
   const { tr } = ctx;
@@ -103,15 +110,42 @@ export default function App() {
     [Math.floor(now / 60000), sv, tailorState, job]);
   const alerts = openAlerts(floor);
   const openTailor = floor.find((x) => x.id === openId);
+  const pickTailor = floor.find((x) => x.id === pickFor);
+  const brokenMachines = new Set(alerts.filter((a) => a.kind === 'repair').map((a) => a.machine));
   const nameOf = (id) => floor.find((x) => x.id === id)?.name ?? id;
+
+  // Alerts reach the admin too (T-18): the same sounds as the supervisor hears.
+  const seenAlerts = useRef(null);
+  useEffect(() => {
+    if (!session.adminId) return;
+    if (seenAlerts.current) {
+      const fresh = alerts.filter((a) => !seenAlerts.current.has(a.id));
+      if (fresh.some((a) => a.kind === 'repair')) play('newRepair');
+      else if (fresh.length) play('newNeedle');
+    }
+    seenAlerts.current = new Set([...(seenAlerts.current ?? []), ...alerts.map((a) => a.id)]);
+  }, [alerts.map((a) => a.id).join(), session.adminId]);
 
   if (!session.adminId) {
     return <SignIn tr={tr} lang={session.lang} onLang={(lang) => setSession({ ...session, lang })}
       onSignIn={(adminId) => setSession({ ...session, adminId })} />;
   }
 
-  // The admin opens a tailor's day to look; approving stays with the supervisor.
-  const actions = { open: (id) => setOpenId(id), readOnly: true };
+  // The owner can do everything the supervisor can (client's decision, 18 Dec 2026).
+  // Changes go into the shared floor record, signed with the admin's ID.
+  const actions = floorActions({
+    floor, now, by: session.adminId, tr, toast: setToast,
+    update: (fn) => setSv((s) => {
+      const changed = fn(withOverlayDefaults(s));
+      writeJSON(SUPERVISOR_KEY, { ...readJSON(SUPERVISOR_KEY, {}), ...pickOverlay(changed) });
+      return { ...s, ...changed };
+    }),
+    ui: {
+      open: (id, approve = false) => { setOpenId(id); setApproveMode(approve); },
+      pick: setPickFor,
+      askFix: setFixFor,
+    },
+  });
   const current = TABS.find((x) => x.id === tab);
   const shared = { ctx, floor, now, overlay, alerts, actions, store, save, admin, jobs, handover, by: session.adminId };
 
@@ -154,14 +188,17 @@ export default function App() {
           <h1 className="ad-title">{tr(`tab_${tab}`)}</h1>
           {tab === 'dashboard' && (
             <>
-              <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} job={job} readOnly
-                extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={admin.prices} />} />
-              <p className="tp-muted ad-note">{tr('readOnlyNote')}</p>
+              <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} job={job}
+                extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={admin.priceAt} />} />
             </>
           )}
           {tab === 'floor' && <FloorHistory {...shared} job={job} />}
           {tab === 'jobs' && <JobOrders {...shared} onToast={setToast} />}
           {tab === 'machines' && <AdminMachines {...shared} />}
+          {tab === 'delivery' && <>
+            <p className="tp-muted ad-note ad-note-top">{tr('deliveryNote')}</p>
+            <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs.filter((j) => !j.cancelled)} />
+          </>}
           {tab === 'employees' && <Employees {...shared} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}
           <SoundPicker lang={session.lang} />
@@ -170,8 +207,18 @@ export default function App() {
       </div>
 
       {openTailor && (
-        <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={false} readOnly jobs={admin.jobs}
-          onApprove={() => {}} onClose={() => setOpenId(null)} moves={movesFor(overlay, openTailor.id, now)} nameOf={nameOf} onChangeMachine={null} />
+        <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode} jobs={admin.jobs}
+          onApprove={(entries) => actions.approve(openTailor, entries)} onClose={() => setOpenId(null)}
+          moves={movesFor(overlay, openTailor.id, now)} nameOf={nameOf}
+          onChangeMachine={brokenMachines.has(openTailor.machine) && openTailor.status === 'repair' ? () => setPickFor(openTailor.id) : null} />
+      )}
+      {pickTailor && (
+        <MachinePicker ctx={ctx} tailor={pickTailor} floor={floor} brokenMachines={brokenMachines}
+          onConfirm={(id, to) => { actions.changeMachine(id, to); setOpenId(null); }} onClose={() => setPickFor(null)} />
+      )}
+      {fixFor && (
+        <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)}
+          onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {toast && <div className="sv-toast" role="status">{toast}</div>}
     </div>
