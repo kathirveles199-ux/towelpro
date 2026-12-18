@@ -1,0 +1,138 @@
+// Attendance & Hours (A-11 to A-13, S-16, S-17, BR-14, BR-15).
+// - Tailors: in time = Start in tailor mode; out time = End shift, or the end of the shift if they forget (marked "auto").
+// - Helpers and supervisors: marked present by the supervisor or the owner.
+// - Any sign-in or mark counts as a present day (client's choice, 18 Dec 2026).
+// - Working hours exclude pauses and repair time; total hours run from in to out.
+// - Every correction keeps who changed it, when, and what it was before (BR-13).
+import { atHour, HOUR_MS, shiftHours } from '../tailor/rules.js';
+import { scheduleOn, people } from './settings.js';
+import { machineTimeline, todaysMoves } from './machines.js';
+
+const DAY_MS = 24 * HOUR_MS;
+const pad = (n) => String(n).padStart(2, '0');
+export const dateKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+export const toHHMM = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+export function atHHMM(dayStart, hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return atHour(dayStart, 0) + (h * 60 + m) * 60000;
+}
+function mergedOverlap(windows, from, to) {
+  const ws = windows.map((w) => ({ from: Math.max(from, w.from), to: Math.min(to, w.to) })).filter((w) => w.to > w.from).sort((a, b) => a.from - b.from);
+  let total = 0; let curF = null; let curT = null;
+  for (const w of ws) {
+    if (curT == null || w.from > curT) { if (curT != null) total += curT - curF; curF = w.from; curT = w.to; } else curT = Math.max(curT, w.to);
+  }
+  return total + (curT != null ? curT - curF : 0);
+}
+
+// SAMPLE: a 30–45 minute lunch pause around 1 PM for invented tailors, and one forgotten sign-out a day.
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const sampleLunch = (id, day) => { const from = atHour(day, 13) + (hash(`${id}-${day}-l`) % 10) * 60000; return { from, to: from + (30 + (hash(`${id}-${day}-d`) % 16)) * 60000 }; };
+const sampleForgot = (id, day, ids) => ids.length > 0 && ids[hash(`${dateKey(day)}-forgot`) % ids.length] === id;
+// SAMPLE: helpers and supervisors were marked on earlier days; roughly one day in nine absent.
+const sampleMarked = (p, day) => hash(`${p.id}-${dateKey(day)}`) % 9 !== 0;
+
+// One person's day. `floorEntry` = the tailor as the floor shows them that day (from buildFloor / pastSampleDay).
+function tailorDay(p, day, now, floorEntry, tailorState, moves) {
+  const shift = scheduleOn(day);
+  const isToday = dateKey(day) === dateKey(now);
+  const endOfShift = atHour(day, shift.endHour);
+  if (!floorEntry?.present || !floorEntry.startedAt) return { present: false };
+  const inAt = floorEntry.startedAt;
+  // Live tailor on this device: real start, pauses and sign-out.
+  if (floorEntry.live && tailorState?.shift) {
+    const s = tailorState.shift;
+    // Still not signed out an hour after the shift (and no overtime): out time = end of shift (BR-14).
+    const forgot = !s.endedAt && now >= endOfShift + HOUR_MS && !s.afterHours;
+    const out = s.endedAt ?? (forgot ? endOfShift : null);
+    const { totalMs, workingMs } = shiftHours(s, out ?? now);
+    return { present: true, in: inAt, out, outAuto: forgot, totalMs, workingMs };
+  }
+  // Sample tailor.
+  const finished = !isToday || now >= endOfShift;
+  const out = finished ? endOfShift : null;
+  const until = out ?? now;
+  const lunch = sampleLunch(p.id, day);
+  const repairs = (floorEntry.alerts ?? []).filter((a) => a.kind === 'repair').map((a) => ({ from: a.at, to: a.closedAt ?? until }));
+  // Lunch and repair time can overlap: count each minute once.
+  const lost = mergedOverlap([lunch, ...repairs], inAt, until);
+  const totalMs = Math.max(0, until - inAt);
+  return { present: true, in: inAt, out, outAuto: false, totalMs, workingMs: Math.max(0, totalMs - lost), sampleForgotCandidate: finished };
+}
+
+// Everyone's attendance for one day. `floor` = that day's floor; `corrections` = the shared record's attendance.
+export function attendanceDay(dayStart, { now, floor = [], tailorState = null, corrections = {}, moves = [], store } = {}) {
+  const day = atHour(dayStart, 0);
+  const key = dateKey(day);
+  const isFuture = day > atHour(now, 0);
+  const shift = scheduleOn(day);
+  const fixes = corrections[key] ?? {};
+  const everyone = people(store).filter((p) => p.active || fixes[p.id]);
+  const forgotIds = floor.filter((t) => t.present && !t.live).map((t) => t.id).sort();
+  const dayMoves = todaysMoves(moves, day + 12 * HOUR_MS);
+
+  return everyone.map((p) => {
+    let row;
+    if (isFuture) row = { present: false };
+    else if (p.role === 'tailor') {
+      const t = floor.find((x) => x.id === p.id);
+      row = tailorDay(p, day, now, t, tailorState, moves);
+      // SAMPLE: one tailor a day forgot to sign out; the out time became the end of the shift (BR-14).
+      if (row.present && row.sampleForgotCandidate && sampleForgot(p.id, day, forgotIds)) row = { ...row, outAuto: true };
+      if (t) row.machines = [...new Set(machineTimeline(p.id, t.homeMachine ?? t.machine, dayMoves, day, Math.min(now, day + DAY_MS)).map((s) => s.machine))];
+    } else if (p.sample && dateKey(day) !== dateKey(now) && sampleMarked(p, day)) {
+      const inAt = atHour(day, shift.startHour); const out = atHour(day, shift.endHour);
+      row = { present: true, in: inAt, out, totalMs: out - inAt, workingMs: out - inAt, source: 'marked', markedBy: 'S01' };
+    } else row = { present: false, unmarked: !isFuture };
+
+    // A correction by the supervisor or owner replaces what was recorded.
+    const fix = fixes[p.id];
+    if (fix) {
+      const present = fix.present;
+      const inAt = present && fix.in ? atHHMM(day, fix.in) : null;
+      const out = present && fix.out ? atHHMM(day, fix.out) : (present ? row.out ?? null : null);
+      const end = out ?? (dateKey(now) === key ? now : atHour(day, shift.endHour));
+      const totalMs = present && inAt ? Math.max(0, end - inAt) : 0;
+      // Pauses recorded by the app still count against working hours.
+      const pausedMs = row.present ? Math.max(0, (row.totalMs ?? 0) - (row.workingMs ?? 0)) : 0;
+      row = { ...row, present, in: inAt, out, outAuto: false, totalMs, workingMs: Math.max(0, totalMs - (p.role === 'tailor' ? pausedMs : 0)), unmarked: false, corrected: fix };
+    }
+    return { id: p.id, name: p.name, role: p.role, active: p.active, machines: [], ...row, source: row.source ?? (p.role === 'tailor' ? 'app' : 'marked') };
+  });
+}
+
+// ---------- Corrections ----------
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function validateCorrection(f) {
+  const e = {};
+  if (!f.present) return e;
+  if (!f.in) e.in = 'required';
+  else if (!HHMM.test(f.in)) e.in = 'timeFormat';
+  if (f.out) {
+    if (!HHMM.test(f.out)) e.out = 'timeFormat';
+    else if (!e.in && f.out <= f.in) e.out = 'outBeforeIn';
+  }
+  if (f.note && f.note.length > 120) e.note = 'tooLong';
+  return e;
+}
+
+// Saves a correction for one person on one day, keeping the earlier version (BR-13).
+export function setAttendance(att = {}, key, id, form, row, now, by) {
+  if (Object.keys(validateCorrection(form)).length) throw new Error('Invalid attendance');
+  const before = (att[key] ?? {})[id];
+  const was = before
+    ? { present: before.present, in: before.in, out: before.out, by: before.by, at: before.at }
+    : { present: !!row?.present, in: row?.in ? toHHMM(row.in) : null, out: row?.out ? toHHMM(row.out) : null, auto: !!row?.outAuto };
+  const entry = {
+    present: !!form.present, in: form.present ? form.in : null, out: form.present ? (form.out || null) : null,
+    note: (form.note ?? '').trim(), by, at: now, history: [...(before?.history ?? []), was],
+  };
+  return { ...att, [key]: { ...(att[key] ?? {}), [id]: entry } };
+}
+
+// Present days for a person between two day starts (inclusive), for the employee card.
+export function presentDays(id, fromDay, toDay, rowsFor) {
+  let n = 0;
+  for (let d = atHour(fromDay, 0); d <= toDay; d += DAY_MS) if (rowsFor(d).find((r) => r.id === id)?.present) n += 1;
+  return n;
+}

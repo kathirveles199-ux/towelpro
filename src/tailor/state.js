@@ -1,7 +1,7 @@
 // Tailor-mode state as a reducer: every change the tailor makes is one named action.
 // In production each action becomes an API call; the server is the source of truth.
 // Every action carries `now`, the factory clock time, so the rules stay testable.
-import { SCHEDULE, firstSlotWindow, nextStandardWindow, overtimeWindow, dueSlots, runningSlot } from './rules.js';
+import { scheduleOn, firstSlotWindow, nextStandardWindow, overtimeWindow, dueSlots, runningSlot } from './rules.js';
 import { TAILOR_KEY } from '../shared/bus.js';
 
 let seq = 0;
@@ -46,7 +46,7 @@ export function advance(state, now) {
     if (!cur || now < cur.endsAt) break;
     changed = true;
     slots = slots.map((s) => (s.id === cur.id ? { ...s, status: 'due', closedAt: s.endsAt } : s));
-    const next = cur.overtime ? null : nextStandardWindow(cur.endsAt, state.schedule ?? SCHEDULE);
+    const next = cur.overtime ? null : nextStandardWindow(cur.endsAt, state.schedule ?? scheduleOn(cur.endsAt));
     if (next) slots = [...slots, newSlot(next)];
     else { afterHours = true; break; }
   }
@@ -78,7 +78,7 @@ export function reducer(state, action) {
       return state.clock ? { ...state, clock: { ...state.clock, simAt: state.clock.simAt + action.ms } } : state;
 
     case 'START_SHIFT': {
-      const w = firstSlotWindow(now, state.schedule ?? SCHEDULE);
+      const w = firstSlotWindow(now, state.schedule ?? scheduleOn(now));
       const shift = {
         date: new Date(now).toISOString().slice(0, 10), startedAt: now, endedAt: null, ending: false,
         pause: null, pauses: [], afterHours: !w, slots: w ? [newSlot(w)] : [],

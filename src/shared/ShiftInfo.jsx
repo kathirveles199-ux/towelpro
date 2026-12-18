@@ -1,4 +1,5 @@
-import { SCHEDULE, atHour } from '../tailor/rules.js';
+import { atHour } from '../tailor/rules.js';
+import { scheduleOn } from './settings.js';
 
 // Today's date and the shift, shown in the header (same as tailor mode).
 export default function ShiftInfo({ tr, lang, now }) {
@@ -8,7 +9,7 @@ export default function ShiftInfo({ tr, lang, now }) {
   return (
     <div className="tp-when">
       <b>{date}</b>
-      <span>{tr('shift', { from: t(SCHEDULE.startHour), to: t(SCHEDULE.endHour) })}</span>
+      <span>{tr('shift', { from: t(scheduleOn(now).startHour), to: t(scheduleOn(now).endHour) })}</span>
     </div>
   );
 }

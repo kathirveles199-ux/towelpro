@@ -3,9 +3,10 @@
 import { approveBatch, fixAlert, changeMachine, emptyOverlay } from './floor.js';
 import { addConsumable, editConsumable, recordReady, recordDispatch, emptyHandover } from './stage2.js';
 import { play } from '../shared/sounds.js';
+import { setAttendance } from '../shared/attendance.js';
 
 // The parts of the supervisor record that are shared floor data (not one person's settings).
-export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover'];
+export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance'];
 export const pickOverlay = (s) => Object.fromEntries(OVERLAY_KEYS.filter((k) => s?.[k] !== undefined).map((k) => [k, s[k]]));
 
 // update(fn): fn gets the current floor record and returns the parts that change.
@@ -34,6 +35,12 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       update((s) => ({ handover: recordDispatch(s.handover ?? emptyHandover(), flow, form, now, by) }));
       play('approved');
       toast(tr('dispatchToast', { n: Object.values(form.items).reduce((a, v) => a + (Number(v) || 0), 0) }));
+    },
+    // S-16 / S-17: mark a helper present, fix a forgotten sign-out. Kept with who and when (BR-13).
+    markAttendance: (key, row, form) => {
+      update((s) => ({ attendance: setAttendance(s.attendance ?? {}, key, row.id, form, row, now, by) }));
+      play('saved');
+      toast(tr('attendanceSaved', { name: row.name }));
     },
     approve: (tailor, entries) => {
       update((s) => approveBatch(s, entries, now, by));

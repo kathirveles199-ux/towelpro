@@ -4,6 +4,8 @@ import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL, SAMPLE_PRICES } from '../shared/
 import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
 import { machineTable, repairsFor, PERIODS, periodStart, billForDaysAgo } from '../supervisor/stage2.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
+import { people } from '../shared/settings.js';
+import { attendanceDay } from '../shared/attendance.js';
 import { machineTimeline, todaysMoves } from '../shared/machines.js';
 
 const DAY_MS = 24 * HOUR_MS;
@@ -164,14 +166,8 @@ export function setPrices(store, form, now, by) {
 }
 
 // ---------- staff (A-09, A-10) ----------
-// SAMPLE: the 20 tailors on the floor, two supervisors, and four helpers on a monthly salary.
-const SAMPLE_HELPERS = [['H01', 'Pavithra', 1200000], ['H02', 'Sumathi', 1150000], ['H03', 'Ravi', 1200000], ['H04', 'Kannan', 1100000]];
-export function staffList(store) {
-  const tailors = ROSTER.map((t) => ({ id: t.id, name: t.name, role: 'tailor', machine: t.machine, sample: true }));
-  const sups = [{ id: 'S01', name: 'Selvam', role: 'supervisor', sample: true }, { id: 'S02', name: 'Bhuvana', role: 'supervisor', sample: true }];
-  const helpers = SAMPLE_HELPERS.map(([id, name, salaryPaise]) => ({ id, name, role: 'helper', salaryPaise, sample: true }));
-  return [...tailors, ...sups, ...helpers, ...(store.employees ?? [])];
-}
+// Everyone, sample and created, with the owner's changes from Settings (names, PINs, salaries, active).
+export const staffList = (store) => people(store);
 
 export const ROLE_PREFIX = { tailor: 'T', helper: 'H', supervisor: 'S' };
 export function nextId(staff, role) {
@@ -193,7 +189,8 @@ export function validateEmployee(d, staff) {
   const phone = d.phone.replace(/[\s-]/g, '').replace(/^\+?91/, '');
   if (!phone) e.phone = 'required';
   else if (!/^[6-9]\d{9}$/.test(phone)) e.phone = 'phoneFormat';
-  if (d.role === 'helper') { const r = rupeesToPaise(d.salary, 200000); if (r.error) e.salary = r.error; }
+  // Helpers and supervisors are on a monthly salary (tailors are paid per piece).
+  if (d.role !== 'tailor') { const r = rupeesToPaise(d.salary, 200000); if (r.error) e.salary = r.error; }
   return e;
 }
 
@@ -204,7 +201,7 @@ export function addEmployee(store, d, staff, now, by) {
   const emp = {
     id: d.id.trim().toUpperCase(), name: d.name.trim(), role: d.role,
     phone: d.phone.replace(/[\s-]/g, '').replace(/^\+?91/, ''), pin: d.pin, joinedAt: now, createdBy: by,
-    ...(d.role === 'helper' ? { salaryPaise: rupeesToPaise(d.salary, 200000).paise } : {}),
+    ...(d.role !== 'tailor' ? { salaryPaise: rupeesToPaise(d.salary, 200000).paise } : {}),
   };
   return { ...store, employees: [...(store.employees ?? []), emp], log: logged(store, { at: now, by, action: 'addEmployee', id: emp.id }) };
 }
@@ -217,7 +214,9 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
   const base = { id: emp.id, name: emp.name, role: emp.role, phone: emp.phone ?? null, sample: !!emp.sample };
   if (emp.role !== 'tailor') {
     // Helpers and supervisors: attendance is marked by the supervisor (S-16); sample presence here.
-    const present = emp.sample ? Array.from({ length: days }, (_, n) => n).filter((n) => (emp.id.charCodeAt(2) + n) % 9 !== 0).length : 0;
+    // Present days from attendance: marked by the supervisor or owner (S-16), corrections included.
+    const present = Array.from({ length: days }, (_, n) => atHour(now, 0) - n * DAY_MS)
+      .filter((d) => attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {} }).find((r) => r.id === emp.id)?.present).length;
     return { ...base, presentDays: present, salaryPaise: emp.salaryPaise ?? null, perDay: [], submitted: 0, approved: 0, returned: 0, earningsPaise: 0, machines: [], repairs: [] };
   }
   const rosterT = ROSTER.find((r) => r.id === emp.id);

@@ -1,18 +1,19 @@
-# Admin (owner) mode – stage 1 (front end with sample data)
+# Admin (owner) mode – stages 1 and 2a (front end with sample data)
 
 **Status:** working front end for client review. **Not** connected to a server or database yet.
 Open `admin.html` (in development: `npm run dev`, then `/admin.html`).
 Demo sign-in: `A01` / `2580` (sample account only).
 
-**Stage 1 (this release):** Dashboard, Production floor, Job orders, Machines, Employees.
-**Stage 2 (next):** Attendance & Hours, Reports & Analytics (with Download for Excel, CSV), Settings & Masters.
+**Stage 1:** Dashboard, Production floor, Job orders, Machines, Employees.
+**Stage 2a (this release):** Attendance & Hours, Settings & Masters.
+**Stage 2b (next):** Reports & Analytics with Download for Excel (CSV): tailor productivity, stitching potential, returns, machine and costs, order value, expenditure, gross and net revenue.
 **Waiting for the owner's details:** Inventory & Consumables (tab 5) appears in the menu marked "Waiting". Delivery & Dispatch (tab 6) shows the supervisor's handover for now (see below); the owner's own details for it will be added later.
 
 **The owner can do everything the supervisor can** (client's decision, 18 Dec 2026): approve and return pieces, mark repairs fixed with the service cost, change machines, add and correct consumables, mark pieces ready to dispatch and record dispatches. Every action records who did it (A01 or S01).
 
 All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked "Stage 2" and show what is coming.
 
-## What it does (rule IDs from "TOWEL PRO – Requirements & Workflow" v1.2)
+## What it does (rule IDs from "TOWEL PRO – Requirements & Workflow" v1.3)
 
 ### Dashboard (A-01)
 | Screen / behaviour | Rules |
@@ -68,6 +69,33 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 | **Create employee**: role (tailor, helper, supervisor), name, employee ID (the next free number is suggested: T21, H05, S03), **phone number** (client's choice; 10-digit Indian mobile, +91 accepted), 4-digit PIN, and monthly salary for helpers | A-09 |
 | Earnings = approved pieces × the rate saved on each entry, so a later rate change never alters past earnings | BR-01, BR-02 |
 
+### Attendance & Hours (A-11 to A-13, S-16, S-17)
+| Screen / behaviour | Rules |
+|---|---|
+| **Month calendar** with a month selector and date picker; each day shows how many were present out of everyone (amber when someone is not marked yet) | A-11 |
+| The chosen day: summary (present, not marked, forgot to sign out, working hours), filter by role, and per person **status, in time, out time, total hours, working hours, machine** | A-12, BR-15 |
+| **Any sign-in or mark counts as a present day** (client's decision) | A-13 |
+| Tailors: in time = Start in tailor mode. Out time = End shift, or the end of the shift if they forget, marked **"auto: end of shift"** | BR-14 |
+| Working hours leave out pauses and repair time; a lunch break during a repair is counted once | BR-15, T-09 |
+| Helpers and supervisors: **Mark** present (in and out time), or absent | S-16, A-13 |
+| **Correct** anyone's record (for example a forgotten sign-out), with an optional note. The row shows "Corrected by A01 at 3:30 pm"; earlier versions are listed in the correction pop-up | S-17, BR-13 |
+| The supervisor and the owner both can mark and correct (client's decision). The supervisor opens it from the **Present** card on the dashboard, for today and the last 7 days | S-16, S-17 |
+| The dashboard's **Present** card now counts everyone (tailors, helpers, supervisors) and links to attendance | S-01 |
+
+### Settings & Masters (A-15)
+| Part | What the owner can do |
+|---|---|
+| **Shift timings** | Set when the shift starts and ends (whole hours; 4 to 14 hours). Applies **from the next day**, so a running shift is never cut short. Tailor slots, the supervisor's hours, attendance and every header follow it |
+| **Floor & machines** | Add columns, add machines (next free number, e.g. M21), move machines up, down or between columns, remove a machine from the floor (only once no tailor is on it; its number is not reused). Pick the tailor who normally works on each machine; picking a taken machine swaps the two tailors. Tailors without a machine are listed |
+| **People** | Edit name, phone and monthly salary (helpers and supervisors), **reset a PIN**, **deactivate** someone who leaves (their history stays; a tailor's machine becomes free) and reactivate later |
+| **Lists** | Towel types, sizes, colours and companies. Job order items are now picked from these lists (colours as tap-to-select chips). Removing a value does not change orders that already use it |
+
+Effects in the other modes (demo, same browser):
+- The supervisor's floor map follows the layout and shows a machine with no tailor as an empty dashed tile.
+- Tailor and supervisor sign-in use the owner's people list, so a new or re-PINned person can sign in.
+- A new tailor cannot sign in until they have a machine ("No machine is assigned to you yet. Ask your supervisor.").
+- Supervisors now have a monthly salary like helpers; Create employee asks for it.
+
 ## How "Make active" reaches the other screens
 The admin's data (job orders, active order, prices, new employees) is saved in one place that the tailor and supervisor screens read.
 - When the admin makes an order active, the supervisor's header, dashboard and handover switch to it straight away, and a tailor's entry form offers the new order's items and rates.
@@ -84,6 +112,14 @@ To demo: open `admin.html`, `supervisor.html` and `tailor.html` in three tabs of
 |---|---|
 | `admin.html` | Page entry for admin mode. |
 | `src/admin/rules.js` | Admin rules as plain functions: rupees to paise, job order checks, create, edit while queued, make active, move back to queue, cancel and restore, status, prices with change history, staff list, next free ID, employee checks, the 9-item employee card, dashboard cost. |
+| `src/shared/settings.js` | The owner's settings every mode follows: shift timings by date, floor layout, who works on which machine, people (with edits, PINs, active), pick lists; demo sign-in check. |
+| `src/shared/attendance.js` | Attendance rules: each person's day (in, out, auto out, total and working hours, machines), corrections with history. |
+| `src/admin/settingsRules.js` | Settings rules as plain functions: lists, machines and columns, assignments, people, PINs, active, shift timings. |
+| `src/admin/settings.test.js` | 12 automated tests for settings and attendance. |
+| `src/admin/AdminAttendance.jsx` | Attendance tab: month calendar and the chosen day (A-11 to A-13). |
+| `src/admin/AdminSettings.jsx` | Settings tab: shift, floor & machines, people, lists (A-15). |
+| `src/supervisor/Attendance.jsx` | The attendance day list and correction pop-up, shared by supervisor and admin. |
+| `src/shared/tables.css` | Table and form styles shared by supervisor and admin. |
 | `src/supervisor/actions.js` | The floor actions shared by supervisor and admin (approve, fix, change machine, consumables, ready, dispatch), each signed with who did it. |
 | `src/admin/rules.test.js` | 19 automated tests for the admin rules. |
 | `src/admin/App.jsx` | Shell: sign-in, header, 10-section menu, shared data, tabs. |
@@ -102,7 +138,22 @@ Changes to shared files:
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
 
-## How it was tested
+## How stage 2a was tested
+- `npm test`: 88 tests pass (12 new for settings and attendance, including that a setting changes what the floor shows).
+- Attendance walkthrough (1366px, 390px, 320px Tamil), with the supervisor page open:
+  - the calendar showed each day's count; today read 20/26 with 6 helpers and supervisors not marked;
+  - the owner marked helper H01 present (an out time before the in time was refused), and the supervisor's sheet showed "Corrected by A01";
+  - yesterday showed one tailor with "auto: end of shift"; correcting it showed the explanation;
+  - the supervisor marked H02 and the owner's Present card went from 21 to 22.
+- Settings walkthrough (same sizes), across all three modes:
+  - the shift was changed to 8–5 and showed "From tomorrow"; today stayed 9–6;
+  - Peach and Kaveri Mills were added to the lists (a duplicate "white" was refused); both appeared in the job order form;
+  - M21 was added and moved left; M01 and M02 swapped tailors; removing M05 was blocked while it had a tailor; the supervisor's map updated live, with M21 as an empty tile;
+  - new tailor Priya (T21) was listed as having no machine, was assigned M21, then signed in on tailor mode;
+  - Bhuvana's salary was edited; T05 was deactivated, left the Employees cards and showed "No tailor" on M05 in supervisor mode.
+- Supervisor, tailor and tailor–supervisor link walkthroughs re-run: all steps pass, no errors, no sideways scrolling.
+
+## How stage 1 was tested
 - `npm test`: 76 tests pass (tailor, supervisor, admin, machine change, sounds, floor layout).
 - Admin walkthrough at 1366px and 1920px laptop, 1024px tablet (Tamil), 1280px (Tamil), 390px and 360px phone, 320px phone (Tamil):
   - a wrong PIN was refused;
@@ -134,13 +185,24 @@ Changes to shared files:
 ## Known limitations
 - Admin, supervisor and tailor share data only on **one device and browser**; the backend makes this work across devices.
 - Job orders 2481, 2476 and 2490, earlier days, helpers, supervisors and prices are **sample data**.
-- **New employees** are saved as admin records only. They cannot sign in to tailor or supervisor mode yet. A new tailor's machine is assigned later by the supervisor or admin (client's decision); that comes with machine assignment in Settings & Masters.
+- New employees, PIN resets and settings live in this browser only (demo). With the backend they apply on every device.
+- Machine assignment is in the owner's Settings; the supervisor's own screen for it is not built (the supervisor can still swap machines during a repair).
+- A tailor cannot yet be moved to an empty machine during a repair (the swap needs a tailor on both machines).
+- A sample tailor's day does not include sample pauses for production; their lunch break is shown only in attendance hours.
+- Sample helpers and supervisors are marked present on earlier days; today they start as "Not marked".
+- Shift changes: a change saved later the same day replaces an earlier change for the same start date.
 - In the demo the PIN is kept in the browser. In the finished app the server will store it scrambled (hashed) so nobody, including the admin, can read it.
 - After **Make active**, the sample tailors show the new order's items for the whole day, including hours before the switch. Real entries keep the order they were made on.
 - Helpers' and supervisors' present days are sample figures until the supervisor's attendance marking (S-16) and the Attendance tab (stage 2) exist.
 - Employees cannot be edited or deactivated yet. An active order cannot be edited directly; move it back to the queue first. Job orders are never deleted, only cancelled, so the record is kept.
 - In the demo, sample tailors' pieces follow whichever order is active, so moving an order back also moves the sample pieces. Real entries keep the order they were made on.
 - The employee period filter is Today, 7 or 30 days. A full calendar picker comes with the Attendance tab (A-11).
+
+## Client decisions (18 Dec 2026, stage 2)
+5. Any sign-in counts as a present day.
+6. Attendance can be marked and corrected by the supervisor and the owner, with who changed what recorded.
+7. Settings in stage 2: towel types, sizes, colours, companies; machines and floor layout; users, PINs and shift timings.
+8. Reports (stage 2b): tailor productivity; stitching potential (average pieces per hour by stitch size and dimensions, from the last week); returns, machine and costs; total order value (customer rate per piece per stitch size on each job order); total expenditure (wages, helper and supervisor salaries, material and service, other monthly expenses); gross revenue when dispatched; net revenue = gross − expenditure. How dispatched pieces are valued is chosen by the owner for each job order.
 
 ## Client decisions (18 Dec 2026)
 1. The owner can do everything the supervisor can.

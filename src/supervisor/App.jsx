@@ -3,6 +3,9 @@ import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck } 
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
 import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
+import { signInCheck } from '../shared/settings.js';
+import { attendanceDay } from '../shared/attendance.js';
+import { AttendanceSheet } from './Attendance.jsx';
 import { useAdminData } from '../shared/adminData.js';
 import { withStatus } from './stage2.js';
 import { clockNow } from '../tailor/state.js';
@@ -23,7 +26,6 @@ import ShiftInfo from '../shared/ShiftInfo.jsx';
 import Brand, { BrandMark, Wordmark } from '../shared/Brand.jsx';
 
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
-const SUPERVISORS = [{ id: 'S01', pin: '5678', name: 'Supervisor 1' }];
 
 function load() {
   const saved = readJSON(SUPERVISOR_KEY, {});
@@ -39,6 +41,7 @@ export default function App() {
   const [approveMode, setApproveMode] = useState(false);
   const [pickFor, setPickFor] = useState(null);
   const [fixFor, setFixFor] = useState(null);
+  const [attOpen, setAttOpen] = useState(false);
   const [toast, setToast] = useState('');
   const ctx = useMemo(() => ({ lang: sv.lang, tr: (k, v) => t(sv.lang, k, v) }), [sv.lang]);
   // Job orders, the active one and prices come from the admin and update live.
@@ -65,13 +68,18 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {} };
+  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {} };
   const handover = sv.handover ?? emptyHandover();
   const floor = useMemo(() => buildFloor(now, overlay, tailorState, job),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, tailorState, job]);
   const alerts = openAlerts(floor);
+  // Everyone present today (tailors by sign-in, helpers and supervisors as marked).
+  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [floor, sv.attendance]);
+  const peopleNow = { present: todayAtt.filter((r) => r.present).length, total: todayAtt.length };
 
   // New alerts make a sound: urgent repeating tone for a repair, single ping for a needle.
   const seenAlerts = useRef(null);
@@ -125,7 +133,7 @@ export default function App() {
       </header>
 
       <main className="tp-main sv-main">
-        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} job={job} />}
+        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setAttOpen(true) }} job={job} people={peopleNow} />}
         {tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
         {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={admin.priceAt} />}
         {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
@@ -162,6 +170,9 @@ export default function App() {
         <MachinePicker ctx={ctx} tailor={pickTailor} floor={floor} brokenMachines={brokenMachines}
           onConfirm={(id, to) => { actions.changeMachine(id, to); setOpenId(null); }} onClose={() => setPickFor(null)} />
       )}
+      {attOpen && (
+        <AttendanceSheet ctx={ctx} now={now} floor={floor} tailorState={tailorState} overlay={overlay} job={job} actions={actions} onClose={() => setAttOpen(false)} />
+      )}
       {fixFor && (
         <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)}
           onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
@@ -177,7 +188,8 @@ function SignIn({ tr, lang, onLang, onSignIn }) {
   const [error, setError] = useState('');
   function submit(e) {
     e.preventDefault();
-    const s = SUPERVISORS.find((x) => x.id === id.trim().toUpperCase() && x.pin === pin);
+    // Demo: supervisors and their PINs come from the owner's settings (sample S01 / 5678).
+    const s = signInCheck('supervisor', id, pin);
     if (!s) { setError(tr('wrongPin')); return; }
     onSignIn(s.id);
   }

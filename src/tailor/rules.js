@@ -4,10 +4,14 @@
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.1).
 // All times are milliseconds on the factory's local clock.
 
+import { DEFAULT_SHIFT, scheduleOn } from '../shared/settings.js';
+
 export const HOUR_MS = 60 * 60 * 1000;
 
 // Standard working day. Will come from Settings & Masters (Admin tab 10).
-export const SCHEDULE = { startHour: 9, endHour: 18 };
+// Default shift; the owner's shift timings (Settings) are read through scheduleOn(t).
+export const SCHEDULE = DEFAULT_SHIFT;
+export { scheduleOn };
 
 export const STITCHES = ['1/4', '1/2', '3/4'];
 
@@ -27,7 +31,7 @@ export function nextClockHour(t) {
 // Slots follow the clock (9–10, 10–11 … 5–6). A late start gets a short first slot
 // (9:40 → 9:40–10:00). An early start joins the 9–10 slot. After the last
 // standard hour there is no slot: only overtime (T-20).
-export function firstSlotWindow(t, schedule = SCHEDULE) {
+export function firstSlotWindow(t, schedule = scheduleOn(t)) {
   const dayStart = atHour(t, schedule.startHour);
   const dayEnd = atHour(t, schedule.endHour);
   if (t >= dayEnd) return null;
@@ -36,7 +40,7 @@ export function firstSlotWindow(t, schedule = SCHEDULE) {
 }
 
 // The standard slot that follows one ending at `endsAt`, or null after the last hour.
-export function nextStandardWindow(endsAt, schedule = SCHEDULE) {
+export function nextStandardWindow(endsAt, schedule = scheduleOn(endsAt)) {
   if (endsAt >= atHour(endsAt, schedule.endHour)) return null;
   return { startsAt: endsAt, endsAt: endsAt + HOUR_MS };
 }
