@@ -1,0 +1,265 @@
+import { useState } from 'react';
+import { Plus, Trash2, PlayCircle, Pencil, ListTree } from 'lucide-react';
+import Sheet from '../supervisor/Sheet.jsx';
+import { handoverFlow } from '../supervisor/stage2.js';
+import { formatRate, stitchLabel } from '../tailor/rules.js';
+import {
+  STITCHES, blankJob, blankItem, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
+} from './rules.js';
+
+const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3 };
+const FILTERS = ['all', 'active', 'queued', 'stitchingDone', 'complete'];
+const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// A-03 to A-05: create job orders, queue them, make one active, follow each one's progress.
+export default function JobOrders({ ctx, floor, now, jobs, handover, store, save, by, onToast }) {
+  const { tr, lang } = ctx;
+  const [filter, setFilter] = useState('all');
+  const [form, setForm] = useState(null);       // { mode: 'create' | 'edit', billNo? }
+  const [detail, setDetail] = useState(null);   // bill number
+  const [confirm, setConfirm] = useState(null); // bill number to make active
+  const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
+  const date = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+
+  const rows = jobs.map((j) => {
+    const flow = handoverFlow(j, floor, now, handover);
+    return { j, flow, status: jobStatus(j, store.activeBill, flow.complete) };
+  }).sort((a, b) => ORDER[a.status] - ORDER[b.status] || (a.status === 'queued' ? a.j.createdAt - b.j.createdAt : (b.j.activatedAt ?? 0) - (a.j.activatedAt ?? 0)));
+  const counts = Object.fromEntries(FILTERS.map((f) => [f, f === 'all' ? rows.length : rows.filter((r) => r.status === f).length]));
+  const shown = rows.filter((r) => filter === 'all' || r.status === filter);
+  const active = rows.find((r) => r.status === 'active');
+  const detailRow = rows.find((r) => r.j.billNo === detail);
+
+  return (
+    <>
+      <section className="tp-section ad-toolbar">
+        <div className="sv-chips" role="group" aria-label={tr('jobOrders')}>
+          {FILTERS.map((f) => (
+            <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {tr(f === 'all' ? 'f_all' : `st_${f}`)} <span className="ad-n">{counts[f]}</span>
+            </button>
+          ))}
+        </div>
+        <button className="tp-primary" onClick={() => setForm({ mode: 'create' })}><Plus size={18} aria-hidden="true" /> {tr('createJob')}</button>
+      </section>
+
+      {shown.length === 0 ? <p className="tp-section tp-muted">{tr('emptyJobs')}</p> : (
+        <ul className="ad-jobs">
+          {shown.map(({ j, flow, status }) => {
+            const pct = flow.totals.quantity ? Math.min(100, Math.round((flow.totals.approved / flow.totals.quantity) * 100)) : 0;
+            return (
+              <li key={j.billNo} className={`ad-job is-${status}`}>
+                <div className="ad-job-head">
+                  <h2><span className="ad-job-bill">{tr('bill')} {j.billNo}</span> <span className="ad-job-co">{j.company}</span></h2>
+                  <span className={`ad-st is-${status}`}>{tr(`st_${status}`)}</span>
+                </div>
+                <p className="ad-job-meta">
+                  {j.items.length === 1 ? tr('item1') : tr('itemsN', { n: j.items.length })} · {fmt(flow.totals.quantity)} {tr('pcs')} · {tr('due', { d: date(j.deadline) })}
+                </p>
+                <p className="ad-job-sub">{tr('receivedOn', { d: date(j.received), t: j.receivedTime || '', by: j.receivedBy })}</p>
+                {status === 'queued' ? <p className="ad-job-sub ad-queued">{tr('queuedHelp')}</p> : (
+                  <div className="ad-job-prog">
+                    <div className="sv-progress" role="progressbar" aria-label={tr('completedLabel')} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
+                    <span>{fmt(flow.totals.approved)} / {fmt(flow.totals.quantity)} · {tr('dispatchedLabel')} {fmt(flow.totals.dispatched)}</span>
+                  </div>
+                )}
+                <ul className="ad-rates" aria-label={tr('ratesTitle')}>
+                  {j.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, lang)} <b>{formatRate(r.ratePaise, lang)}</b></li>)}
+                </ul>
+                <div className="ad-job-actions">
+                  <button className="tp-outline" onClick={() => setDetail(j.billNo)}><ListTree size={16} aria-hidden="true" /> {tr('details')}</button>
+                  {status === 'queued' && <>
+                    <button className="tp-outline" onClick={() => setForm({ mode: 'edit', billNo: j.billNo })}><Pencil size={16} aria-hidden="true" /> {tr('edit')}</button>
+                    <button className="tp-primary" onClick={() => setConfirm(j.billNo)}><PlayCircle size={18} aria-hidden="true" /> {tr('makeActive')}</button>
+                  </>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {form && (
+        <JobForm ctx={ctx} store={store} now={now} editing={form.mode === 'edit' ? store.jobOrders.find((j) => j.billNo === form.billNo) : null}
+          onClose={() => setForm(null)}
+          onSave={(draft) => {
+            if (form.mode === 'edit') save(updateQueuedJob(store, form.billNo, draft, now, by), tr('jobUpdated', { b: form.billNo }));
+            else save(createJobOrder(store, draft, now, by), tr('jobSaved', { b: draft.billNo.trim() }));
+            setForm(null);
+          }} />
+      )}
+      {detailRow && <JobDetail ctx={ctx} row={detailRow} date={date} fmt={fmt} onClose={() => setDetail(null)} />}
+      {confirm && (
+        <Sheet title={tr('makeActiveTitle', { b: confirm })} onClose={() => setConfirm(null)} closeLabel={tr('close')}>
+          <p className="ad-confirm">{tr('makeActiveBody', { b: confirm, old: active?.j.billNo ?? '—' })}</p>
+          <div className="sv-sheet-actions">
+            <button className="tp-outline" onClick={() => setConfirm(null)}>{tr('cancel')}</button>
+            <button className="tp-primary" onClick={() => {
+              save(makeActive(store, confirm, now, by), null, 'approved');
+              onToast(tr('activeToast', { b: confirm }));
+              setConfirm(null); setFilter('all');
+            }}><PlayCircle size={18} aria-hidden="true" /> {tr('makeActiveOk')}</button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+// A-03 + A-04: the order, its rates per stitch size, and one or more items.
+function JobForm({ ctx, store, now, editing, onClose, onSave }) {
+  const { tr } = ctx;
+  const [d, setD] = useState(() => (editing ? jobToDraft(editing) : blankJob(iso(now))));
+  const [errors, setErrors] = useState({});
+  const [tried, setTried] = useState(false);
+  const others = editing ? store.jobOrders.filter((j) => j.billNo !== editing.billNo) : store.jobOrders;
+
+  const check = (next) => (tried ? setErrors(validateJobOrder(next, others)) : null);
+  const set = (k, v) => { const next = { ...d, [k]: v }; setD(next); check(next); };
+  const setRate = (s, v) => set('rates', { ...d.rates, [s]: v.replace(/[^\d.]/g, '') });
+  const setItem = (i, k, v) => set('items', d.items.map((it, n) => (n === i ? { ...it, [k]: v } : it)));
+  const err = (k) => errors[k] && <span className="tp-error" id={`e-${k}`}>{tr(`e_${errors[k]}`)}</span>;
+  const inv = (k) => ({ 'aria-invalid': !!errors[k], 'aria-describedby': errors[k] ? `e-${k}` : undefined });
+
+  function submit() {
+    const e = validateJobOrder(d, others);
+    setTried(true); setErrors(e);
+    if (Object.keys(e).length) {
+      // Take the admin to the first problem.
+      setTimeout(() => document.querySelector('.ad-form [aria-invalid="true"]')?.focus(), 0);
+      return;
+    }
+    onSave(d);
+  }
+
+  return (
+    <Sheet title={editing ? `${tr('editJob')} · ${editing.billNo}` : tr('createJob')} onClose={onClose} onSubmit={submit} closeLabel={tr('close')} wide>
+      <div className="ad-form">
+        <div className="ad-fields">
+          <label>{tr('billNo')}
+            <input value={d.billNo} onChange={(e) => set('billNo', e.target.value)} disabled={!!editing} autoComplete="off" {...inv('billNo')} />
+            {err('billNo')}
+          </label>
+          <label className="ad-span2">{tr('company')}
+            <input value={d.company} onChange={(e) => set('company', e.target.value)} autoComplete="organization" {...inv('company')} />
+            {err('company')}
+          </label>
+          <label>{tr('dateReceived')}
+            <input type="date" value={d.received} onChange={(e) => set('received', e.target.value)} {...inv('received')} />
+            {err('received')}
+          </label>
+          <label>{tr('timeReceived')} <small>({tr('optional')})</small>
+            <input type="time" value={d.receivedTime} onChange={(e) => set('receivedTime', e.target.value)} />
+          </label>
+          <label>{tr('receivedBy')}
+            <input value={d.receivedBy} onChange={(e) => set('receivedBy', e.target.value)} {...inv('receivedBy')} />
+            {err('receivedBy')}
+          </label>
+          <label>{tr('deadlineLabel')}
+            <input type="date" value={d.deadline} min={d.received || undefined} onChange={(e) => set('deadline', e.target.value)} {...inv('deadline')} />
+            {err('deadline')}
+          </label>
+        </div>
+
+        <fieldset className="ad-fs">
+          <legend>{tr('ratesTitle')}</legend>
+          <p className="tp-muted sv-small">{tr('ratesHelp')}</p>
+          <div className="ad-rate-row">
+            {STITCHES.map((s) => (
+              <label key={s}>{stitchLabel(s, ctx.lang)}
+                <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={d.rates[s]} placeholder="0.00"
+                  onChange={(e) => setRate(s, e.target.value)} {...inv(`rate.${s}`)} /></span>
+                {err(`rate.${s}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="ad-fs">
+          <legend>{tr('itemsTitle')}</legend>
+          {err('items')}
+          <ol className="ad-items">
+            {d.items.map((it, i) => (
+              <li key={i}>
+                <div className="ad-item-head">
+                  <b>{tr('itemN', { n: i + 1 })}</b>
+                  {d.items.length > 1 && (
+                    <button type="button" className="tp-link ad-remove" onClick={() => set('items', d.items.filter((_, n) => n !== i))} aria-label={tr('removeItem', { n: i + 1 })}>
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <div className="ad-fields ad-item-fields">
+                  <label>{tr('itemName')} <small>({tr('optional')})</small>
+                    <input value={it.name} onChange={(e) => setItem(i, 'name', e.target.value)} />
+                  </label>
+                  <label>{tr('towelType')}
+                    <input value={it.towelType} onChange={(e) => setItem(i, 'towelType', e.target.value)} placeholder="Bath / Hand / Face" {...inv(`items.${i}.towelType`)} />
+                    {err(`items.${i}.towelType`)}
+                  </label>
+                  <label>{tr('dimensions')}
+                    <input value={it.dimensions} onChange={(e) => setItem(i, 'dimensions', e.target.value)} placeholder="70 x 140 cm" {...inv(`items.${i}.dimensions`)} />
+                    {err(`items.${i}.dimensions`)}
+                  </label>
+                  <label>{tr('quantity')}
+                    <input inputMode="numeric" value={it.quantity} onChange={(e) => setItem(i, 'quantity', e.target.value.replace(/\D/g, ''))} {...inv(`items.${i}.quantity`)} />
+                    {err(`items.${i}.quantity`)}
+                  </label>
+                  <label className="ad-span2">{tr('colours')} <small>({tr('coloursHelp')})</small>
+                    <input value={it.colours} onChange={(e) => setItem(i, 'colours', e.target.value)} placeholder="White, Navy, Grey" {...inv(`items.${i}.colours`)} />
+                    {err(`items.${i}.colours`)}
+                  </label>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <button type="button" className="tp-outline" onClick={() => set('items', [...d.items, blankItem()])}><Plus size={16} aria-hidden="true" /> {tr('addItem')}</button>
+        </fieldset>
+
+        {tried && Object.keys(errors).length > 0 && <p className="tp-error" role="alert">{tr('fixErrors')}</p>}
+        <div className="sv-sheet-actions">
+          <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
+          <button type="submit" className="tp-primary">{tr('saveJob')}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+// A-05: arrival → stitching → completed → remaining → ready for delivery (→ dispatched), per item.
+function JobDetail({ ctx, row, date, fmt, onClose }) {
+  const { tr } = ctx;
+  const { j, flow, status } = row;
+  const steps = [
+    ['arrival', flow.totals.quantity], ['stitchedLabel', flow.totals.stitched], ['completedLabel', flow.totals.approved],
+    ['remaining', flow.totals.toComplete], ['readyLabel', flow.totals.ready], ['dispatchedLabel', flow.totals.dispatched],
+  ];
+  const cols = [['stitched', 'stitchedLabel'], ['approved', 'completedLabel'], ['toComplete', 'remaining'], ['ready', 'readyLabel'], ['dispatched', 'dispatchedLabel']];
+  return (
+    <Sheet title={`${tr('bill')} ${j.billNo} · ${j.company}`} sub={`${tr(`st_${status}`)} · ${tr('receivedOn', { d: date(j.received), t: j.receivedTime || '', by: j.receivedBy })} · ${tr('due', { d: date(j.deadline) })}`}
+      onClose={onClose} closeLabel={tr('close')} wide>
+      <h3 className="sv-h3">{tr('flowTitle')}</h3>
+      <ol className="ad-flow">
+        {steps.map(([k, v]) => <li key={k}><span>{tr(k)}</span><b>{fmt(v)}</b></li>)}
+      </ol>
+      <div className="ad-table-wrap">
+        <table className="ad-table">
+          <thead>
+            <tr><th scope="col">{tr('itemsTitle')}</th><th scope="col">{tr('ordered')}</th>{cols.map(([, l]) => <th key={l} scope="col">{tr(l)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {flow.items.map((it) => (
+              <tr key={it.id}>
+                <th scope="row"><b>{it.name}</b><small>{it.towelType} · {it.dimensions} · {it.colours.join(', ')}</small></th>
+                <td>{fmt(it.quantity)}</td>
+                {cols.map(([k]) => <td key={k}>{fmt(it[k])}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3 className="sv-h3">{tr('ratesTitle')}</h3>
+      <ul className="ad-rates">{j.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, ctx.lang)} <b>{formatRate(r.ratePaise, ctx.lang)}</b></li>)}</ul>
+    </Sheet>
+  );
+}

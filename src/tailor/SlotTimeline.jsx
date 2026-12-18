@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Pause, AlertTriangle } from 'lucide-react';
 import { SCHEDULE, atHour, slotLabel, stitchLabel, hourState, repairHit } from './rules.js';
+import { findItem, readAdmin } from '../shared/adminData.js';
 
 // Today's hours as one compact strip (T-05, T-07, T-20): 9–10 … 5–6, plus overtime hours.
 // States: entered · now · paused · missed (finished, pieces not entered) · later · no work.
@@ -122,7 +123,7 @@ export function SlotDetails({ ctx, slot, job }) {
       {slot.lines.length === 0 ? <p className="tp-muted">{tr('noEntries')}</p> : (
         <ul className="tp-lines">
           {slot.lines.map((l) => {
-            const item = job.items.find((i) => i.id === l.itemId);
+            const item = job.items.find((i) => i.id === l.itemId) ?? findItem(readAdmin().jobs, l.itemId);
             return (
               <li key={l.id}>
                 <span>{item ? `${item.towelType} · ${item.dimensions}` : l.itemId} · {stitchLabel(l.stitch, lang)} · {l.colour}</span>

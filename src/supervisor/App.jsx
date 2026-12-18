@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck } from 'lucide-react';
 import { t } from './i18n.js';
-import { buildFloor, openAlerts, approveBatch, fixAlert, changeMachine, movesFor, emptyOverlay, JOB } from './floor.js';
+import { buildFloor, openAlerts, approveBatch, fixAlert, changeMachine, movesFor, emptyOverlay } from './floor.js';
+import { useAdminData } from '../shared/adminData.js';
+import { withStatus } from './stage2.js';
 import { clockNow } from '../tailor/state.js';
 import { formatTime } from '../tailor/rules.js';
 import { TAILOR_KEY, SUPERVISOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
@@ -38,6 +40,10 @@ export default function App() {
   const [fixFor, setFixFor] = useState(null);
   const [toast, setToast] = useState('');
   const ctx = useMemo(() => ({ lang: sv.lang, tr: (k, v) => t(sv.lang, k, v) }), [sv.lang]);
+  // Job orders, the active one and prices come from the admin and update live.
+  const admin = useAdminData();
+  const job = admin.activeJob;
+  const jobs = withStatus(admin.jobs, admin.activeBill);
   const { tr } = ctx;
 
   useEffect(() => { writeJSON(SUPERVISOR_KEY, sv); }, [sv]);
@@ -57,10 +63,10 @@ export default function App() {
   const now = clockNow(tailorState?.clock ?? null, realNow);
   const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {} };
   const handover = sv.handover ?? emptyHandover();
-  const floor = useMemo(() => buildFloor(now, overlay, tailorState),
+  const floor = useMemo(() => buildFloor(now, overlay, tailorState, job),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, tailorState]);
+    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, tailorState, job]);
   const alerts = openAlerts(floor);
 
   // New alerts make a sound: urgent repeating tone for a repair, single ping for a needle.
@@ -124,7 +130,7 @@ export default function App() {
         <Brand className="sv-brand" />
         <div className="tp-who">
           <strong>{tr('supervisor')}</strong>
-          <span>{tr('bill')} {JOB.billNo} · {formatTime(now)}</span>
+          <span>{tr('bill')} {job.billNo} · {formatTime(now)}</span>
         </div>
         <ShiftInfo tr={tr} lang={sv.lang} now={now} />
         <button className="tp-ghost sv-bell" onClick={() => setTab('dashboard')} aria-label={`${tr('alerts')}: ${alerts.length}`}>
@@ -139,11 +145,11 @@ export default function App() {
       </header>
 
       <main className="tp-main sv-main">
-        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} />}
+        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={actions} job={job} />}
         {tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
-        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} />}
-        {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} />}
-        {tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} />}
+        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={admin.prices} />}
+        {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
+        {tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs} />}
         <SoundPicker lang={sv.lang} />
         <p className="tp-muted sv-note">{tr('sampleNote')}</p>
       </main>
@@ -167,7 +173,7 @@ export default function App() {
       </nav>
 
       {openTailor && (
-        <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode}
+        <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode} jobs={admin.jobs}
           onApprove={(entries) => actions.approve(openTailor, entries)} onClose={() => setOpenId(null)}
           moves={movesFor(overlay, openTailor.id, now)} nameOf={nameOf}
           onChangeMachine={brokenMachines.has(openTailor.machine) && openTailor.status === 'repair' ? () => setPickFor(openTailor.id) : null} />

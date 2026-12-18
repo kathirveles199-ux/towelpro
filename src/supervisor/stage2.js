@@ -1,30 +1,24 @@
 // Supervisor stage 2 rules: Machine Management (S-08 to S-10), Employee Development (S-11, S-12)
 // and Production Handover (S-13 to S-15). Pure functions: no React, no storage.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.2).
-import { ROSTER, sampleTailor, tailorTotals, emptyOverlay, dayKey } from './floor.js';
+import { ROSTER, pastSampleDay, tailorTotals, emptyOverlay, dayKey } from './floor.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
-import { ACTIVE_JOB_ORDER, FLOOR_ENTERED } from '../tailor/sampleData.js';
+import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL, SAMPLE_PRICES, earlierEntered } from '../shared/adminData.js';
 
 const DAY_MS = 24 * HOUR_MS;
 
 // ---------- Sample data (invented, for demonstration only) ----------
 
-// SAMPLE PRICES. In production the admin sets these (A-06). Paise.
-export const SAMPLE_PRICES = { thread: 32000 /* per kg */, needle: 800 /* each */, oil: 1500 /* per top-up */ };
+// Prices and job orders now come from the shared admin data. These names stay for tests and defaults.
+export { SAMPLE_PRICES };
+export const JOB_ORDERS = withStatus(SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL);
 
-// Earlier job orders, so filters and handover history have something to show.
-export const JOB_ORDERS = [
-  { ...ACTIVE_JOB_ORDER, received: '2026-12-11', active: true },
-  {
-    billNo: '2476', company: 'Sample Home Linen', received: '2026-12-02', deadline: '2026-12-12', active: false,
-    stitchRates: ACTIVE_JOB_ORDER.stitchRates,
-    items: [
-      { id: 'p1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 8000, colours: ['White'] },
-      { id: 'p2', towelType: 'Face towel', dimensions: '12 × 12 in', quantity: 6000, colours: ['White', 'Blue'] },
-    ],
-  },
-];
+// Mark each job order: active (the floor is on it), queued (waiting for "Make active"),
+// or done stitching (was active before; dispatch may continue).
+export function withStatus(jobs, activeBill) {
+  return jobs.map((j) => ({ ...j, active: j.billNo === activeBill, queued: j.billNo !== activeBill && !j.activatedAt }));
+}
 // Which job order the floor worked on, by how many days ago (the whole floor works one order at a time, BR-06).
 export function billForDaysAgo(n) { return n <= 4 ? '2481' : '2476'; }
 
@@ -152,14 +146,16 @@ export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()
 
 // One line per machine for the Machine Management table (S-08). The supervisor sees material and
 // service cost; the split into thread and needle cost is for the admin only.
-export function machineTable(floor, now, period, overlay = emptyOverlay()) {
+export function machineTable(floor, now, period, overlay = emptyOverlay(), prices = SAMPLE_PRICES) {
   return [...floor].sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
     const logs = consumableLogs(t.machine, now, period, overlay, floor);
     const repairs = repairsFor(t.machine, now, period, floor, overlay);
     return {
       machine: t.machine, status: t.status, tailorId: t.id, tailorName: t.name,
       logs, repairs,
-      materialPaise: materialPaise(logs),
+      materialPaise: materialPaise(logs, prices),
+      // Admin only (A-06): the split by consumable.
+      costByKind: Object.fromEntries(['thread', 'needle', 'oil'].map((k) => [k, materialPaise(logs.filter((l) => l.kind === k), prices)])),
       servicePaise: repairs.reduce((a, r) => a + r.costPaise, 0),
       downtimeMs: repairs.reduce((a, r) => a + r.downtimeMs, 0),
       qty: ['thread', 'needle', 'oil'].reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k).reduce((a, l) => a + l.amount, 0) }), {}),
@@ -173,9 +169,9 @@ const workingMs = (t) => t.slots.filter((s) => s.closedAt).reduce((a, s) => a + 
 
 // Each tailor's production and approval history for the filters, most approved pieces first.
 // Today comes from the live floor; earlier days are full sample days.
-export function teamHistory(floor, now, { period = 'd7', billNo = '', company = '' } = {}) {
+export function teamHistory(floor, now, { period = 'd7', billNo = '', company = '' } = {}, jobs = JOB_ORDERS) {
   const days = PERIODS[period] ?? 7;
-  const jobOf = (b) => JOB_ORDERS.find((j) => j.billNo === b);
+  const jobOf = (b) => jobs.find((j) => j.billNo === b);
   const okDay = (n) => {
     const b = billForDaysAgo(n);
     return (!billNo || b === billNo) && (!company || jobOf(b)?.company === company);
@@ -184,7 +180,7 @@ export function teamHistory(floor, now, { period = 'd7', billNo = '', company = 
     const perDay = [];
     for (let n = 0; n < days; n++) {
       if (!okDay(n)) continue;
-      const day = n === 0 ? t : sampleTailor(ROSTER.find((r) => r.id === t.id) ?? t, atHour(now, 0) - n * DAY_MS + 21 * HOUR_MS);
+      const day = n === 0 ? t : pastSampleDay(ROSTER.find((r) => r.id === t.id) ?? t, atHour(now, 0) - n * DAY_MS);
       if (!day.present) continue;
       const tot = tailorTotals(day);
       perDay.push({ daysAgo: n, date: atHour(now, 0) - n * DAY_MS, billNo: billForDaysAgo(n), ...tot, workingMs: workingMs(day) });
@@ -202,7 +198,7 @@ export function teamHistory(floor, now, { period = 'd7', billNo = '', company = 
   return rows.sort((a, b) => b.approved - a.approved || a.returnPct - b.returnPct || a.name.localeCompare(b.name));
 }
 
-export const companies = () => [...new Set(JOB_ORDERS.map((j) => j.company))];
+export const companies = (jobs = JOB_ORDERS) => [...new Set(jobs.map((j) => j.company))];
 
 // ---------- Production Handover (S-13 to S-15, BR-10, BR-11) ----------
 
@@ -231,7 +227,8 @@ export function handoverFlow(job, floor, now, handover = emptyHandover()) {
   ].sort((a, b) => b.at - a.at);
   const readyRecords = mine(handover.ready);
   const items = job.items.map((it) => {
-    const stitched = job.active ? (FLOOR_ENTERED[it.id] ?? 0) + today(it.id, 'qty') : it.quantity;
+    const stitched = job.active ? (earlierEntered(job)[it.id] ?? 0) + today(it.id, 'qty')
+      : job.queued ? 0 : (early.approved[it.id] ?? earlierEntered(job)[it.id] ?? 0);
     const approved = (early.approved[it.id] ?? 0) + today(it.id, 'approved');
     const ready = (early.ready[it.id] ?? 0) + readyRecords.reduce((a, r) => a + (r.items[it.id] ?? 0), 0);
     const dispatched = dispatches.reduce((a, d) => a + (d.items[it.id] ?? 0), 0);

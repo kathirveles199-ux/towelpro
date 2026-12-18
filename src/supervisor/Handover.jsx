@@ -6,11 +6,11 @@ import { formatTime } from '../tailor/rules.js';
 
 // Production Handover (S-13 to S-15): for each job order, arrival → stitching → to complete →
 // ready to dispatch → dispatched. The supervisor marks packed pieces ready, and records dispatches.
-export default function Handover({ ctx, floor, now, handover, actions }) {
+export default function Handover({ ctx, floor, now, handover, actions, jobs = JOB_ORDERS }) {
   const { tr, lang } = ctx;
-  const [billNo, setBillNo] = useState(JOB_ORDERS[0].billNo);
+  const [billNo, setBillNo] = useState((jobs.find((j) => j.active) ?? jobs[0]).billNo);
   const [sheet, setSheet] = useState(null); // 'ready' | 'dispatch'
-  const job = JOB_ORDERS.find((j) => j.billNo === billNo);
+  const job = jobs.find((j) => j.billNo === billNo) ?? jobs[0];
   const flow = handoverFlow(job, floor, now, handover);
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const fmt = (n) => n.toLocaleString(loc);
@@ -29,9 +29,9 @@ export default function Handover({ ctx, floor, now, handover, actions }) {
       <section className="tp-section">
         <h2>{tr('handover')}</h2>
         <div className="sv-chips" role="group" aria-label={tr('billNo')}>
-          {JOB_ORDERS.map((j) => (
+          {jobs.map((j) => (
             <button key={j.billNo} className={billNo === j.billNo ? 'on' : ''} aria-pressed={billNo === j.billNo} onClick={() => setBillNo(j.billNo)}>
-              {tr('bill')} {j.billNo} · {j.active ? tr('activeOrder') : tr('completeOrder')}
+              {tr('bill')} {j.billNo} · {j.active ? tr('activeOrder') : j.queued ? tr('queuedOrder') : handoverFlow(j, floor, now, handover).complete ? tr('completeOrder') : tr('stitchingDone')}
             </button>
           ))}
         </div>

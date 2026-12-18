@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Plus, Minus, Trash2 } from 'lucide-react';
 import { validateLine, balanceWarning, enteredForItem, formatRate, rateFor, slotLabel, stitchLabel } from './rules.js';
-import { FLOOR_ENTERED } from './sampleData.js';
+import { earlierEntered } from '../shared/adminData.js';
 
 const blank = () => ({ towelType: '', dimensions: '', stitch: '', colour: '', qty: '' });
 
@@ -64,7 +64,7 @@ export default function SlotSheet({ ctx, slot, job, allSlots, remaining, ending,
           const dims = [...new Set(job.items.filter((i) => i.towelType === l.towelType).map((i) => i.dimensions))];
           const item = resolveItem(l, job);
           const err = errors[idx] || {};
-          const warn = item && l.qty !== '' && balanceWarning(item, (FLOOR_ENTERED[item.id] ?? 0) + enteredForItem(allSlots, item.id), l.qty);
+          const warn = item && l.qty !== '' && balanceWarning(item, (earlierEntered(job)[item.id] ?? 0) + enteredForItem(allSlots, item.id), l.qty);
           return (
             <fieldset key={idx} className="tp-line">
               <legend className="sr-only">{tr('pieces')} {idx + 1}</legend>

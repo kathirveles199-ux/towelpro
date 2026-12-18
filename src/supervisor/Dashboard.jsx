@@ -5,18 +5,19 @@ import { FLOOR_COLUMNS, floorPlace } from '../shared/floorLayout.js';
 
 // Machines sit in the grid where they stand on the factory floor.
 export const placeStyle = (m) => { const p = floorPlace(m); return p ? { gridColumn: p.col, gridRow: p.row } : undefined; };
-import { FLOOR_ENTERED, ACTIVE_JOB_ORDER as JOB } from '../tailor/sampleData.js';
+import { earlierEntered } from '../shared/adminData.js';
 
 const hour12 = (h) => ((h + 11) % 12) + 1;
 
 // Supervisor dashboard (S-01 to S-03): the floor at a glance, alerts first.
-export default function Dashboard({ ctx, floor, alerts, now, actions }) {
+// readOnly: the admin sees the same screen, but approving and fixing stay with the supervisor.
+export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, readOnly = false, extra = null }) {
   const { tr, lang } = ctx;
   const stats = floorStats(floor);
   const hours = piecesByHour(floor);
   const maxH = Math.max(1, ...hours.map((h) => h.qty));
   const nowHour = new Date(now).getHours();
-  const job = jobProgress(floor, Object.values(FLOOR_ENTERED).reduce((a, b) => a + b, 0));
+  const job = jobProgress(floor, Object.values(earlierEntered(JOB)).reduce((a, b) => a + b, 0), JOB);
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
 
   return (
@@ -33,20 +34,21 @@ export default function Dashboard({ ctx, floor, alerts, now, actions }) {
                   <span>{a.kind === 'repair' ? tr('repairAlert') : tr('needleAlert')} · {tr('since', { t: formatTime(a.at) })}</span>
                   {a.moved && <span>{tr('movedNote', { name: a.raisedByName })}</span>}
                 </button>
-                <div className="sv-alert-actions">
+                {!readOnly && <div className="sv-alert-actions">
                   {a.kind === 'repair' && (
                     <button className="tp-outline" onClick={() => actions.pickMachine(a.tailorId)}>
                       <ArrowLeftRight size={16} aria-hidden="true" /> {tr('changeMachine')}
                     </button>
                   )}
                   <button className="tp-outline" onClick={() => (a.kind === 'repair' ? actions.askFix(a) : actions.fix(a.id))}>{a.kind === 'repair' ? tr('markFixed') : tr('markDone')}</button>
-                </div>
+                </div>}
               </li>
             ))}
           </ul>
         )}
       </section>
 
+      {extra}
       <section className="sv-kpis" aria-label={tr('dashboard')}>
         <div className="sv-kpi"><dt>{tr('present')}</dt><dd>{stats.present}<small>/{stats.staff}</small></dd></div>
         <div className={`sv-kpi${stats.underRepair ? ' warn' : ''}`}>

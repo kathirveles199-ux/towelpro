@@ -1,0 +1,240 @@
+/* Admin (owner) mode. Built on the tailor and supervisor styles; only admin additions live here.
+   Mostly used on the office PC, so the 10 sections sit in a side menu on wide screens
+   and become a scrolling strip under the header on phones and tablets. */
+
+.ad-app { padding-bottom: 0; }
+.ad-app .tp-top { padding: 10px 16px; }
+.ad-body { display: block; }
+.ad-main { max-width: 1180px; padding: 16px 14px 32px; }
+.ad-title { font-size: 22px; margin: 2px 0 12px; }
+.ad-note { margin: 12px 2px 0; font-size: 14px; }
+
+/* ---------- Menu ---------- */
+.ad-nav { position: sticky; top: var(--ad-top, 60px); z-index: 4; background: var(--paper); border-bottom: 1px solid var(--line); }
+.ad-nav ul { list-style: none; margin: 0; padding: 6px 8px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.ad-nav button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 600; font-size: 15px; white-space: nowrap; position: relative; }
+.ad-nav button:hover { background: var(--wash); color: var(--ink); }
+.ad-nav button.on { background: var(--tp-blue-050); color: var(--tp-blue-700); }
+/* The thread mark: the active section is "stitched" with an amber line. */
+.ad-nav button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 3px; background: var(--tp-amber); }
+.ad-nav button.is-later { color: #6B7690; }
+.ad-nav small { font-size: 11px; font-weight: 700; color: var(--tp-amber-text); background: var(--tp-amber-050); border-radius: 99px; padding: 1px 7px; }
+.ad-nav button:focus-visible { outline: 3px solid var(--indigo); outline-offset: -3px; }
+
+@media (min-width: 1024px) {
+  .ad-body { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: start; }
+  .ad-nav { top: var(--ad-top, 60px); height: calc(100vh - var(--ad-top, 60px)); border-bottom: 0; border-right: 1px solid var(--line); overflow-y: auto; }
+  .ad-nav ul { flex-direction: column; overflow: visible; padding: 14px 10px; gap: 2px; }
+  .ad-nav li:nth-child(5) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .ad-nav button { width: 100%; min-height: 46px; }
+  .ad-nav button.on::after { left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; }
+  .ad-nav small { margin-left: auto; }
+  .ad-main { margin: 0; padding: 22px 28px 40px; }
+  .ad-title { font-size: 26px; margin-bottom: 16px; }
+}
+
+/* Header: the brand, then who and the bill, on the full width. */
+@media (min-width: 720px) { .ad-app .tp-top { padding: 10px 24px; } }
+
+/* ---------- Common pieces ---------- */
+.ad-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; justify-content: space-between; margin-top: 0; }
+.ad-toolbar .sv-chips { flex: 1 1 auto; min-width: 0; }
+.ad-n { display: inline-block; min-width: 1.6em; padding: 0 6px; border-radius: 99px; background: rgba(16, 39, 71, .08); font-size: 12px; font-weight: 700; margin-left: 4px; text-align: center; }
+.sv-chips .on .ad-n { background: rgba(255, 255, 255, .25); }
+.ad-sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+.ad-sec-head .sv-chips { padding-bottom: 0; }
+.ad-tag { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: var(--wash); color: var(--muted); white-space: nowrap; align-self: flex-start; }
+.ad-tag.is-new { background: var(--tp-amber-050); color: var(--tp-amber-text); }
+
+.ad-money { display: flex; align-items: center; border: 2px solid var(--line); border-radius: 12px; background: var(--paper); }
+.ad-money:focus-within { border-color: var(--indigo); }
+.ad-money i { font-style: normal; color: var(--muted); padding-left: 12px; font-weight: 600; }
+.ad-money input { border: 0 !important; min-width: 0; flex: 1; }
+.ad-money:has(input[aria-invalid="true"]) { border-color: var(--bad); }
+
+/* Tables: right-aligned figures, first column stays put when the table scrolls on a phone. */
+.ad-table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.ad-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums lining-nums; }
+.ad-table th, .ad-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--wash); vertical-align: top; }
+.ad-table thead th { font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 2px solid var(--line); white-space: nowrap; vertical-align: bottom; }
+.ad-table tbody th { font-weight: 600; }
+.ad-table th small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.ad-table .num { text-align: right; white-space: nowrap; }
+.ad-table .strong { font-weight: 700; }
+.ad-table tfoot th, .ad-table tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+.ad-table tbody tr:hover { background: #F8FAFD; }
+.ad-table tbody th, .ad-table thead th:first-child, .ad-table tfoot th { position: sticky; left: 0; background: var(--paper); z-index: 1; }
+.ad-table tbody tr:hover th { background: #F8FAFD; }
+.ad-mbtn { display: grid; justify-items: start; gap: 2px; background: none; border: 0; padding: 0; text-align: left; color: var(--indigo); }
+.ad-mbtn b { font-size: 15px; }
+.ad-mbtn small { color: var(--muted); font-weight: 400; }
+.ad-mbtn .sv-status { font-size: 12px; padding: 0 8px; color: var(--ink); font-style: normal; }
+.ad-mbtn:hover b { text-decoration: underline; }
+
+/* ---------- Dashboard cost (A-01) ---------- */
+.ad-cost { grid-column: 1 / -1; margin-top: 0; }
+.ad-cost-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ad-cost-total { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.ad-cost-total span { color: var(--muted); font-weight: 600; }
+.ad-cost-total b { font-size: 28px; font-variant-numeric: tabular-nums lining-nums; }
+.ad-cost-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--wash); margin: 12px 0; gap: 2px; }
+.ad-cost-bar span { flex-basis: 0; min-width: 0; }
+.ad-cost-bar .is-wages, .ad-cost-parts .is-wages dt::before { background: var(--tp-navy); }
+.ad-cost-bar .is-materialCost, .ad-cost-parts .is-materialCost dt::before { background: var(--tp-blue); }
+.ad-cost-bar .is-serviceCost, .ad-cost-parts .is-serviceCost dt::before { background: var(--tp-amber); }
+.ad-cost-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+@media (min-width: 760px) { .ad-cost-parts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ad-cost-parts div { min-width: 0; }
+.ad-cost-parts dt { font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.ad-cost-parts dt::before { content: ''; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.ad-cost-parts .is-per dt::before { display: none; }
+.ad-cost-parts dd { margin: 2px 0 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+.ad-cost-parts .is-per { border-left: 2px solid var(--line); padding-left: 14px; }
+@media (max-width: 759px) { .ad-cost-parts .is-per { border-left: 0; padding-left: 0; } }
+
+/* ---------- Floor history (A-02) ---------- */
+.ad-day { display: grid; gap: 6px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--wash); }
+.ad-day-label { font-weight: 700; font-size: 14px; color: var(--muted); }
+.ad-day-step { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ad-day-step .tp-icon { width: 44px; min-height: 44px; padding: 0; }
+.ad-day-step input { min-height: 44px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); }
+.ad-day-step input:focus { border-color: var(--indigo); outline: none; }
+.ad-day-sum { margin: 0; font-size: 15px; }
+.sv-waiting { color: var(--tp-amber-text); background: var(--tp-amber-050); border-radius: 10px; padding: 8px 10px; font-weight: 600; }
+
+/* ---------- Job orders (A-03 to A-05) ---------- */
+.ad-jobs { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 900px) { .ad-jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ad-job { background: var(--paper); border-radius: 16px; padding: 16px; display: grid; gap: 8px; align-content: start; border: 2px solid transparent; }
+.ad-job.is-active { border-color: var(--tp-blue); }
+.ad-job.is-queued { border: 2px dashed var(--line); }
+.ad-job-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ad-job-head h2 { font-size: 18px; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.ad-job-bill { font-weight: 700; }
+.ad-job-co { font-weight: 400; color: var(--muted); font-size: 16px; }
+.ad-st { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 99px; white-space: nowrap; background: var(--wash); color: var(--muted); }
+.ad-st.is-active { background: var(--tp-blue); color: #fff; }
+.ad-st.is-queued { background: var(--tp-amber-050); color: var(--tp-amber-text); }
+.ad-st.is-stitchingDone { background: var(--tp-blue-050); color: var(--tp-blue-700); }
+.ad-st.is-complete { background: var(--tp-ok-050); color: var(--tp-ok); }
+.ad-job-meta { margin: 0; font-weight: 600; }
+.ad-job-sub { margin: 0; color: var(--muted); font-size: 14px; }
+.ad-queued { color: var(--tp-amber-text); }
+.ad-job-prog { display: grid; gap: 4px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ad-job-prog .sv-progress { height: 8px; }
+.ad-rates { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ad-rates li { background: var(--wash); border-radius: 8px; padding: 3px 9px; font-size: 14px; }
+.ad-job-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.ad-job-actions .tp-primary, .ad-job-actions .tp-outline { min-height: 44px; padding: 0 14px; }
+.ad-job-actions .tp-primary { margin-left: auto; }
+@media (max-width: 420px) { .ad-job-actions > * { flex: 1 1 auto; } .ad-job-actions .tp-primary { margin-left: 0; flex-basis: 100%; } }
+
+.ad-form { display: grid; gap: 16px; margin-top: 12px; }
+.ad-fields { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) { .ad-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ad-span2 { grid-column: span 2; } }
+@media (min-width: 900px) { .ad-fields:not(.ad-fields2):not(.ad-item-fields) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ad-form label { display: grid; gap: 5px; font-weight: 600; font-size: 15px; align-content: start; }
+.ad-form label small { font-weight: 400; color: var(--muted); }
+.ad-form input:not([type="checkbox"]) { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--paper); font-size: 17px; width: 100%; min-width: 0; }
+.ad-form input:focus { border-color: var(--indigo); outline: none; }
+.ad-form input[aria-invalid="true"] { border-color: var(--bad); }
+.ad-form input:disabled { background: var(--wash); color: var(--muted); }
+.ad-form .tp-error { margin: 0; font-size: 13px; font-weight: 600; }
+.ad-fs { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 14px 0 0; display: grid; gap: 10px; }
+.ad-fs legend { font-weight: 700; font-size: 17px; padding: 0; float: left; width: 100%; }
+.ad-fs legend + * { clear: both; }
+.ad-fs .tp-muted { margin: 0; }
+.ad-rate-row { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ad-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ad-items > li { border: 2px solid var(--wash); border-radius: 14px; padding: 12px; }
+.ad-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; min-height: 32px; }
+.ad-remove { color: var(--bad); padding: 6px; }
+.ad-fs > .tp-outline { justify-self: start; min-height: 44px; }
+.ad-confirm { font-size: 17px; margin: 10px 0 0; }
+
+.ad-flow { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; counter-reset: step; }
+@media (min-width: 700px) { .ad-flow { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.ad-flow li { background: var(--wash); border-radius: 12px; padding: 10px; display: grid; gap: 2px; position: relative; }
+.ad-flow li span { font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.25; }
+.ad-flow li b { font-size: 19px; font-variant-numeric: tabular-nums lining-nums; }
+.ad-flow li:nth-child(3) { background: var(--tp-ok-050); }
+.ad-flow li:nth-child(4) { background: var(--tp-amber-050); }
+
+/* ---------- Machines (A-06) ---------- */
+.ad-two { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.ad-two > .tp-section { margin-top: 0; }
+@media (min-width: 1280px) { .ad-two { grid-template-columns: minmax(0, 1fr) 300px; } }
+.ad-mtable tbody tr.is-repair th, .ad-mtable tbody tr.is-repair td { background: var(--tp-bad-050); }
+.ad-price-form { display: grid; gap: 12px; margin-top: 10px; }
+
+.ad-price-form label { display: grid; gap: 5px; font-weight: 600; font-size: 15px; }
+.ad-price-form input { min-height: 48px; padding: 0 12px 0 6px; background: transparent; font-size: 17px; outline: none; }
+.ad-price-form .tp-error { margin: 0; font-size: 13px; }
+.ad-price-form > p { margin: 0; grid-column: 1 / -1; }
+.ad-plog { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.ad-plog li { display: grid; gap: 2px; border-bottom: 1px solid var(--wash); padding-bottom: 8px; }
+.ad-split { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* ---------- Employees (A-09, A-10) ---------- */
+.ad-emp-bar { display: grid; gap: 10px; }
+.ad-bar-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.ad-bar-row .sv-chips { padding-bottom: 0; }
+.ad-view { margin: 0; grid-template-columns: auto auto; }
+.ad-view button { display: inline-flex; gap: 6px; align-items: center; padding: 0 14px; }
+.ad-push { margin-left: auto; }
+.ad-search { display: flex; align-items: center; gap: 6px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; min-height: 44px; background: var(--paper); color: var(--muted); flex: 1 1 220px; max-width: 340px; }
+.ad-search:focus-within { border-color: var(--indigo); }
+.ad-search input { border: 0; outline: none; min-height: 40px; flex: 1; min-width: 0; background: transparent; color: var(--ink); }
+@media (max-width: 560px) { .ad-push { margin-left: 0; width: 100%; } .ad-search { max-width: none; } }
+
+.ad-emps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .ad-emps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .ad-emps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ad-emp { background: var(--paper); border-radius: 16px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.ad-emp-head { display: flex; justify-content: space-between; gap: 10px; }
+.ad-emp-head h2 { font-size: 19px; }
+.ad-emp-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ad-emp-items { margin: 0; display: grid; gap: 0; }
+.ad-emp-items div { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--wash); font-size: 14px; }
+.ad-emp-items dt { color: var(--muted); }
+.ad-emp-items dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+.ad-emp-items dd small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.ad-emp-items .is-later dd { color: var(--muted); font-weight: 400; font-style: italic; }
+.ad-emp-items .is-strong dd { font-size: 17px; }
+.ad-emp-more { min-height: 44px; justify-self: start; }
+.ad-elist sup { color: var(--tp-amber-text); }
+
+/* ---------- Stage 2 / waiting tabs ---------- */
+.ad-later { display: flex; gap: 16px; align-items: flex-start; margin-top: 0; padding: 22px; }
+.ad-later-icon { flex: none; width: 52px; height: 52px; border-radius: 14px; background: var(--tp-amber-050); color: var(--tp-amber-text); display: grid; place-items: center; }
+.ad-later h2 { font-size: 19px; }
+.ad-later p { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
+
+/* Toasts sit lower: admin has no bottom tab bar. */
+.ad-app .sv-toast { bottom: 24px; }
+
+/* The side menu takes 236px from 1024px up, so the supervisor's screen-width breakpoints come too early here. */
+@media (min-width: 1000px) and (max-width: 1339px) {
+  .ad-app .sv-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ad-app .sv-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.ad-emp-bar { grid-template-columns: minmax(0, 1fr); }
+.ad-bar-row > * { min-width: 0; }
+.ad-bar-row .sv-chips { flex: 0 1 auto; }
+.ad-rgroup { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ad-rgroup span { color: var(--muted); font-weight: 400; display: inline-block; min-width: 4.6em; }
+:root:lang(ta) .ad-rgroup span { min-width: 6.6em; }
+
+/* The side menu's panel runs the full page height, even past the first screen. */
+@media (min-width: 1024px) {
+  .ad-body { background: linear-gradient(90deg, var(--paper) 0 235px, var(--line) 235px 236px, transparent 236px); min-height: calc(100vh - var(--ad-top, 60px)); }
+  .ad-nav { border-right: 0; background: transparent; }
+}
+/* Inputs keep a browser default width; let them shrink with narrow screens. */
+.ad-price-form { grid-template-columns: minmax(0, 1fr); }
+.ad-price-form label, .ad-money { min-width: 0; }
+.ad-money input { width: 100%; }
+@media (min-width: 640px) and (max-width: 1279px) { .ad-price-form { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; } }
+.ad-rgroup li { display: flex; gap: 8px; }
+.ad-rgroup span, :root:lang(ta) .ad-rgroup span { min-width: 0; flex: none; }
+@media (max-width: 480px) { .ad-emp-items div { grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); } }

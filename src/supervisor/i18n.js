@@ -158,6 +158,8 @@ const T = {
   jobComplete: ['All pieces dispatched. Job order complete.', 'அனைத்தும் அனுப்பப்பட்டன. ஆர்டர் முடிந்தது.'],
   activeOrder: ['Active', 'நடப்பு'],
   completeOrder: ['Complete', 'முடிந்தது'],
+  queuedOrder: ['Queued', 'வரிசையில்'],
+  stitchingDone: ['Stitching done', 'தையல் முடிந்தது'],
   readyToast: ['{n} pieces marked ready to dispatch', '{n} துண்டுகள் அனுப்பத் தயார் எனக் குறிக்கப்பட்டன'],
   dispatchToast: ['Dispatch of {n} pieces recorded', '{n} துண்டுகள் அனுப்புதல் பதிவு செய்யப்பட்டது'],
   enterSomePieces: ['Enter pieces for at least one item.', 'குறைந்தது ஒரு பொருளுக்கு துண்டுகளை உள்ளிடவும்.'],
