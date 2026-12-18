@@ -60,7 +60,8 @@ describe('machines and floor layout', () => {
 describe('people', () => {
   it('edits details and salary, resets a PIN, deactivates and frees the machine', () => {
     let s = emptyStore();
-    expect(validateUserEdit({ role: 'helper' }, { name: '', phone: '123', salary: '' })).toEqual({ name: 'required', phone: 'phoneFormat', salary: 'required' });
+    expect(validateUserEdit({ role: 'helper', joinedOn: '2020-01-01' }, { name: '', phone: '123', salary: '' })).toEqual({ name: 'required', phone: 'phoneFormat', salary: 'required' });
+    expect(people(emptyStore()).find((p) => p.id === 'T01')).toMatchObject({ joinedOn: expect.stringMatching(/^20\d\d-\d\d-\d\d$/), designation: 'Senior tailor' });
     s = updateUser(s, 'S02', { name: 'Bhuvana R', phone: '+91 98765 11111', salary: '21000' }, NOW, 'A01');
     expect(people(s).find((p) => p.id === 'S02')).toMatchObject({ name: 'Bhuvana R', phone: '9876511111', salaryPaise: 2100000 });
     s = resetPin(s, 'T05', '2468', NOW, 'A01');
@@ -139,5 +140,20 @@ describe('attendance working hours', () => {
     // In about 9:00, repair from 10:20 still open at 3:30 PM: about 1h20m of work.
     expect(t.workingMs).toBeGreaterThan(60 * 60000);
     expect(t.workingMs).toBeLessThan(100 * 60000);
+  });
+});
+
+describe('overtime', () => {
+  it('counts time after the end of the shift, not an automatic out time', () => {
+    const floor = buildFloor(NOW, emptyOverlay(), null);
+    const key = '2026-12-18';
+    const row = attendanceDay(NOW, { now: NOW, floor }).find((r) => r.id === 'H02');
+    const att = setAttendance({}, key, 'H02', { present: true, in: '09:00', out: '19:30' }, row, NOW, 'A01');
+    const late = new Date('2026-12-18T20:00:00').getTime();
+    const h = attendanceDay(NOW, { now: late, floor, corrections: att }).find((r) => r.id === 'H02');
+    expect(h.overtimeMs).toBe(90 * 60000);
+    const y = atHour(NOW, 0) - DAY;
+    const yRows = attendanceDay(y, { now: NOW, floor: buildFloor(y + 21 * 3600000, emptyOverlay(), null) });
+    expect(yRows.find((r) => r.outAuto).overtimeMs).toBe(0);
   });
 });

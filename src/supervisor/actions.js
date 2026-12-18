@@ -1,12 +1,13 @@
 // The floor actions shared by supervisor and admin (the owner can do everything the supervisor can).
 // Each change is recorded with who made it: the supervisor's ID (S01) or the admin's (A01).
 import { approveBatch, fixAlert, changeMachine, emptyOverlay } from './floor.js';
-import { addConsumable, editConsumable, recordReady, recordDispatch, emptyHandover } from './stage2.js';
+import { addConsumable, editConsumable, recordReady, recordDispatch, recordCount, recordDamage, emptyHandover } from './stage2.js';
+import { addPartChanges } from '../shared/parts.js';
 import { play } from '../shared/sounds.js';
 import { setAttendance } from '../shared/attendance.js';
 
 // The parts of the supervisor record that are shared floor data (not one person's settings).
-export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance'];
+export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance', 'partChanges'];
 export const pickOverlay = (s) => Object.fromEntries(OVERLAY_KEYS.filter((k) => s?.[k] !== undefined).map((k) => [k, s[k]]));
 
 // update(fn): fn gets the current floor record and returns the parts that change.
@@ -23,7 +24,27 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       ui.pick(null);
     },
     // Needle changes are marked done at once; a repair asks for the service cost first (S-08).
-    fix: (alertId, extra) => update((s) => fixAlert(s, alertId, now, by, extra)),
+    // Parts fitted while fixing are recorded against the machine and the alert; their total is part of the repair cost.
+    fix: (alertId, extra = {}) => update((s) => ({
+      ...fixAlert(s, alertId, now, by, extra),
+      ...(extra.parts?.length ? { partChanges: addPartChanges(s.partChanges, extra.machine, extra.parts, 'repair', now, by, { alertId, note: extra.note ?? '' }) } : {}),
+    })),
+    // Routine maintenance: parts changed without a breakdown.
+    recordParts: (machine, lines, note) => {
+      update((s) => ({ partChanges: addPartChanges(s.partChanges, machine, lines, 'maintenance', now, by, { note }) }));
+      play('saved');
+      toast(tr('partsSaved', { m: machine }));
+    },
+    recordCount: (flow, entries, checkedBy) => {
+      update((s) => ({ handover: recordCount(s.handover ?? emptyHandover(), flow, entries, checkedBy, now, by) }));
+      play('saved');
+      toast(tr('countSaved', { b: flow.job.billNo }));
+    },
+    recordDamage: (flow, form) => {
+      update((s) => ({ handover: recordDamage(s.handover ?? emptyHandover(), flow, form, now, by) }));
+      play('saved');
+      toast(tr('damageSaved', { n: form.pieces }));
+    },
     addConsumable: (machine, kind, amount) => update((s) => addConsumable(s, machine, kind, amount, now, by)),
     editConsumable: (log, amount) => update((s) => editConsumable(s, log, amount, now, by)),
     markReady: (flow, entries) => {

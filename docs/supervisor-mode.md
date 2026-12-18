@@ -70,6 +70,8 @@ Across **different** phones and tablets this needs the backend (each mode will r
 - The handover list shows each order as Active, Queued, Stitching done or Complete.
 - The owner can do everything the supervisor can. Both pages write to the same floor record and take in each other's changes live; the history shows who did what (S01 or A01).
 - Cancelled orders are not listed. Material cost uses the price in force on each entry's day.
+- **Parts (owner's notes):** Mark fixed asks for the parts replaced (part, quantity, price paid) and the labour charge; service cost = labour + parts. The machine pop-up lists the machine's parts and has **Record parts changed** for routine maintenance.
+- **Handover:** **Count on arrival** (pieces received vs the bill, who checked) and **Record damaged pieces** (item, pieces, reason, checked by). Damaged pieces are not good pieces and cannot be dispatched.
 - **Attendance (S-16, S-17):** tap **Attendance** on the Present card. Today and the last 7 days: mark helpers and supervisors present or absent, correct a forgotten sign-out. Each change shows who made it and keeps the earlier version. The Present card counts everyone.
 - The floor map, hours and sign-in follow the owner's Settings (shift timings, layout, who is on which machine, PINs). A machine with no tailor shows as an empty tile.
 - On earlier sample days, the sample breakdowns (T04, T15) now count as fixed after 40 minutes. Before, those two tailors lost the rest of every earlier day, so their Team history was too low.
@@ -120,7 +122,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 | `src/shared/bus.js` | The demo link between the two modes (browser storage). Replaced by the API later. |
 
 ## How it was tested
-- `npm test`: 88 tests pass (tailor, supervisor, admin, machine change, sounds, stage 2). Re-run after the admin release; both walkthroughs below pass again.
+- `npm test`: 95 tests pass (tailor, supervisor, admin, machine change, sounds, stage 2). Re-run after the admin release; both walkthroughs below pass again.
 - Stage 2 walkthrough at 390px English, 320px Tamil and 1280px laptop: marked a repair fixed with ₹450.50 and a note (a 3-decimal amount was refused); the cost showed on the machine row; added 2 needles (25 was refused); corrected it to 3 and the correction showed who, when and the original 2; filtered the team by bill 2476 and opened a tailor's day-by-day table; marked 300 pieces ready (empty and too-many were refused); recorded a dispatch of 500 to Ravi (missing name was refused); the earlier bill showed complete; everything stayed after a page reload. No console errors, no sideways scrolling of the page (the item table scrolls inside its box on phones).
 - Two pages in one browser: the tailor entered pieces and raised a repair; the supervisor saw it live, approved 158 of 160 with 2 returned and marked the repair fixed; the tailor's screen updated and the repair pause ended. No console errors.
 - Screen sizes: 320px and 390px phones (English and Tamil), 768px and 1024px tablets. No sideways scrolling (the hour filter scrolls within its own row by design).

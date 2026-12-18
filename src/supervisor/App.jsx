@@ -68,7 +68,7 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {} };
+  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [] };
   const handover = sv.handover ?? emptyHandover();
   const floor = useMemo(() => buildFloor(now, overlay, tailorState, job),
     // Rebuild once a minute for sample tailors, or when anything real changes.
@@ -174,7 +174,7 @@ export default function App() {
         <AttendanceSheet ctx={ctx} now={now} floor={floor} tailorState={tailorState} overlay={overlay} job={job} actions={actions} onClose={() => setAttOpen(false)} />
       )}
       {fixFor && (
-        <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)}
+        <FixSheet ctx={ctx} alert={fixFor} now={now} onClose={() => setFixFor(null)}
           onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {toast && <div className="sv-toast" role="status">{toast}</div>}

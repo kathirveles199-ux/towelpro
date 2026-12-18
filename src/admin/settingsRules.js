@@ -1,5 +1,5 @@
 // Settings & Masters rules (A-15). Pure functions over the admin store; each change is logged (BR-13).
-import { DEFAULT_COLUMNS, DEFAULT_LISTS, LIST_KEYS, DEFAULT_SHIFT, people, roster, floorColumns, scheduleOn } from '../shared/settings.js';
+import { DEFAULT_COLUMNS, DEFAULT_LISTS, LIST_KEYS, DEFAULT_SHIFT, people, roster, floorColumns, scheduleOn, validatePersonExtras } from '../shared/settings.js';
 import { rupeesToPaise } from './rules.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -103,14 +103,18 @@ export function validateUserEdit(p, form) {
   const phone = (form.phone ?? '').replace(/[\s-]/g, '').replace(/^\+?91/, '');
   if (phone && !/^[6-9]\d{9}$/.test(phone)) e.phone = 'phoneFormat';
   if (p.role !== 'tailor') { const r = rupeesToPaise(form.salary, 200000); if (r.error) e.salary = r.error; }
-  return e;
+  return { ...e, ...validatePersonExtras({ joinedOn: form.joinedOn ?? p.joinedOn ?? '', designation: form.designation, photo: form.photo }, form.today ?? '9999-12-31') };
 }
 const patchUser = (store, id, patch, entry) => withSettings(store, { users: { ...(S(store).users ?? {}), [id]: { ...(S(store).users?.[id] ?? {}), ...patch } } }, entry);
 export function updateUser(store, id, form, now, by) {
   const p = people(store).find((x) => x.id === id);
   if (!p || Object.keys(validateUserEdit(p, form)).length) throw new Error('Invalid details');
   const phone = (form.phone ?? '').replace(/[\s-]/g, '').replace(/^\+?91/, '');
-  return patchUser(store, id, { name: form.name.trim(), phone: phone || null, ...(p.role !== 'tailor' ? { salaryPaise: rupeesToPaise(form.salary, 200000).paise } : {}) },
+  return patchUser(store, id, {
+    name: form.name.trim(), phone: phone || null, ...(p.role !== 'tailor' ? { salaryPaise: rupeesToPaise(form.salary, 200000).paise } : {}),
+    ...(form.joinedOn ? { joinedOn: form.joinedOn } : {}), ...(form.designation !== undefined ? { designation: form.designation.trim() } : {}),
+    ...(form.photo !== undefined ? { photo: form.photo || null } : {}),
+  },
     { at: now, by, action: 'editUser', id });
 }
 // Demo: the PIN is kept in the browser. In production the server stores it scrambled (hashed).

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Plus, LayoutGrid, List, Search, Phone } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
+import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { formatRupees, formatRate, stitchLabel } from '../tailor/rules.js';
 import { staffList, employeeCard, nextId, validateEmployee, addEmployee, ROLE_PREFIX } from './rules.js';
 
 const PERIODS = ['today', 'd7', 'd30'];
+const isoDay = (t) => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const ROLES = ['all', 'tailor', 'helper', 'supervisor'];
 
 // A-09 + A-10: everyone on the payroll, one card each with the 9 agreed items for the chosen period.
@@ -114,9 +116,11 @@ function EmpCard({ ctx, c, fmt, money, onDetails }) {
   return (
     <li className={`ad-emp is-${c.role}`}>
       <div className="ad-emp-head">
-        <div>
+        <Avatar name={c.name} photo={c.photo} size={48} />
+        <div className="ad-emp-who">
           <h2>{c.name}</h2>
-          <p>{c.id} · {tr(`r_${c.role}`)}{c.phone && <> · <Phone size={12} aria-hidden="true" /> {c.phone}</>}</p>
+          <p>{c.id} · {c.designation || tr(`r_${c.role}`)}{c.phone && <> · <Phone size={12} aria-hidden="true" /> {c.phone}</>}</p>
+          {c.joinedOn && <p>{tr('joinedOn', { d: new Date(`${c.joinedOn}T00:00`).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) })}</p>}
         </div>
         <span className={`ad-tag${c.sample ? '' : ' is-new'}`}>{c.sample ? tr('sampleEmployee') : tr('newTag')}</span>
       </div>
@@ -192,7 +196,8 @@ function EmpDetail({ ctx, c, period, fmt, money, onClose }) {
 
 function CreateEmployee({ ctx, staff, onClose, onSave }) {
   const { tr } = ctx;
-  const [d, setD] = useState(() => ({ name: '', role: 'tailor', id: nextId(staff, 'tailor'), pin: '', phone: '', salary: '' }));
+  const today = isoDay(Date.now());
+  const [d, setD] = useState(() => ({ name: '', role: 'tailor', id: nextId(staff, 'tailor'), pin: '', phone: '', salary: '', joinedOn: today, designation: '', photo: '', today }));
   const [idTouched, setIdTouched] = useState(false);
   const [errors, setErrors] = useState({});
   const [tried, setTried] = useState(false);
@@ -220,6 +225,15 @@ function CreateEmployee({ ctx, staff, onClose, onSave }) {
           <label className="ad-span2">{tr('name')}
             <input value={d.name} onChange={(e) => set({ name: e.target.value })} autoComplete="off" {...inv('name')} />
             {err('name')}
+          </label>
+          <div className="ad-span2"><PhotoPicker ctx={ctx} value={d.photo} name={d.name} onChange={(photo) => set({ photo })} />{err('photo')}</div>
+          <label>{tr('designation')} <small>({tr('optional')})</small>
+            <input value={d.designation} maxLength={30} placeholder={tr(`desigPh_${d.role}`)} onChange={(e) => set({ designation: e.target.value })} {...inv('designation')} />
+            {err('designation')}
+          </label>
+          <label>{tr('joiningDate')}
+            <input type="date" value={d.joinedOn} max={today} onChange={(e) => set({ joinedOn: e.target.value })} {...inv('joinedOn')} />
+            {err('joinedOn')}
           </label>
           <label>{tr('idLabel')} <small>({tr('idHelp')})</small>
             <input value={d.id} onChange={(e) => { setIdTouched(true); set({ id: e.target.value.toUpperCase() }); }} autoCapitalize="characters" autoComplete="off" {...inv('id')} />

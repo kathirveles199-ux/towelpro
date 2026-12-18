@@ -39,7 +39,7 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
             <thead>
               <tr>
                 <th scope="col">{tr('name')}</th><th scope="col">{tr('att_status')}</th><th scope="col">{tr('att_in')}</th><th scope="col">{tr('att_out')}</th>
-                <th scope="col" className="num">{tr('att_total')}</th><th scope="col" className="num">{tr('att_working')}</th><th scope="col">{tr('machineCol')}</th>
+                <th scope="col" className="num">{tr('att_total')}</th><th scope="col" className="num">{tr('att_working')}</th><th scope="col" className="num">{tr('att_overtime')}</th><th scope="col">{tr('machineCol')}</th>
                 {canEdit && <th scope="col"><span className="sr-only">{tr('edit')}</span></th>}
               </tr>
             </thead>
@@ -56,6 +56,7 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
                     {r.outAuto && <small className="sv-att-auto">{tr('att_auto')}</small>}</td>
                   <td className="num">{r.present ? hrs(r.totalMs) : '—'}</td>
                   <td className="num">{r.present ? hrs(r.workingMs) : '—'}</td>
+                  <td className="num">{r.overtimeMs ? hrs(r.overtimeMs) : '—'}</td>
                   <td>{r.machines?.length ? r.machines.join(', ') : '—'}</td>
                   {canEdit && (
                     <td>

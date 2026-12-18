@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Plus, X, Archive, Pencil, KeyRound, UserX, UserCheck } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
+import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn } from '../shared/settings.js';
 import { formatRupees } from '../tailor/rules.js';
 import {
@@ -134,7 +135,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
           <tbody>
             {all.map((p) => (
               <tr key={p.id} className={p.active ? '' : 'is-off'}>
-                <th scope="row"><b>{p.name}</b><small>{p.id}{!p.active && ` · ${tr('inactive')}`}</small></th>
+                <th scope="row"><span className="ad-pwho"><Avatar name={p.name} photo={p.photo} size={32} /><span><b>{p.name}</b><small>{p.id} · {p.designation || tr(`r_${p.role}`)}{!p.active && ` · ${tr('inactive')}`}</small></span></span></th>
                 <td>{tr(`r_${p.role}`)}</td>
                 <td>{p.phone ?? '—'}</td>
                 <td>{p.role === 'tailor' ? (team.find((t) => t.id === p.id)?.machine ?? '—') : ''}</td>
@@ -169,14 +170,18 @@ function PeoplePart({ ctx, store, run, now, by }) {
 
 function EditPerson({ ctx, p, onClose, onSave }) {
   const { tr } = ctx;
-  const [f, setF] = useState({ name: p.name, phone: p.phone ?? '', salary: p.salaryPaise ? String(p.salaryPaise / 100) : '' });
+  const today = new Date().toISOString().slice(0, 10);
+  const [f, setF] = useState({ name: p.name, phone: p.phone ?? '', salary: p.salaryPaise ? String(p.salaryPaise / 100) : '', joinedOn: p.joinedOn ?? '', designation: p.designation ?? '', photo: p.photo ?? '', today });
   const [errors, setErrors] = useState({});
   const submit = () => { const e = validateUserEdit(p, f); setErrors(e); if (!Object.keys(e).length) onSave(f); };
   const err = (k) => errors[k] && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
   return (
     <Sheet title={`${tr('edit')} · ${p.id}`} sub={tr(`r_${p.role}`)} onClose={onClose} onSubmit={submit} closeLabel={tr('close')}>
       <div className="ad-form">
+        <PhotoPicker ctx={ctx} value={f.photo} name={f.name} onChange={(photo) => setF({ ...f, photo })} />{err('photo')}
         <label>{tr('name')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={!!errors.name} />{err('name')}</label>
+        <label>{tr('designation')} <small>({tr('optional')})</small><input value={f.designation} maxLength={30} onChange={(e) => setF({ ...f, designation: e.target.value })} aria-invalid={!!errors.designation} />{err('designation')}</label>
+        <label>{tr('joiningDate')}<input type="date" value={f.joinedOn} max={today} onChange={(e) => setF({ ...f, joinedOn: e.target.value })} aria-invalid={!!errors.joinedOn} />{err('joinedOn')}</label>
         <label>{tr('phone')} <small>({tr('optional')})</small><input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/[^\d+\s-]/g, '') })} aria-invalid={!!errors.phone} />{err('phone')}</label>
         {p.role !== 'tailor' && <label>{tr('salary')}<span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.salary} /></span>{err('salary')}</label>}
         <div className="sv-sheet-actions">

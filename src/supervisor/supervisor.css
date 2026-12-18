@@ -341,3 +341,24 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-att-fix, .sv-att-auto { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
 .sv-att-auto { color: var(--tp-amber-text); font-weight: 600; }
 .sv-att-btn { min-height: 40px; padding: 0 12px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+
+/* Parts changed (owner's notes, page 4) */
+.sv-parts { display: grid; gap: 8px; }
+.sv-part-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 104px 40px; gap: 6px; align-items: end; }
+.sv-part-row label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; min-width: 0; }
+.sv-part-row select, .sv-part-row input { min-height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 0 8px; background: var(--paper); font-size: 15px; min-width: 0; width: 100%; }
+.sv-part-row [aria-invalid="true"] { border-color: var(--bad); }
+.sv-part-del { width: 40px; min-height: 44px; padding: 0; color: var(--bad); }
+.sv-part-err { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.sv-part-add { justify-self: start; min-height: 40px; }
+@media (max-width: 420px) { .sv-part-row { grid-template-columns: minmax(0, 1fr) 56px 40px; } .sv-part-name { grid-column: 1 / -1; } .sv-part-cost { grid-column: 1; } }
+.sv-fix-total { margin: 4px 0 0; }
+.sv-parts-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sv-parts-head .tp-outline { min-height: 40px; }
+.sv-parts-form { display: grid; gap: 10px; background: var(--wash); border-radius: 12px; padding: 12px; margin: 6px 0; }
+/* Arrival count and damage */
+.sv-qc-actions { justify-content: flex-start; }
+.sv-items td.bad { color: var(--bad); font-weight: 700; }
+.sv-items td small { display: block; font-size: 11px; }
+.sv-checkedby { display: grid; gap: 5px; font-weight: 600; margin-top: 10px; }
+.sv-checkedby input { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; font-size: 16px; }

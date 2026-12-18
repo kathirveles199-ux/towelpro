@@ -97,7 +97,11 @@ export function attendanceDay(dayStart, { now, floor = [], tailorState = null, c
       const pausedMs = row.present ? Math.max(0, (row.totalMs ?? 0) - (row.workingMs ?? 0)) : 0;
       row = { ...row, present, in: inAt, out, outAuto: false, totalMs, workingMs: Math.max(0, totalMs - (p.role === 'tailor' ? pausedMs : 0)), unmarked: false, corrected: fix };
     }
-    return { id: p.id, name: p.name, role: p.role, active: p.active, machines: [], ...row, source: row.source ?? (p.role === 'tailor' ? 'app' : 'marked') };
+    // Overtime: time after the shift's end (not when the out time was set automatically).
+    const endOfShift = atHour(day, shift.endHour);
+    const end = row.out ?? (key === dateKey(now) ? now : null);
+    const overtimeMs = row.present && !row.outAuto && end ? Math.max(0, end - endOfShift) : 0;
+    return { id: p.id, name: p.name, role: p.role, active: p.active, machines: [], ...row, overtimeMs, source: row.source ?? (p.role === 'tailor' ? 'app' : 'marked') };
   });
 }
 

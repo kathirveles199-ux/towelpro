@@ -31,3 +31,11 @@
 .ad-form input[aria-invalid="true"] { border-color: var(--bad); }
 .ad-form input:disabled { background: var(--wash); color: var(--muted); }
 .ad-form .tp-error { margin: 0; font-size: 13px; font-weight: 600; }
+
+/* Tap-to-select chips (colours, reasons) */
+.ad-colours { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ad-colours legend { font-weight: 600; font-size: 15px; padding: 0 0 5px; float: left; width: 100%; }
+.ad-colours button { min-height: 40px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--line); background: var(--paper); font-weight: 600; }
+.ad-colours button.on { background: var(--tp-blue); border-color: var(--tp-blue); color: #fff; }
+.ad-colours[aria-invalid="true"] button:not(.on) { border-color: var(--bad); }
+.ad-colours .tp-error { flex-basis: 100%; }

@@ -28,6 +28,8 @@ import AdminMachines from './AdminMachines.jsx';
 import Employees from './Employees.jsx';
 import AdminAttendance from './AdminAttendance.jsx';
 import AdminSettings from './AdminSettings.jsx';
+import AdminInventory from './AdminInventory.jsx';
+import { stockSummary } from '../shared/stock.js';
 import { setLiveStore } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
 
@@ -41,7 +43,7 @@ const TABS = [
   { id: 'floor', Icon: Factory },
   { id: 'jobs', Icon: ClipboardList },
   { id: 'machines', Icon: Cog },
-  { id: 'inventory', Icon: Package, later: 'wait' },
+  { id: 'inventory', Icon: Package },
   { id: 'delivery', Icon: Truck },
   { id: 'employees', Icon: Users },
   { id: 'attendance', Icon: CalendarClock },
@@ -118,6 +120,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [floor, sv.attendance]);
   const peopleNow = { present: todayAtt.filter((r) => r.present).length, total: todayAtt.length };
+  const lowStock = useMemo(() => stockSummary(store, overlay, floor, now).filter((r) => r.low).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store.stock, store.settings, sv.partChanges, sv.consumableAdds, sv.consumableEdits, floor]);
   const openTailor = floor.find((x) => x.id === openId);
   const pickTailor = floor.find((x) => x.id === pickFor);
   const brokenMachines = new Set(alerts.filter((a) => a.kind === 'repair').map((a) => a.machine));
@@ -187,6 +192,7 @@ export default function App() {
                   <Icon size={19} aria-hidden="true" />
                   <span>{tr(`tab_${id}`)}</span>
                   {later && <small>{later === 'wait' ? tr('pendingTag') : tr('stage2')}</small>}
+                  {id === 'inventory' && lowStock > 0 && <small className="ad-navbad" aria-label={tr('inv_lowCount', { n: lowStock })}>{lowStock}</small>}
                 </button>
               </li>
             ))}
@@ -209,6 +215,7 @@ export default function App() {
             <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs.filter((j) => !j.cancelled)} />
           </>}
           {tab === 'employees' && <Employees {...shared} />}
+          {tab === 'inventory' && <AdminInventory ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
           {tab === 'settings' && <AdminSettings ctx={ctx} store={store} save={save} now={now} by={session.adminId} />}
           {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} job={job} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}
@@ -228,7 +235,7 @@ export default function App() {
           onConfirm={(id, to) => { actions.changeMachine(id, to); setOpenId(null); }} onClose={() => setPickFor(null)} />
       )}
       {fixFor && (
-        <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)}
+        <FixSheet ctx={ctx} alert={fixFor} now={now} onClose={() => setFixFor(null)}
           onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {toast && <div className="sv-toast" role="status">{toast}</div>}

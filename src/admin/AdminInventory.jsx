@@ -1,0 +1,162 @@
+import { useMemo, useState } from 'react';
+import { PackagePlus, AlertTriangle } from 'lucide-react';
+import Sheet from '../supervisor/Sheet.jsx';
+import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel } from '../shared/stock.js';
+import { formatRupees, formatTime } from '../tailor/rules.js';
+
+const FILTERS = ['all', 'low', 'consumable', 'part'];
+const pad = (n) => String(n).padStart(2, '0');
+const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+// Admin tab 5: stock in and out for consumables (thread, needles, oil) and machine parts.
+export default function AdminInventory({ ctx, store, save, overlay, floor, now, by }) {
+  const { tr, lang } = ctx;
+  const [filter, setFilter] = useState('all');
+  const [receive, setReceive] = useState(null); // item key or ''
+  const [openKey, setOpenKey] = useState(null);
+  const rows = useMemo(() => stockSummary(store, overlay, floor, now),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store.stock, store.settings, overlay.partChanges, overlay.consumableAdds, overlay.consumableEdits, floor]);
+  const money = (p) => formatRupees(p, lang);
+  const name = (r) => (r.kind === 'consumable' ? tr(r.key) : r.name);
+  const qty = (r, n) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(`u_${r.unit}`)}`;
+  const shown = rows.filter((r) => filter === 'all' || (filter === 'low' ? r.low : r.kind === filter))
+    .sort((a, b) => (b.low - a.low) || (b.tracked - a.tracked) || 0);
+  const low = rows.filter((r) => r.low);
+  const open = rows.find((r) => r.key === openKey);
+
+  return (
+    <>
+      <section className="tp-section ad-inv-top">
+        <dl className="sv-sum sv-sum4">
+          <div><dt>{tr('inv_tracked')}</dt><dd>{rows.filter((r) => r.tracked).length}<small>/{rows.length}</small></dd></div>
+          <div className={low.length ? 'bad' : 'ok'}><dt>{tr('inv_low')}</dt><dd>{low.length}</dd></div>
+          <div><dt>{tr('inv_value')}</dt><dd>{money(rows.reduce((a, r) => a + r.valuePaise, 0))}</dd></div>
+          <div><dt>{tr('inv_used30')}</dt><dd>{rows.reduce((a, r) => a + r.outs.length, 0)}</dd></div>
+        </dl>
+        {low.length > 0 && <p className="sv-waiting"><AlertTriangle size={16} aria-hidden="true" /> {tr('inv_lowList', { items: low.map(name).join(', ') })}</p>}
+        <div className="ad-bar-row">
+          <div className="sv-chips" role="group" aria-label={tr('tab_inventory')}>
+            {FILTERS.map((f) => <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{tr(`inv_f_${f}`)}</button>)}
+          </div>
+          <button className="tp-primary ad-push" onClick={() => setReceive('')}><PackagePlus size={18} aria-hidden="true" /> {tr('inv_receive')}</button>
+        </div>
+      </section>
+
+      <section className="tp-section">
+        <div className="ad-table-wrap">
+          <table className="ad-table ad-inv">
+            <thead>
+              <tr>
+                <th scope="col">{tr('inv_item')}</th><th scope="col" className="num">{tr('inv_balance')}</th><th scope="col" className="num">{tr('inv_min')}</th>
+                <th scope="col" className="num">{tr('inv_received')}</th><th scope="col" className="num">{tr('inv_used')}</th><th scope="col" className="num">{tr('inv_lastPrice')}</th>
+                <th scope="col"><span className="sr-only">{tr('inv_receive')}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.key} className={r.low ? 'is-low' : r.tracked ? '' : 'is-off'}>
+                  <th scope="row">
+                    <button type="button" className="ad-mbtn" onClick={() => setOpenKey(r.key)}><b>{name(r)}</b>
+                      <small>{r.kind === 'part' ? tr('inv_part') : tr('inv_consumable')}{r.low && <> · <span className="ad-lowtag">{tr('inv_lowTag')}</span></>}</small></button>
+                  </th>
+                  <td className="num strong">{r.tracked ? qty(r, r.balance) : <i className="tp-muted">{tr('inv_notTracked')}</i>}</td>
+                  <td className="num"><MinInput ctx={ctx} row={r} onSave={(v) => save(setMinLevel(store, r.key, v, now, by), tr('inv_minSaved', { item: name(r) }))} /></td>
+                  <td className="num">{r.tracked ? qty(r, r.received) : '—'}</td>
+                  <td className="num">{r.tracked ? qty(r, r.used) : '—'}</td>
+                  <td className="num">{r.lastUnitPaise != null ? money(r.lastUnitPaise) : '—'}</td>
+                  <td><button className="tp-link" onClick={() => setReceive(r.key)} aria-label={`${tr('inv_receive')}: ${name(r)}`}>{tr('inv_in')}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="tp-muted sv-small">{tr('inv_help')}</p>
+      </section>
+
+      {receive !== null && (
+        <ReceiveSheet ctx={ctx} store={store} now={now} initial={receive} name={name} onClose={() => setReceive(null)}
+          onSave={(f) => { save(addReceipt(store, f, stockItems(store), now, by), tr('inv_received_toast', { q: f.qty, item: name(stockItems(store).find((x) => x.key === f.item)) })); setReceive(null); }} />
+      )}
+      {open && (
+        <Sheet title={name(open)} sub={open.tracked ? `${tr('inv_balance')}: ${qty(open, open.balance)}` : tr('inv_notTracked')} onClose={() => setOpenKey(null)} closeLabel={tr('close')} wide>
+          <h3 className="sv-h3">{tr('inv_movements')}</h3>
+          {open.ins.length + open.outs.length === 0 ? <p className="tp-muted">{tr('inv_noMoves')}</p> : (
+            <ul className="sv-hist">
+              {[...open.ins.map((r) => ({ t: 'in', at: r.at, r })), ...open.outs.map((u) => ({ t: 'out', at: u.at, u }))].sort((a, b) => b.at - a.at).slice(0, 80).map((m, i) => (
+                <li key={i} className={m.t === 'in' ? 'is-in' : ''}>
+                  <span className="sv-hist-when">{new Date(m.at).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} {formatTime(m.at)}</span>
+                  {m.t === 'in'
+                    ? <span><b>+{qty(open, m.r.qty)}</b> · {money(m.r.unitPaise)} {tr('inv_each')}{m.r.supplier && ` · ${m.r.supplier}`}{m.r.billNo && ` · ${tr('bill')} ${m.r.billNo}`} · {m.r.by}</span>
+                    : <span>−{qty(open, m.u.qty)} · {m.u.machine}{m.u.by && ` · ${m.u.by}`}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function MinInput({ ctx, row, onSave }) {
+  const { tr } = ctx;
+  const [v, setV] = useState(row.min == null ? '' : String(row.min));
+  const changed = v !== (row.min == null ? '' : String(row.min));
+  return (
+    <span className="ad-min">
+      <input inputMode="decimal" value={v} aria-label={tr('inv_minFor', { item: row.name })} placeholder="—"
+        onChange={(e) => setV(e.target.value.replace(/[^\d.]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter' && changed) onSave(v); }} />
+      {changed && <button type="button" className="tp-link" onClick={() => onSave(v)}>{tr('save')}</button>}
+    </span>
+  );
+}
+
+function ReceiveSheet({ ctx, store, now, initial, name, onSave, onClose }) {
+  const { tr } = ctx;
+  const items = stockItems(store);
+  const [f, setF] = useState({ item: initial, qty: '', unitPrice: '', supplier: '', billNo: '', date: dayKey(now) });
+  const [errors, setErrors] = useState({});
+  const set = (p) => { setF({ ...f, ...p }); setErrors({}); };
+  const it = items.find((x) => x.key === f.item);
+  const err = (k) => errors[k] && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
+  function submit() {
+    const e = validateReceipt(f, items, now);
+    setErrors(e);
+    if (!Object.keys(e).length) onSave(f);
+  }
+  return (
+    <Sheet title={tr('inv_receive')} sub={tr('inv_receiveHelp')} onClose={onClose} onSubmit={submit} closeLabel={tr('close')}>
+      <div className="ad-form">
+        <label>{tr('inv_item')}
+          <select value={f.item} onChange={(e) => set({ item: e.target.value })} aria-invalid={!!errors.item}>
+            <option value="">{tr('pickOne')}</option>
+            <optgroup label={tr('inv_consumable')}>{items.filter((x) => x.kind === 'consumable').map((x) => <option key={x.key} value={x.key}>{name(x)}</option>)}</optgroup>
+            <optgroup label={tr('inv_part')}>{items.filter((x) => x.kind === 'part').map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</optgroup>
+          </select>{err('item')}
+        </label>
+        <div className="ad-fields ad-fields2">
+          <label>{tr('inv_qty')} {it && <small>({tr(`u_${it.unit}`)})</small>}
+            <input inputMode="decimal" value={f.qty} onChange={(e) => set({ qty: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.qty} />{err('qty')}
+          </label>
+          <label>{tr('inv_unitPrice')}
+            <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.unitPrice} onChange={(e) => set({ unitPrice: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.unitPrice} /></span>{err('unitPrice')}
+          </label>
+          <label>{tr('inv_supplier')} <small>({tr('optional')})</small>
+            <input value={f.supplier} onChange={(e) => set({ supplier: e.target.value })} aria-invalid={!!errors.supplier} />{err('supplier')}
+          </label>
+          <label>{tr('inv_billNo')} <small>({tr('optional')})</small>
+            <input value={f.billNo} onChange={(e) => set({ billNo: e.target.value })} aria-invalid={!!errors.billNo} />{err('billNo')}
+          </label>
+          <label>{tr('inv_date')}
+            <input type="date" value={f.date} max={dayKey(now)} onChange={(e) => set({ date: e.target.value })} aria-invalid={!!errors.date} />{err('date')}
+          </label>
+        </div>
+        <div className="sv-sheet-actions">
+          <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
+          <button type="submit" className="tp-primary">{tr('inv_saveReceipt')}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

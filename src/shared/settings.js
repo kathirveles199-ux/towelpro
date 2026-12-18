@@ -26,7 +26,12 @@ export const SAMPLE_PEOPLE = [
   { id: 'H02', name: 'Sumathi', role: 'helper', salaryPaise: 1150000 },
   { id: 'H03', name: 'Ravi', role: 'helper', salaryPaise: 1200000 },
   { id: 'H04', name: 'Kannan', role: 'helper', salaryPaise: 1100000 },
-].map((p) => ({ ...p, sample: true, active: true, ...(DEMO_PINS[p.id] ? { pin: DEMO_PINS[p.id] } : {}) }));
+].map((p, i) => ({
+  ...p, sample: true, active: true, ...(DEMO_PINS[p.id] ? { pin: DEMO_PINS[p.id] } : {}),
+  // SAMPLE joining dates and designations.
+  joinedOn: `20${18 + (i % 7)}-${pad(1 + ((i * 5) % 12))}-${pad(1 + ((i * 7) % 27))}`,
+  designation: p.role === 'tailor' ? (i % 4 === 0 ? 'Senior tailor' : 'Tailor') : p.role === 'helper' ? 'Helper (finishing)' : 'Floor supervisor',
+}));
 
 // Pick lists for job order items, seeded from the sample orders.
 export const DEFAULT_LISTS = {
@@ -34,6 +39,11 @@ export const DEFAULT_LISTS = {
   sizes: ['30 × 60 in', '27 × 54 in', '16 × 24 in', '12 × 12 in'],
   colours: ['White', 'Navy', 'Maroon', 'Grey', 'Blue', 'Beige'],
   companies: ['Sample Textiles', 'Sample Home Linen'],
+  // Machine parts that get changed, maintained or repaired (owner's notes, page 4).
+  parts: ['Bobbin', 'Bobbin case', 'Presser foot', 'Feed dogs', 'Needle plate', 'Thread tension spring set',
+    'Needle clamp screw', 'Thread guide', 'Drive belt', 'Rotary hook assembly', 'Oil filter', 'Needle bar',
+    'Take-up lever', 'Needle brush bar', 'Electrical switch and cables', 'Motor bearings', 'Main shaft bearings',
+    'Pedal and connection parts'],
 };
 export const LIST_KEYS = Object.keys(DEFAULT_LISTS);
 
@@ -101,3 +111,16 @@ export const tailorById = (id, s = store()) => roster(s).find((t) => t.id === id
 
 // ---------- Pick lists ----------
 export const lists = (s = store()) => ({ ...DEFAULT_LISTS, ...(settingsOf(s).lists ?? {}) });
+
+// The live copy, for screens that need other admin data (e.g. the last stock price of a part).
+export const liveStore = () => store();
+
+// Checks for joining date, designation and photo (Create employee and Settings → People).
+export function validatePersonExtras(f, today) {
+  const e = {};
+  if (!f.joinedOn) e.joinedOn = 'required';
+  else if (f.joinedOn > today) e.joinedOn = 'futureDate';
+  if ((f.designation ?? '').trim().length > 30) e.designation = 'tooLong';
+  if (f.photo && (!/^data:image\/(jpeg|png|webp);base64,/.test(f.photo) || f.photo.length > 90000)) e.photo = 'photoTooBig';
+  return e;
+}

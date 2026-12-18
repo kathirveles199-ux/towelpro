@@ -5,7 +5,8 @@ Open `admin.html` (in development: `npm run dev`, then `/admin.html`).
 Demo sign-in: `A01` / `2580` (sample account only).
 
 **Stage 1:** Dashboard, Production floor, Job orders, Machines, Employees.
-**Stage 2a (this release):** Attendance & Hours, Settings & Masters.
+**Stage 2a:** Attendance & Hours, Settings & Masters.
+**From the owner's first notes (this release):** machine parts, Inventory & Consumables (tab 5), arrival count and damaged pieces, job order design / 4-side or 2-side / GST, employee photo, designation and joining date, overtime in attendance.
 **Stage 2b (next):** Reports & Analytics with Download for Excel (CSV): tailor productivity, stitching potential, returns, machine and costs, order value, expenditure, gross and net revenue.
 **Waiting for the owner's details:** Inventory & Consumables (tab 5) appears in the menu marked "Waiting". Delivery & Dispatch (tab 6) shows the supervisor's handover for now (see below); the owner's own details for it will be added later.
 
@@ -69,6 +70,39 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 | **Create employee**: role (tailor, helper, supervisor), name, employee ID (the next free number is suggested: T21, H05, S03), **phone number** (client's choice; 10-digit Indian mobile, +91 accepted), 4-digit PIN, and monthly salary for helpers | A-09 |
 | Earnings = approved pieces × the rate saved on each entry, so a later rate change never alters past earnings | BR-01, BR-02 |
 
+### Machine parts (owner's notes, page 4)
+| Screen / behaviour | Notes |
+|---|---|
+| The owner's 18 parts (bobbin, bobbin case, presser foot, feed dogs, needle plate, thread tension spring set, needle clamp screw, thread guide, drive belt, rotary hook assembly, oil filter, needle bar, take-up lever, needle brush bar, electrical switch and cables, motor bearings, main shaft bearings, pedal and connection parts) are a list in Settings → Lists, editable by the owner | Needle, thread and oil stay consumables, tracked as before |
+| **Mark fixed** now asks for the parts replaced or repaired (part, quantity, price paid), plus the mechanic's labour charge. Service cost = labour + parts | Price typed each time (client's choice); the last stock price is suggested |
+| The machine pop-up has **Parts changed**: the machine's part history, and **Record parts changed** for routine maintenance without a breakdown. Its cost adds to the machine's service cost | Supervisor and owner |
+| Prices are never shown in the tailor app | Owner's note |
+
+### Inventory & Consumables (tab 5)
+| Screen / behaviour | Notes |
+|---|---|
+| Stock of thread (kg), needles, oil (top-ups) and every part on the list: balance, minimum, received, used, last price; filters for low stock, consumables and parts | Client's choice: stock in and out |
+| **Receive stock**: item, quantity, price per unit, supplier and bill no. (optional), date received | No future dates |
+| Out: consumables as tailors and supervisors log them; parts as they are fitted to machines (repair or maintenance) | Balance = received − used since the item's first receipt |
+| A **minimum** per item gives a **low stock** warning, also as a red count on the menu | |
+| Tap an item for every movement in and out (machine, person, date) | |
+
+### Arrival count and damaged pieces (owner's notes: shortage, counting mistakes, damage)
+| Screen / behaviour | Notes |
+|---|---|
+| **Count on arrival** (handover screen, supervisor and owner): pieces actually received per item vs the bill, and who checked. Shows "50 short" or "extra". A recount keeps the earlier count | The order is then worked against what arrived: "to complete" and "complete" use the counted quantity |
+| **Record damaged pieces**: item, pieces, reason (cloth defect, stitching, cutting / finishing, other), checked by, tailor (optional), note | Damaged pieces are not good pieces: "to complete" goes up, and they cannot be marked ready or dispatched |
+| The tailor's earnings for pieces already approved do not change | A deduction rule would need the owner's decision |
+| Counts and damage are listed on the handover screen and in the owner's job order details (Counted and Damaged columns) | |
+
+### Job order extras (from the bill)
+- **Company GST no.** (optional; 15 characters, e.g. 33ABCDE1234F1Z5).
+- Per item: **4-side / 2-side** stitching and **design** (optional).
+
+### Employee details
+- **Photo** (camera or file, shrunk to a small thumbnail), **designation** and **joining date** in Create employee and Settings → People; shown on the employee card and in the people list.
+- Attendance has an **Overtime** column: time after the end of the shift (not counted when the out time was set automatically).
+
 ### Attendance & Hours (A-11 to A-13, S-16, S-17)
 | Screen / behaviour | Rules |
 |---|---|
@@ -112,6 +146,12 @@ To demo: open `admin.html`, `supervisor.html` and `tailor.html` in three tabs of
 |---|---|
 | `admin.html` | Page entry for admin mode. |
 | `src/admin/rules.js` | Admin rules as plain functions: rupees to paise, job order checks, create, edit while queued, make active, move back to queue, cancel and restore, status, prices with change history, staff list, next free ID, employee checks, the 9-item employee card, dashboard cost. |
+| `src/shared/parts.js` | Machine parts: the list, part changes per machine (repair or maintenance), sample history. |
+| `src/shared/stock.js` | Inventory: receipts, usage, balances, minimums and low stock. |
+| `src/shared/stock.test.js` | 6 automated tests for parts, stock, arrival count and damage. |
+| `src/supervisor/PartLines.jsx` | The parts editor used when marking a repair fixed and for maintenance. |
+| `src/admin/AdminInventory.jsx` | Inventory tab. |
+| `src/admin/PhotoPicker.jsx` | Employee photo and initials avatar. |
 | `src/shared/settings.js` | The owner's settings every mode follows: shift timings by date, floor layout, who works on which machine, people (with edits, PINs, active), pick lists; demo sign-in check. |
 | `src/shared/attendance.js` | Attendance rules: each person's day (in, out, auto out, total and working hours, machines), corrections with history. |
 | `src/admin/settingsRules.js` | Settings rules as plain functions: lists, machines and columns, assignments, people, PINs, active, shift timings. |
@@ -137,6 +177,17 @@ Changes to shared files:
 - `src/supervisor/Floor.jsx` and `TailorSheet.jsx` gained a read-only switch, used only for earlier days in the admin's floor history.
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
+
+## How the owner's-notes features were tested
+- `npm test`: 95 tests pass.
+- Walkthrough at 1366px, 390px and 320px Tamil, with the supervisor page open:
+  - M04 was marked fixed with Feed dogs (₹260 suggested from stock) and ₹150 labour: service ₹410; the part showed in M04's history and stock went down by one;
+  - two bobbins were recorded as maintenance on M06: its service cost rose by ₹40;
+  - Inventory showed thread as low stock with a red count on the menu; receiving 25 kg cleared it; an empty receipt showed three errors;
+  - on bill 2481 the supervisor counted 11,950 of 12,000 (50 short) and recorded 6 damaged pieces; the owner's job details showed Arrived 26,950, Counted and Damaged;
+  - a wrong GST number was refused; a new employee was saved with a photo, designation and joining date;
+  - the attendance table has the Overtime column; Settings → Lists has the 18 parts.
+- Supervisor, tailor, link, attendance and settings walkthroughs re-run: all pass, no errors, no sideways scrolling.
 
 ## How stage 2a was tested
 - `npm test`: 88 tests pass (12 new for settings and attendance, including that a setting changes what the floor shows).
@@ -191,6 +242,9 @@ Changes to shared files:
 - A sample tailor's day does not include sample pauses for production; their lunch break is shown only in attendance hours.
 - Sample helpers and supervisors are marked present on earlier days; today they start as "Not marked".
 - Shift changes: a change saved later the same day replaces an earlier change for the same start date.
+- Stock: thread, needle and oil usage is counted from the last 30 days of logs; older usage needs the backend. Stock receipts cannot be edited or deleted yet.
+- A damaged piece does not change the tailor's earnings; a deduction rule is the owner's decision.
+- Photos are kept in the browser in the demo; on the server they will be stored with the employee record.
 - In the demo the PIN is kept in the browser. In the finished app the server will store it scrambled (hashed) so nobody, including the admin, can read it.
 - After **Make active**, the sample tailors show the new order's items for the whole day, including hours before the switch. Real entries keep the order they were made on.
 - Helpers' and supervisors' present days are sample figures until the supervisor's attendance marking (S-16) and the Attendance tab (stage 2) exist.

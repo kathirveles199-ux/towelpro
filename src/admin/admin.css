@@ -269,11 +269,32 @@
 .ad-addrow input:focus { border-color: var(--indigo); outline: none; }
 .ad-addrow input[aria-invalid="true"] { border-color: var(--bad); }
 @media (max-width: 480px) { .ad-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.ad-colours { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.ad-colours legend { font-weight: 600; font-size: 15px; padding: 0 0 5px; float: left; width: 100%; }
-.ad-colours button { min-height: 40px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--line); background: var(--paper); font-weight: 600; }
-.ad-colours button.on { background: var(--tp-blue); border-color: var(--tp-blue); color: #fff; }
-.ad-colours[aria-invalid="true"] button:not(.on) { border-color: var(--bad); }
-.ad-colours .tp-error { flex-basis: 100%; }
 .ad-lists { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .ad-lists { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Inventory & Consumables (tab 5) ---------- */
+.ad-inv-top { margin-top: 0; display: grid; gap: 12px; }
+.ad-inv-top .sv-waiting { margin: 0; display: flex; gap: 6px; align-items: center; }
+.ad-inv tr.is-low th, .ad-inv tr.is-low td { background: var(--tp-amber-050); }
+.ad-inv tr.is-off th b, .ad-inv tr.is-off td { color: var(--muted); }
+.ad-lowtag { color: var(--tp-amber-text); font-weight: 700; }
+.ad-min { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.ad-min input { width: 72px; min-height: 36px; border: 2px solid var(--line); border-radius: 8px; padding: 0 8px; text-align: right; background: var(--paper); }
+.ad-navbad { margin-left: auto; background: var(--bad) !important; color: #fff !important; min-width: 22px; text-align: center; }
+.sv-hist li.is-in b { color: var(--tp-ok); }
+
+.ad-short { color: var(--bad) !important; font-weight: 700 !important; }
+
+/* Employee photo and details */
+.ad-avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--wash); }
+.ad-avatar.is-initials { display: grid; place-items: center; background: var(--tp-blue-050); color: var(--tp-blue-700); font-weight: 700; }
+.ad-photo { display: flex; align-items: center; gap: 12px; }
+.ad-photo-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ad-photo-btns .tp-outline { min-height: 40px; }
+.ad-emp-head { align-items: flex-start; }
+.ad-emp-who { flex: 1; min-width: 0; }
+.ad-pwho { display: flex; gap: 10px; align-items: center; }
+/* Narrow phones: grids may not grow wider than the screen; long part names wrap. */
+.ad-inv-top, .ad-set { grid-template-columns: minmax(0, 1fr); }
+.ad-chips li { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .ad-inv-top .sv-sum4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
