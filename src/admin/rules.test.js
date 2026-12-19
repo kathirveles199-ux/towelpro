@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   emptyStore, rupeesToPaise, blankJob, validateJobOrder, createJobOrder, makeActive, jobStatus,
-  validatePrices, setPrices, staffList, nextId, validateEmployee, addEmployee, employeeCard, costSummary,
+  staffList, nextId, validateEmployee, addEmployee, employeeCard, costSummary,
 } from './rules.js';
 import { buildFloor, emptyOverlay, ROSTER } from '../supervisor/floor.js';
 import { adminData } from '../shared/adminData.js';
@@ -74,17 +74,6 @@ describe('job orders', () => {
     const lines = floor.flatMap((t) => t.slots.flatMap((sl) => sl.lines));
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.every((l) => l.itemId === '2501-1' && [30, 85, 110].includes(l.ratePaise))).toBe(true);
-  });
-});
-
-describe('prices', () => {
-  it('validates and keeps a dated history of changes', () => {
-    expect(validatePrices({ thread: '', needle: '8', oil: 'x' })).toEqual({ thread: 'required', oil: 'positiveAmount' });
-    const s0 = emptyStore();
-    expect(setPrices(s0, { thread: '320', needle: '8', oil: '15' }, NOW, 'A01')).toBe(s0); // nothing changed
-    const s = setPrices(s0, { thread: '340', needle: '8', oil: '15' }, NOW, 'A01');
-    expect(s.prices).toEqual({ thread: 34000, needle: 800, oil: 1500 });
-    expect(s.priceLog).toEqual([{ at: NOW, by: 'A01', from: s0.prices, to: s.prices }]);
   });
 });
 
@@ -214,17 +203,3 @@ describe('made active by mistake (move back, cancel, restore)', () => {
   });
 });
 
-describe('prices by date', () => {
-  it('a new price applies from the start of the day it was saved; earlier days keep the old one', async () => {
-    const { priceOn } = await import('../shared/adminData.js');
-    const { materialPaise } = await import('../supervisor/stage2.js');
-    const s = setPrices(emptyStore(), { thread: '640', needle: '8', oil: '15' }, NOW, 'A01');
-    const at = (t) => priceOn(s.prices, s.priceLog, t);
-    const morning = new Date(NOW); morning.setHours(9, 0, 0, 0);
-    expect(at(morning.getTime()).thread).toBe(64000);
-    expect(at(morning.getTime() - 24 * 3600000).thread).toBe(32000);
-    const logs = [{ kind: 'thread', amount: 1, at: morning.getTime() }, { kind: 'thread', amount: 1, at: morning.getTime() - 24 * 3600000 }];
-    expect(materialPaise(logs, at)).toBe(64000 + 32000);
-    expect(materialPaise(logs, s.prices)).toBe(128000); // a plain price list still works
-  });
-});

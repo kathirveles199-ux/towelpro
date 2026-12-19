@@ -29,7 +29,7 @@ import Employees from './Employees.jsx';
 import AdminAttendance from './AdminAttendance.jsx';
 import AdminSettings from './AdminSettings.jsx';
 import AdminInventory from './AdminInventory.jsx';
-import { stockSummary } from '../shared/stock.js';
+import { stockSummary, stockPrices, partStock } from '../shared/stock.js';
 import { setLiveStore } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
 
@@ -161,7 +161,9 @@ export default function App() {
     },
   });
   const current = TABS.find((x) => x.id === tab);
-  const shared = { ctx, floor, now, overlay, alerts, actions, store, save, admin, jobs, handover, by: session.adminId };
+  // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
+  const prices = stockPrices(store, overlay, now);
+  const shared = { ctx, floor, now, overlay, alerts, actions, store, save, admin, jobs, handover, prices, by: session.adminId };
 
   return (
     <div className="tp-app sv-app ad-app">
@@ -204,7 +206,7 @@ export default function App() {
           {tab === 'dashboard' && (
             <>
               <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setTab('attendance') }} job={job} people={peopleNow}
-                extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={admin.priceAt} />} />
+                extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} />} />
             </>
           )}
           {tab === 'floor' && <FloorHistory {...shared} job={job} />}
@@ -235,7 +237,7 @@ export default function App() {
           onConfirm={(id, to) => { actions.changeMachine(id, to); setOpenId(null); }} onClose={() => setPickFor(null)} />
       )}
       {fixFor && (
-        <FixSheet ctx={ctx} alert={fixFor} now={now} onClose={() => setFixFor(null)}
+        <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(store, overlay, floor, now)} onReceive={actions.receiveStock}
           onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {toast && <div className="sv-toast" role="status">{toast}</div>}

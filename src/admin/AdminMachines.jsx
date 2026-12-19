@@ -2,26 +2,26 @@ import { useState } from 'react';
 import { Wrench } from 'lucide-react';
 import { machineTable } from '../supervisor/stage2.js';
 import { MachineSheet } from '../supervisor/Machines.jsx';
-import { formatRupees, formatTime } from '../tailor/rules.js';
-import { PRICE_KEYS, validatePrices, setPrices } from './rules.js';
+import { formatRupees } from '../tailor/rules.js';
+import { CONSUMABLES, receipts, partStock } from '../shared/stock.js';
 
 const PERIODS = ['today', 'd7', 'd30'];
 const PRICE_LABEL = { thread: 'priceThread', needle: 'priceNeedle', oil: 'priceOil' };
-const toForm = (prices) => Object.fromEntries(PRICE_KEYS.map((k) => [k, (prices[k] / 100).toFixed(2)]));
 
-// A-06: the supervisor's machine table with every cost column, plus the prices behind material cost.
-export default function AdminMachines({ ctx, floor, now, overlay, alerts, actions, admin, store, save, by }) {
+// A-06: the supervisor's machine table with every cost column. Material is costed at the prices paid
+// in Inventory (client's decision 19 Dec 2026: Inventory is the one price source; no separate price table).
+export default function AdminMachines({ ctx, floor, now, overlay, alerts, actions, store, prices }) {
   const { tr, lang } = ctx;
   const [period, setPeriod] = useState('today');
   const [openM, setOpenM] = useState(null);
-  const rows = machineTable(floor, now, period, overlay, admin.priceAt);
+  const rows = machineTable(floor, now, period, overlay, prices);
   const money = (p) => formatRupees(p, lang);
   const cost = (r) => r.materialPaise + r.servicePaise;
   const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
   const open = rows.find((r) => r.machine === openM);
   const cols = [
     ['thread', (r) => r.costByKind.thread], ['needle', (r) => r.costByKind.needle], ['oil', (r) => r.costByKind.oil],
-    ['material', (r) => r.materialPaise], ['service', (r) => r.servicePaise], ['costPerMachine', cost],
+    ['material', (r) => r.materialPaise], ['partsCol', (r) => r.partsPaise], ['labourCol', (r) => r.labourPaise], ['costPerMachine', cost],
   ];
 
   return (
@@ -66,10 +66,11 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
         <p className="tp-muted sv-small">{tr('materialHelp')}</p>
       </section>
 
-      <Prices ctx={ctx} store={store} save={save} by={by} now={now} prices={admin.prices} log={admin.priceLog} />
+      <StockPrices ctx={ctx} store={store} overlay={overlay} now={now} />
 
       {open && (
         <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} onClose={() => setOpenM(null)}
+          stock={partStock(store, overlay, floor, now)}
           extra={(
             <dl className="sv-sum ad-split">
               {['thread', 'needle', 'oil'].map((k) => <div key={k}><dt>{tr(k)}</dt><dd>{money(open.costByKind[k])}</dd></div>)}
@@ -80,53 +81,27 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
   );
 }
 
-function Prices({ ctx, store, save, by, now, prices, log }) {
+// The consumable prices in use: the latest stock received in Inventory. Changed by recording a purchase there.
+function StockPrices({ ctx, store, overlay, now }) {
   const { tr, lang } = ctx;
-  const [form, setForm] = useState(() => toForm(prices));
-  const [errors, setErrors] = useState({});
-  const [note, setNote] = useState('');
-  const money = (p) => formatRupees(p, lang);
-  const day = (t) => `${new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} ${formatTime(t)}`;
-
-  function submit(e) {
-    e.preventDefault();
-    const er = validatePrices(form);
-    setErrors(er);
-    if (Object.keys(er).length) return;
-    const next = setPrices(store, form, now, by);
-    if (next === store) { setNote(tr('pricesUnchanged')); return; }
-    save(next, tr('pricesSaved'));
-    setNote('');
-  }
-
+  const all = receipts(store, now, overlay);
+  const day = (t) => new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' });
   return (
     <section className="tp-section ad-prices">
       <h2>{tr('prices')}</h2>
-      <form onSubmit={submit} noValidate className="ad-price-form">
-        {PRICE_KEYS.map((k) => (
-          <label key={k}>{tr(PRICE_LABEL[k])}
-            <span className="ad-money"><i aria-hidden="true">₹</i>
-              <input inputMode="decimal" value={form[k]} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `pe-${k}` : undefined}
-                onChange={(e) => { setForm({ ...form, [k]: e.target.value.replace(/[^\d.]/g, '') }); setErrors({ ...errors, [k]: undefined }); setNote(''); }} />
-            </span>
-            {errors[k] && <span className="tp-error" id={`pe-${k}`}>{tr(`e_${errors[k]}`)}</span>}
-          </label>
-        ))}
-        <button className="tp-primary" type="submit">{tr('savePrices')}</button>
-        {note && <p className="tp-muted" role="status">{note}</p>}
-      </form>
-      <p className="tp-muted sv-small">{tr('pricesHelp')}</p>
-      <h3 className="sv-h3">{tr('priceHistory')}</h3>
-      {log.length === 0 ? <p className="tp-muted sv-small">{tr('noPriceChanges')}</p> : (
-        <ul className="ad-plog">
-          {[...log].reverse().map((l) => (
-            <li key={l.at}>
-              <span className="sv-hist-when">{tr('changedBy', { d: day(l.at), by: l.by })}</span>
-              <span>{PRICE_KEYS.filter((k) => l.from[k] !== l.to[k]).map((k) => `${tr(k)} ${money(l.from[k])} → ${money(l.to[k])}`).join(' · ')}</span>
+      <ul className="ad-plog">
+        {CONSUMABLES.map((c) => {
+          const last = all.filter((r) => r.item === c.key).sort((a, b) => b.at - a.at)[0];
+          return (
+            <li key={c.key}>
+              <span>{tr(PRICE_LABEL[c.key])}</span>
+              <b>{last ? formatRupees(last.unitPaise, lang) : '—'}</b>
+              {last && <span className="sv-hist-when">{tr('receivedOn', { d: day(last.at), s: last.supplier || '—' })}</span>}
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ul>
+      <p className="tp-muted sv-small">{tr('pricesFromStock')}</p>
     </section>
   );
 }

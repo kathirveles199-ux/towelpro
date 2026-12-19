@@ -1,6 +1,6 @@
 // Admin rules (A-01 to A-10). Pure functions: no React, no storage.
-// `store` is the admin's saved data: { jobOrders, activeBill, prices, priceLog, employees, log }.
-import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL, SAMPLE_PRICES } from '../shared/adminData.js';
+// `store` is the admin's saved data: { jobOrders, activeBill, employees, stock, settings, log }.
+import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL } from '../shared/adminData.js';
 import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
 import { machineTable, repairsFor, PERIODS, periodStart, billForDaysAgo } from '../supervisor/stage2.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
@@ -9,7 +9,7 @@ import { attendanceDay } from '../shared/attendance.js';
 import { machineTimeline, todaysMoves } from '../shared/machines.js';
 
 const DAY_MS = 24 * HOUR_MS;
-export const emptyStore = () => ({ jobOrders: SAMPLE_JOB_ORDERS, activeBill: SAMPLE_ACTIVE_BILL, prices: SAMPLE_PRICES, priceLog: [], employees: [], log: [] });
+export const emptyStore = () => ({ jobOrders: SAMPLE_JOB_ORDERS, activeBill: SAMPLE_ACTIVE_BILL, employees: [], log: [] });
 const logged = (store, entry) => [...(store.log ?? []), entry];
 
 // ---------- money ----------
@@ -152,24 +152,6 @@ export function jobStatus(job, activeBill, complete = false) {
   if (job.billNo === activeBill) return 'active';
   if (!job.activatedAt) return 'queued';
   return complete ? 'complete' : 'stitchingDone';
-}
-
-// ---------- prices (A-06) ----------
-export const PRICE_KEYS = ['thread', 'needle', 'oil'];
-export function validatePrices(form) {
-  const e = {};
-  for (const k of PRICE_KEYS) { const r = rupeesToPaise(form[k], 100000); if (r.error) e[k] = r.error; }
-  return e;
-}
-// New prices apply from now; the old ones are kept with their dates.
-export function setPrices(store, form, now, by) {
-  if (Object.keys(validatePrices(form)).length) throw new Error('Invalid prices');
-  const prices = Object.fromEntries(PRICE_KEYS.map((k) => [k, rupeesToPaise(form[k], 100000).paise]));
-  const old = store.prices ?? SAMPLE_PRICES;
-  const changed = PRICE_KEYS.filter((k) => prices[k] !== old[k]);
-  if (!changed.length) return store;
-  return { ...store, prices, priceLog: [...(store.priceLog ?? []), { at: now, by, from: old, to: prices }],
-    log: logged(store, { at: now, by, action: 'setPrices', changed }) };
 }
 
 // ---------- staff (A-09, A-10) ----------

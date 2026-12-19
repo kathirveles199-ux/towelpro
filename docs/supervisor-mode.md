@@ -29,8 +29,8 @@ Demo sign-in: `S01` / `5678` (sample account only).
 |---|---|
 | Period: Today, Last 7 days, Last 30 days. Totals: material cost, service cost, repairs, downtime | S-08 |
 | One row per machine M01–M20: status, **assigned to** (who is on it now, after any machine change), material cost, service cost | S-08 |
-| **Material cost** = thread (kg), needles and oil used on that machine × prices set by the admin. The supervisor sees the total only; the thread/needle split is for the admin | S-08, A-06 |
-| **Service cost** is entered by the supervisor when marking a repair fixed: an optional rupee amount (mechanic, parts) and a short note. Empty = no charge | S-08, BR-05 |
+| **Material cost** = thread (kg), needles and oil used on that machine × the price paid for that stock in Inventory (latest purchase on or before the day). The supervisor sees the total only; the thread/needle split is for the admin | S-08, A-06 |
+| **Service cost** = parts fitted + mechanic's labour. Marking a repair fixed asks for the parts (from stock) and the labour charge; routine parts are recorded from the machine pop-up | S-08, BR-05 |
 | Tap a machine: quantities used, history of consumables and repairs (downtime, cost, note) | S-08 |
 | **Add consumable**: thread (kg, up to 2 decimals, max 5 kg at once), needles or oil (whole numbers, max 20 at once) | S-09 |
 | **Edit** any entry, including a tailor's. The correction shows who changed it, when, and the original figure | S-09, BR-12, BR-13 |
@@ -66,11 +66,12 @@ Across **different** phones and tablets this needs the backend (each mode will r
 
 
 ## Link with admin mode (demo only)
-- The active job order, all job orders and consumable prices come from the admin. When the admin presses **Make active**, the header, dashboard and handover switch to the new bill without a reload.
+- The active job order and all job orders come from the admin; consumable prices come from Inventory. When the admin presses **Make active**, the header, dashboard and handover switch to the new bill without a reload.
 - The handover list shows each order as Active, Queued, Stitching done or Complete.
 - The owner can do everything the supervisor can. Both pages write to the same floor record and take in each other's changes live; the history shows who did what (S01 or A01).
-- Cancelled orders are not listed. Material cost uses the price in force on each entry's day.
-- **Parts (owner's notes):** Mark fixed asks for the parts replaced (part, quantity, price paid) and the labour charge; service cost = labour + parts. The machine pop-up lists the machine's parts and has **Record parts changed** for routine maintenance.
+- Cancelled orders are not listed. Material cost uses the Inventory price in force on each entry's day.
+- **Parts (owner's notes):** Mark fixed asks for the parts replaced (part, quantity, cost) and the labour charge; service cost = labour + parts. The machine pop-up lists the machine's parts and has **Record parts changed** for routine maintenance.
+- **Parts from stock (19 Dec):** the part list shows how many are in stock and fills in the cost from the stock price (editable). A part cannot be saved if stock is short; **Received now** records a part bought on the spot (quantity, price, shop) into Inventory, then it can be fitted.
 - **Handover:** **Count on arrival** (pieces received vs the bill, who checked) and **Record damaged pieces** (item, pieces, reason, checked by). Damaged pieces are not good pieces and cannot be dispatched.
 - **Attendance (S-16, S-17):** tap **Attendance** on the Present card. Today and the last 7 days: mark helpers and supervisors present or absent, correct a forgotten sign-out. Each change shows who made it and keeps the earlier version. The Present card counts everyone.
 - The floor map, hours and sign-in follow the owner's Settings (shift timings, layout, who is on which machine, PINs). A machine with no tailor shows as an empty tile.
@@ -109,7 +110,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 | `src/supervisor/Dashboard.jsx` | Alerts, cards, machine map, pieces by hour, job order. |
 | `src/supervisor/Floor.jsx` | Hour filter and machine cards. |
 | `src/supervisor/TailorSheet.jsx` | A tailor's day and the count-and-approve form. |
-| `src/supervisor/stage2.js` | Stage 2 rules as plain functions: consumables, corrections, costs, repairs, team history, handover flow, ready and dispatch checks. Earlier sample figures live here; job orders and prices now come from the admin (`src/shared/adminData.js`). |
+| `src/supervisor/stage2.js` | Stage 2 rules as plain functions: consumables, corrections, costs, repairs, team history, handover flow, ready and dispatch checks. Earlier sample figures live here; job orders now come from the admin (`src/shared/adminData.js`) and prices from Inventory (`src/shared/stock.js`). |
 | `src/supervisor/stage2.test.js` | 10 automated tests for stage 2. |
 | `src/supervisor/Machines.jsx` | Machines tab and the machine pop-up. |
 | `src/supervisor/Team.jsx` | Team tab. |
@@ -122,7 +123,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 | `src/shared/bus.js` | The demo link between the two modes (browser storage). Replaced by the API later. |
 
 ## How it was tested
-- `npm test`: 95 tests pass (tailor, supervisor, admin, machine change, sounds, stage 2). Re-run after the admin release; both walkthroughs below pass again.
+- `npm test`: 97 tests pass (tailor, supervisor, admin, machine change, sounds, stage 2, inventory). Re-run after the Inventory–Machines link (19 Dec); the walkthroughs below pass again.
 - Stage 2 walkthrough at 390px English, 320px Tamil and 1280px laptop: marked a repair fixed with ₹450.50 and a note (a 3-decimal amount was refused); the cost showed on the machine row; added 2 needles (25 was refused); corrected it to 3 and the correction showed who, when and the original 2; filtered the team by bill 2476 and opened a tailor's day-by-day table; marked 300 pieces ready (empty and too-many were refused); recorded a dispatch of 500 to Ravi (missing name was refused); the earlier bill showed complete; everything stayed after a page reload. No console errors, no sideways scrolling of the page (the item table scrolls inside its box on phones).
 - Two pages in one browser: the tailor entered pieces and raised a repair; the supervisor saw it live, approved 158 of 160 with 2 returned and marked the repair fixed; the tailor's screen updated and the repair pause ended. No console errors.
 - Screen sizes: 320px and 390px phones (English and Tamil), 768px and 1024px tablets. No sideways scrolling (the hour filter scrolls within its own row by design).
@@ -130,7 +131,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 ## Known limitations
 - 19 tailors are **sample data**, generated the same way every time for a given day and time. Before 9 AM nobody is present; after 6 PM everyone shows "Shift over".
 - The link between modes works only on one device; real multi-device use needs the backend.
-- Prices for thread, needles and oil start as **sample prices**; the admin can change them (A-06, see admin-mode.md).
+- Prices for thread, needles and oil come from **sample stock receipts** until the owner records real purchases in Inventory (see admin-mode.md).
 - Earlier days (consumables, repairs, team history, earlier approvals, ready and dispatches, bill 2476) are **sample data**. Sample days include Sundays; real data will show only days worked.
 - Corrections to ready-to-dispatch and dispatch records (undo, edit) are not built yet; they come with the backend audit log (BR-13).
 - Machine costs over a period use today's machine assignment for "assigned to"; the backend will keep the full history.

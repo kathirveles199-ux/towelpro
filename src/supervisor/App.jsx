@@ -3,10 +3,11 @@ import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck } 
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
 import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
-import { signInCheck } from '../shared/settings.js';
+import { signInCheck, liveStore } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
 import { AttendanceSheet } from './Attendance.jsx';
 import { useAdminData } from '../shared/adminData.js';
+import { stockPrices, partStock } from '../shared/stock.js';
 import { withStatus } from './stage2.js';
 import { clockNow } from '../tailor/state.js';
 import { formatTime } from '../tailor/rules.js';
@@ -68,7 +69,9 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [] };
+  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [] };
+  // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
+  const prices = stockPrices(liveStore(), overlay, now);
   const handover = sv.handover ?? emptyHandover();
   const floor = useMemo(() => buildFloor(now, overlay, tailorState, job),
     // Rebuild once a minute for sample tailors, or when anything real changes.
@@ -135,7 +138,7 @@ export default function App() {
       <main className="tp-main sv-main">
         {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setAttOpen(true) }} job={job} people={peopleNow} />}
         {tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
-        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={admin.priceAt} />}
+        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={prices} />}
         {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
         {tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs} />}
         <SoundPicker lang={sv.lang} />
@@ -174,7 +177,7 @@ export default function App() {
         <AttendanceSheet ctx={ctx} now={now} floor={floor} tailorState={tailorState} overlay={overlay} job={job} actions={actions} onClose={() => setAttOpen(false)} />
       )}
       {fixFor && (
-        <FixSheet ctx={ctx} alert={fixFor} now={now} onClose={() => setFixFor(null)}
+        <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(liveStore(), overlay, floor, now)} onReceive={actions.receiveStock}
           onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {toast && <div className="sv-toast" role="status">{toast}</div>}

@@ -8,7 +8,8 @@ Demo sign-in: `A01` / `2580` (sample account only).
 **Stage 2a:** Attendance & Hours, Settings & Masters.
 **From the owner's first notes (this release):** machine parts, Inventory & Consumables (tab 5), arrival count and damaged pieces, job order design / 4-side or 2-side / GST, employee photo, designation and joining date, overtime in attendance.
 **Stage 2b (next):** Reports & Analytics with Download for Excel (CSV): tailor productivity, stitching potential, returns, machine and costs, order value, expenditure, gross and net revenue.
-**Waiting for the owner's details:** Inventory & Consumables (tab 5) appears in the menu marked "Waiting". Delivery & Dispatch (tab 6) shows the supervisor's handover for now (see below); the owner's own details for it will be added later.
+**Linked on 19 Dec:** Inventory and Machines work as one: parts fitted on a machine come out of stock at the stock price, and Inventory is the only source of prices.
+**Waiting for the owner's details:** Delivery & Dispatch (tab 6) shows the supervisor's handover for now (see below); the owner's own details for it will be added later.
 
 **The owner can do everything the supervisor can** (client's decision, 18 Dec 2026): approve and return pieces, mark repairs fixed with the service cost, change machines, add and correct consumables, mark pieces ready to dispatch and record dispatches. Every action records who did it (A01 or S01).
 
@@ -20,7 +21,7 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 | Screen / behaviour | Rules |
 |---|---|
 | Everything on the supervisor dashboard: alerts, cards, machine map, pieces by hour, active job order | A-01, S-01 to S-03 |
-| **Cost today**: tailor wages for approved pieces, material cost (thread, needles, oil at the admin's prices), service cost (repairs), total, and **cost per approved piece** | A-01, BR-01 |
+| **Cost today**: tailor wages for approved pieces, material cost (thread, needles, oil at the prices paid in Inventory), service cost (parts fitted + mechanic's labour), total, and **cost per approved piece** | A-01, BR-01 |
 | A bar shows how the day's cost splits between wages, material and service | A-01 |
 | Alerts with **Mark fixed** (service cost and note), **Mark done** and **Change machine**, as for the supervisor. New alerts play the same sounds | T-18, BR-05, S-10 |
 
@@ -49,10 +50,10 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 ### Machines (A-06)
 | Screen / behaviour | Rules |
 |---|---|
-| One row per machine with status, who is on it, and **every cost column**: thread, needles, oil, material, service, cost per machine; totals for all machines | A-06 |
+| One row per machine with status, who is on it, and **every cost column**: thread, needles, oil, material, **parts**, **labour**, cost per machine; totals for all machines | A-06; parts and labour split added 19 Dec |
 | Period: Today, Last 7 days, Last 30 days | A-06 |
-| **Consumable prices**: thread per kg, needle each, oil per top-up. Saving records who changed what and when (price changes list) | A-06, BR-13 |
-| A new price applies **from the start of the day it is saved** (client's decision). Each consumable entry is costed at the price in force on its day, so past costs never change | A-06 |
+| **Prices in use (from Inventory)**: thread per kg, needle each, oil per top-up, with the date and supplier of the stock they come from. There is no separate price table any more (client's decision 19 Dec) | A-06 |
+| Each consumable entry is costed at the price of the **latest stock received on or before its day**, so recording a new purchase changes costs from that day and past costs never change | A-06 |
 | Tap a machine: its quantities, consumable and repair history, the cost split, and the supervisor's **Add consumable**, **Edit**, **Mark fixed** and **Change machine** | A-06, S-09, S-10 |
 
 ### Delivery & Dispatch (tab 6, interim)
@@ -74,8 +75,11 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 | Screen / behaviour | Notes |
 |---|---|
 | The owner's 18 parts (bobbin, bobbin case, presser foot, feed dogs, needle plate, thread tension spring set, needle clamp screw, thread guide, drive belt, rotary hook assembly, oil filter, needle bar, take-up lever, needle brush bar, electrical switch and cables, motor bearings, main shaft bearings, pedal and connection parts) are a list in Settings → Lists, editable by the owner | Needle, thread and oil stay consumables, tracked as before |
-| **Mark fixed** now asks for the parts replaced or repaired (part, quantity, price paid), plus the mechanic's labour charge. Service cost = labour + parts | Price typed each time (client's choice); the last stock price is suggested |
-| The machine pop-up has **Parts changed**: the machine's part history, and **Record parts changed** for routine maintenance without a breakdown. Its cost adds to the machine's service cost | Supervisor and owner |
+| **Mark fixed** asks for the parts replaced or repaired (part, quantity, cost), plus the mechanic's labour charge. Service cost = labour + parts | Supervisor and owner |
+| The machine pop-up has **Parts changed**: the machine's part history, and **Record parts changed** for routine maintenance without a breakdown. Its cost adds to the machine's parts cost | Supervisor and owner |
+| The part list shows how many of each are **in stock**. Choosing a part fills in its cost from the latest stock price × quantity; changing the quantity updates it. The cost can be changed if this purchase cost differently (shown as "cost changed by you") | Client's decision 19 Dec: inventory price, editable |
+| A part **cannot be saved as fitted if stock does not have enough** (lines for the same part are added up). The message says how many are left and how many are needed | Client's decision 19 Dec: block |
+| **Received now**: for a part bought on the spot (e.g. a nearby shop). Quantity, price per piece, shop and bill no. (optional). It goes into Inventory as today's stock received, with who entered it and "bought for M06"; then the part can be fitted | So a breakdown is not held up until the owner enters the receipt |
 | Prices are never shown in the tailor app | Owner's note |
 
 ### Inventory & Consumables (tab 5)
@@ -85,7 +89,7 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 | **Receive stock**: item, quantity, price per unit, supplier and bill no. (optional), date received | No future dates |
 | Out: consumables as tailors and supervisors log them; parts as they are fitted to machines (repair or maintenance) | Balance = received − used since the item's first receipt |
 | A **minimum** per item gives a **low stock** warning, also as a red count on the menu | |
-| Tap an item for every movement in and out (machine, person, date) | |
+| Tap an item for every movement in and out (machine, person, date). A purchase entered at a machine shows "bought for M06" | |
 
 ### Arrival count and damaged pieces (owner's notes: shortage, counting mistakes, damage)
 | Screen / behaviour | Notes |
@@ -133,7 +137,8 @@ Effects in the other modes (demo, same browser):
 ## How "Make active" reaches the other screens
 The admin's data (job orders, active order, prices, new employees) is saved in one place that the tailor and supervisor screens read.
 - When the admin makes an order active, the supervisor's header, dashboard and handover switch to it straight away, and a tailor's entry form offers the new order's items and rates.
-- When the admin saves new prices, the supervisor's material cost uses them.
+- When the owner records stock received, the supervisor's and owner's material cost use the new price from that day.
+- A part bought on the spot and entered at a machine (Received now) appears in the owner's Inventory straight away.
 - The admin's approvals, fixes, machine changes, consumables and dispatches go into the same floor record as the supervisor's. Each page takes in the other's changes live, so neither overwrites the other.
 
 In this demo the link works between tabs of the **same browser on one device**. Across devices it needs the backend.
@@ -145,11 +150,11 @@ To demo: open `admin.html`, `supervisor.html` and `tailor.html` in three tabs of
 | File | Purpose |
 |---|---|
 | `admin.html` | Page entry for admin mode. |
-| `src/admin/rules.js` | Admin rules as plain functions: rupees to paise, job order checks, create, edit while queued, make active, move back to queue, cancel and restore, status, prices with change history, staff list, next free ID, employee checks, the 9-item employee card, dashboard cost. |
+| `src/admin/rules.js` | Admin rules as plain functions: rupees to paise, job order checks, create, edit while queued, make active, move back to queue, cancel and restore, status, staff list, next free ID, employee checks, the 9-item employee card, dashboard cost. |
 | `src/shared/parts.js` | Machine parts: the list, part changes per machine (repair or maintenance), sample history. |
-| `src/shared/stock.js` | Inventory: receipts, usage, balances, minimums and low stock. |
-| `src/shared/stock.test.js` | 6 automated tests for parts, stock, arrival count and damage. |
-| `src/supervisor/PartLines.jsx` | The parts editor used when marking a repair fixed and for maintenance. |
+| `src/shared/stock.js` | Inventory: receipts (including Received now at a machine), usage, balances, minimums and low stock; the prices in use for material cost; stock of each part and the not-enough-stock check. |
+| `src/shared/stock.test.js` | 10 automated tests for parts, stock, inventory prices, the stock check, Received now, the parts/labour split, arrival count and damage. |
+| `src/supervisor/PartLines.jsx` | The parts editor used when marking a repair fixed and for maintenance: stock shown, cost filled from stock, not-enough-stock message and Received now. |
 | `src/admin/AdminInventory.jsx` | Inventory tab. |
 | `src/admin/PhotoPicker.jsx` | Employee photo and initials avatar. |
 | `src/shared/settings.js` | The owner's settings every mode follows: shift timings by date, floor layout, who works on which machine, people (with edits, PINs, active), pick lists; demo sign-in check. |
@@ -166,17 +171,28 @@ To demo: open `admin.html`, `supervisor.html` and `tailor.html` in three tabs of
 | `src/admin/CostStrip.jsx` | Dashboard cost figures (A-01). |
 | `src/admin/FloorHistory.jsx` | Production floor with the day picker (A-02). |
 | `src/admin/JobOrders.jsx` | Job order list, create/edit form, details, make active (A-03 to A-05). |
-| `src/admin/AdminMachines.jsx` | Machine cost table and price entry (A-06). |
+| `src/admin/AdminMachines.jsx` | Machine cost table (A-06) with parts and labour columns, and the prices in use from Inventory. |
 | `src/admin/Employees.jsx` | Employee cards, list, details and create form (A-09, A-10). |
 | `src/admin/i18n.js` | English and Tamil wording; anything missing falls back to the supervisor's. **Tamil needs review by the client.** |
 | `src/admin/admin.css` | Admin layout: side menu on wide screens, scrolling strip on phones. |
-| `src/shared/adminData.js` | The shared admin data that all three modes read: sample job orders, active order, prices, and the price in force on any day. |
+| `src/shared/adminData.js` | The shared admin data that all three modes read: sample job orders and the active order. |
 
 Changes to shared files:
 - `src/supervisor/App.jsx` now uses the shared actions and takes in changes the owner makes in another tab (before, a supervisor page open at the same time could overwrite them).
 - `src/supervisor/Floor.jsx` and `TailorSheet.jsx` gained a read-only switch, used only for earlier days in the admin's floor history.
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
+
+## How the Inventory–Machines link was tested (19 Dec)
+- `npm test`: 97 tests pass. The two tests for the old price table were removed with it; four new ones cover inventory prices by day, the stock check (including two lines of the same part and a part never received), Received now, and the parts/labour split.
+- Walkthrough at 1366px, 390px and 320px Tamil, owner and supervisor pages open together:
+  - admin Machines shows the Parts and Labour columns and "Prices in use (from Inventory)": thread ₹320, needle ₹8, oil ₹15;
+  - on M06, Drive belt filled ₹180 (2 in stock); quantity 2 changed it to ₹360; typing ₹200 showed "cost changed by you";
+  - 4 needle plates with 2 in stock: "Not enough in stock: 2 left, 4 needed", and Save did nothing; Received now with an empty price showed "Required"; 2 at ₹310 from Velu Machine Stores cleared the message, and the parts saved: M06 parts ₹1,440;
+  - Inventory: needle plate balance 0, movements "+2 … Velu Machine Stores · bought for M06" then "−4 · M06";
+  - receiving thread at ₹340 changed the price in use to ₹340 from today;
+  - supervisor: fixing M04 with 3 feed dogs (2 in stock) was blocked; Received now 1 at ₹260, then ₹780 parts + ₹150 labour = ₹930; the owner's table showed M04 parts ₹780, labour ₹150;
+  - no errors, no sideways scrolling.
 
 ## How the owner's-notes features were tested
 - `npm test`: 95 tests pass.
@@ -242,7 +258,10 @@ Changes to shared files:
 - A sample tailor's day does not include sample pauses for production; their lunch break is shown only in attendance hours.
 - Sample helpers and supervisors are marked present on earlier days; today they start as "Not marked".
 - Shift changes: a change saved later the same day replaces an earlier change for the same start date.
-- Stock: thread, needle and oil usage is counted from the last 30 days of logs; older usage needs the backend. Stock receipts cannot be edited or deleted yet.
+- Stock: thread, needle and oil usage is counted from the last 30 days of logs; older usage needs the backend. Stock receipts, including Received now, cannot be edited or deleted yet.
+- The stock check applies to parts only. Thread, needles and oil are logged by tailors during work and are not blocked; a negative balance shows in Inventory.
+- A part's cost and the material prices use the **latest** purchase price, not an average of older and newer stock.
+- In the demo, a Received now entry is kept in the floor record of this browser; with the backend it is one stock record on the server.
 - A damaged piece does not change the tailor's earnings; a deduction rule is the owner's decision.
 - Photos are kept in the browser in the demo; on the server they will be stored with the employee record.
 - In the demo the PIN is kept in the browser. In the finished app the server will store it scrambled (hashed) so nobody, including the admin, can read it.
@@ -252,6 +271,12 @@ Changes to shared files:
 - In the demo, sample tailors' pieces follow whichever order is active, so moving an order back also moves the sample pieces. Real entries keep the order they were made on.
 - The employee period filter is Today, 7 or 30 days. A full calendar picker comes with the Attendance tab (A-11).
 
+## Client decisions (19 Dec 2026, Inventory and Machines)
+1. A part fitted to a machine is costed from the Inventory price; it can be changed if that purchase cost differently.
+2. A part cannot be recorded as fitted if stock does not have enough. A part bought on the spot is entered at the machine as stock received first.
+3. Inventory is the one source of prices. The separate consumable price table in Machines is removed; this replaces decision 2 of 18 Dec for consumable prices (a new purchase price applies from the day it is received).
+4. Inventory = the store (what was bought, what is left, what to reorder). Machines = each machine's service book (what it used, repairs, cost per machine). One record at the machine updates both.
+
 ## Client decisions (18 Dec 2026, stage 2)
 5. Any sign-in counts as a present day.
 6. Attendance can be marked and corrected by the supervisor and the owner, with who changed what recorded.
@@ -260,6 +285,6 @@ Changes to shared files:
 
 ## Client decisions (18 Dec 2026)
 1. The owner can do everything the supervisor can.
-2. A new price applies only from the day it is saved.
+2. A new price applies only from the day it is saved. (For consumables, replaced on 19 Dec: prices now come from Inventory purchases.)
 3. An order made active by mistake can be moved back to the queue, and a queued order can be cancelled.
 4. A new tailor's machine is assigned later, by the supervisor or the admin.

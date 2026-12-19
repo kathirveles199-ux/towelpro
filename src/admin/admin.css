@@ -135,12 +135,7 @@
 .ad-two > .tp-section { margin-top: 0; }
 @media (min-width: 1280px) { .ad-two { grid-template-columns: minmax(0, 1fr) 300px; } }
 .ad-mtable tbody tr.is-repair th, .ad-mtable tbody tr.is-repair td { background: var(--tp-bad-050); }
-.ad-price-form { display: grid; gap: 12px; margin-top: 10px; }
 
-.ad-price-form label { display: grid; gap: 5px; font-weight: 600; font-size: 15px; }
-.ad-price-form input { min-height: 48px; padding: 0 12px 0 6px; background: transparent; font-size: 17px; outline: none; }
-.ad-price-form .tp-error { margin: 0; font-size: 13px; }
-.ad-price-form > p { margin: 0; grid-column: 1 / -1; }
 .ad-plog { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
 .ad-plog li { display: grid; gap: 2px; border-bottom: 1px solid var(--wash); padding-bottom: 8px; }
 .ad-split { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -201,10 +196,8 @@
   .ad-nav { border-right: 0; background: transparent; }
 }
 /* Inputs keep a browser default width; let them shrink with narrow screens. */
-.ad-price-form { grid-template-columns: minmax(0, 1fr); }
-.ad-price-form label, .ad-money { min-width: 0; }
+.ad-money { min-width: 0; }
 .ad-money input { width: 100%; }
-@media (min-width: 640px) and (max-width: 1279px) { .ad-price-form { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; } }
 .ad-rgroup li { display: flex; gap: 8px; }
 .ad-rgroup span, :root:lang(ta) .ad-rgroup span { min-width: 0; flex: none; }
 @media (max-width: 480px) { .ad-emp-items div { grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); } }
@@ -298,3 +291,7 @@
 .ad-inv-top, .ad-set { grid-template-columns: minmax(0, 1fr); }
 .ad-chips li { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .ad-inv-top .sv-sum4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Prices in use, from Inventory (A-06) */
+.ad-prices .ad-plog li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.ad-prices .ad-plog .sv-hist-when { grid-column: 1 / -1; }

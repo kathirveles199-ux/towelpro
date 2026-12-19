@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validatePartLine, addPartChanges, partsFor, linesTotalPaise, DEFAULT_PARTS } from './parts.js';
-import { stockItems, stockSummary, validateReceipt, addReceipt, setMinLevel, partKey, lastPrice } from './stock.js';
-import { machineTable, handoverFlow, validateCount, recordCount, validateDamage, recordDamage, emptyHandover, withStatus } from '../supervisor/stage2.js';
+import { stockItems, stockSummary, validateReceipt, addReceipt, setMinLevel, partKey, lastPrice, stockPrices, partStock, stockShortfall, addStockIn, receipts } from './stock.js';
+import { machineTable, materialPaise, handoverFlow, validateCount, recordCount, validateDamage, recordDamage, emptyHandover, withStatus } from '../supervisor/stage2.js';
 import { buildFloor, emptyOverlay, fixAlert } from '../supervisor/floor.js';
 import { SAMPLE_JOB_ORDERS } from './adminData.js';
 
@@ -78,5 +78,51 @@ describe('arrival count and damaged pieces', () => {
     const h = recordDamage(emptyHandover(), flow, { itemId: 'i3', pieces: '4', reason: 'stitching', checkedBy: 'Ravi', tailorId: 'T09' }, NOW, 'S01');
     const after = handoverFlow(job, floor, NOW, h).items.find((i) => i.id === 'i3');
     expect(after).toMatchObject({ damaged: 4, good: i3.good - 4, toComplete: i3.toComplete + 4, canMarkReady: i3.canMarkReady - 4 });
+  });
+});
+
+describe('inventory as the price source (client decisions 19 Dec 2026)', () => {
+  const store = {};
+  const DAY = 24 * 3600000;
+  it('material cost uses the price of the latest stock received on or before the day of use', () => {
+    const s = addReceipt(store, { item: 'thread', qty: '20', unitPrice: '340', date: '2026-12-18' }, stockItems(store), NOW, 'A01');
+    const at = stockPrices(s, emptyOverlay(), NOW);
+    expect(at(NOW).thread).toBe(34000);
+    expect(at(NOW - DAY).thread).toBe(32000); // yesterday keeps the earlier purchase price
+    const logs = [{ kind: 'thread', amount: 1, at: NOW }, { kind: 'thread', amount: 1, at: NOW - DAY }];
+    expect(materialPaise(logs, at)).toBe(34000 + 32000);
+  });
+  it('a part cannot be fitted beyond the stock; lines of the same part are added up', () => {
+    const stock = partStock(store, emptyOverlay(), floor, NOW);
+    const have = stock['Drive belt'].balance;
+    expect(stock['Drive belt'].unitPaise).toBe(18000);
+    expect(stockShortfall([{ part: 'Drive belt', qty: String(have) }], stock)).toEqual({});
+    expect(stockShortfall([{ part: 'Drive belt', qty: String(have + 1) }], stock)).toEqual({ 0: { have, need: have + 1 } });
+    expect(Object.keys(stockShortfall([{ part: 'Drive belt', qty: '1' }, { part: 'Drive belt', qty: String(have) }], stock))).toEqual(['0', '1']);
+    expect(stockShortfall([{ part: 'Thread guide', qty: '1' }], stock)).toEqual({ 0: { have: 0, need: 1 } }); // never received
+  });
+  it('"Received now" at a machine adds today\'s receipt with who entered it, so the part can be fitted', () => {
+    const items = stockItems(store);
+    expect(() => addStockIn(emptyOverlay(), { item: partKey('Thread guide'), qty: '0', unitPrice: '45' }, items, NOW, 'S01')).toThrow();
+    const ov = addStockIn(emptyOverlay(), { item: partKey('Thread guide'), qty: '2', unitPrice: '45', supplier: 'Velu Stores' }, items, NOW, 'S01', 'M07');
+    expect(receipts(store, NOW, ov).at(-1)).toMatchObject({ item: partKey('Thread guide'), qty: 2, unitPaise: 4500, by: 'S01', atMachine: 'M07', at: NOW });
+    const stock = partStock(store, ov, floor, NOW);
+    expect(stock['Thread guide']).toMatchObject({ balance: 2, unitPaise: 4500 });
+    expect(stockShortfall([{ part: 'Thread guide', qty: '1' }], stock)).toEqual({});
+  });
+  it('machine service = parts fitted + labour; a repair\'s parts are counted once', () => {
+    const alert = floor.flatMap((t) => t.alerts).find((a) => a.kind === 'repair' && a.machine === 'M04');
+    const base = machineTable(floor, NOW, 'today', emptyOverlay()).find((r) => r.machine === 'M04');
+    const ov = {
+      ...fixAlert(emptyOverlay(), alert.id, NOW, 'S01', { costPaise: 25000, labourPaise: 5000 }),
+      partChanges: [
+        ...addPartChanges([], 'M04', [{ part: 'Feed dogs', qty: '1', cost: '200' }], 'repair', NOW, 'S01', { alertId: alert.id }),
+        ...addPartChanges([], 'M04', [{ part: 'Bobbin', qty: '2', cost: '40' }], 'maintenance', NOW, 'S01'),
+      ],
+    };
+    const m4 = machineTable(floor, NOW, 'today', ov).find((r) => r.machine === 'M04');
+    expect(m4.partsPaise - base.partsPaise).toBe(20000 + 4000);
+    expect(m4.labourPaise - base.labourPaise).toBe(5000);
+    expect(m4.servicePaise).toBe(m4.partsPaise + m4.labourPaise);
   });
 });
