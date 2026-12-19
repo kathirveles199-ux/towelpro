@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import Sheet from './Sheet.jsx';
-import PartLines from './PartLines.jsx';
+import PartLines, { linesReady } from './PartLines.jsx';
 import { parseCost } from './stage2.js';
-import { linesValid, linesTotalPaise, partsList } from '../shared/parts.js';
-import { liveStore } from '../shared/settings.js';
+import { linesTotalPaise } from '../shared/parts.js';
 import { formatTime, formatRupees } from '../tailor/rules.js';
 
 // Marking a repair done (BR-05): parts replaced or repaired, each with the price paid, plus the
 // mechanic's labour charge and a note (S-08). Service cost = labour + parts.
-export default function FixSheet({ ctx, alert, onSave, onClose, now = Date.now() }) {
+// stock / onReceive: parts in stock, and "Received now" for a part bought on the spot (see PartLines).
+export default function FixSheet({ ctx, alert, onSave, onClose, stock, onReceive }) {
   const { tr, lang } = ctx;
   const [labour, setLabour] = useState('');
   const [note, setNote] = useState('');
@@ -21,7 +21,7 @@ export default function FixSheet({ ctx, alert, onSave, onClose, now = Date.now()
     setTried(true);
     const { paise, error: e } = parseCost(labour.trim());
     if (e) { setError(e); return; }
-    if (!linesValid(lines, partsList(liveStore()))) return;
+    if (!linesReady(lines, stock)) return;
     onSave({ costPaise: paise + partsPaise, labourPaise: paise, note, parts: lines, machine: alert.machine });
   }
   return (
@@ -29,7 +29,7 @@ export default function FixSheet({ ctx, alert, onSave, onClose, now = Date.now()
       onClose={onClose} onSubmit={save} closeLabel={tr('close')}>
       <div className="tp-form sv-form">
         <h3 className="sv-h3">{tr('partsChanged')} <small className="tp-muted">({tr('optional')})</small></h3>
-        <PartLines ctx={ctx} lines={lines} onChange={setLines} now={now} showErrors={tried} />
+        <PartLines ctx={ctx} lines={lines} onChange={setLines} showErrors={tried} stock={stock} onReceive={onReceive} machine={alert.machine} />
         <label>{tr('labourLabel')}
           <input value={labour} inputMode="decimal" placeholder="0" aria-invalid={!!error} aria-describedby="fx-help"
             onChange={(e) => { setLabour(e.target.value.replace(/[^\d.]/g, '')); setError(null); }} />

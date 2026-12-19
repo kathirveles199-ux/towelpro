@@ -46,25 +46,13 @@ export const SAMPLE_JOB_ORDERS = [
 export const SAMPLE_ACTIVE_BILL = '2481';
 
 // Prices the admin sets (A-06), in paise.
+// Default consumable prices for calculations without stock data (tests); the apps use Inventory prices.
 export const SAMPLE_PRICES = { thread: 32000 /* per kg */, needle: 800 /* each */, oil: 1500 /* per top-up */ };
 
 // Pieces the floor stitched on earlier days, per item, for the sample orders (from the server in production).
 export const EARLIER_ENTERED = { 2481: { i1: 5200, i2: 1800, i3: 3400 } };
 
 // ---------- reading ----------
-// Prices in force at time `at` (client's choice, 18 Dec 2026): a new price counts from the start of
-// the day it was saved; earlier days keep the price they had. Uses the admin's price-change list.
-export function priceOn(current, log, at) {
-  if (!log?.length) return current;
-  const sorted = [...log].sort((a, b) => a.at - b.at);
-  let p = sorted[0].from;
-  for (const ch of sorted) {
-    const d = new Date(ch.at); d.setHours(0, 0, 0, 0);
-    if (d.getTime() <= at) p = ch.to;
-  }
-  return p;
-}
-
 export function adminData(raw = null) {
   const jobs = raw?.jobOrders?.length ? raw.jobOrders : SAMPLE_JOB_ORDERS;
   const activeBill = raw?.activeBill ?? SAMPLE_ACTIVE_BILL;
@@ -73,11 +61,7 @@ export function adminData(raw = null) {
     jobs,
     activeBill,
     activeJob,
-    prices: { ...SAMPLE_PRICES, ...(raw?.prices ?? {}) },
     employees: raw?.employees ?? [],
-    priceLog: raw?.priceLog ?? [],
-    // Pass this wherever material cost is worked out, so each entry uses the price of its day.
-    priceAt: (at) => priceOn({ ...SAMPLE_PRICES, ...(raw?.prices ?? {}) }, raw?.priceLog ?? [], at),
   };
 }
 

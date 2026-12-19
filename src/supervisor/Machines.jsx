@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Wrench, Cylinder, Scissors, Droplet, ArrowLeftRight, Pencil } from 'lucide-react';
 import Sheet from './Sheet.jsx';
-import PartLines, { blankPartLine } from './PartLines.jsx';
-import { linesValid, partsList } from '../shared/parts.js';
+import PartLines, { blankPartLine, linesReady } from './PartLines.jsx';
 import { liveStore } from '../shared/settings.js';
+import { partStock } from '../shared/stock.js';
 import { machineTable, validateAmount } from './stage2.js';
 import { formatRupees, formatTime, formatDuration } from '../tailor/rules.js';
 
@@ -33,7 +33,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
           <div><dt>{tr('repairs')}</dt><dd>{rows.reduce((a, r) => a + r.repairs.length, 0)}</dd></div>
           <div><dt>{tr('downtime')}</dt><dd>{formatDuration(total('downtimeMs'), lang)}</dd></div>
         </dl>
-        <p className="tp-muted sv-small">{tr('materialHelp')} {tr('samplePrices')}</p>
+        <p className="tp-muted sv-small">{tr('materialHelp')}</p>
       </section>
 
       <section className="tp-section">
@@ -54,13 +54,15 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
       </section>
 
       {open && (
-        <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} onClose={() => setOpenM(null)} />
+        <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} onClose={() => setOpenM(null)}
+          stock={partStock(liveStore(), overlay, floor, now)} />
       )}
     </>
   );
 }
 
-export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra = null, now = Date.now() }) {
+// stock: parts in stock (partStock), for recording parts changed.
+export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra = null, now = Date.now(), stock = {} }) {
   const { tr, lang } = ctx;
   const [kind, setKind] = useState('thread');
   const [amount, setAmount] = useState('');
@@ -123,7 +125,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
       </div>
       {error && <p className="tp-error" role="alert">{tr(error)}</p>}
 
-      <MachineParts ctx={ctx} row={row} now={now} actions={actions} day={day} money={money} />
+      <MachineParts ctx={ctx} row={row} actions={actions} day={day} money={money} stock={stock} />
 
       <h3 className="sv-h3">{tr('history')}</h3>
       {events.length === 0 ? <p className="tp-muted">{tr('noHistory')}</p> : (
@@ -164,7 +166,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
 }
 
 // Parts changed on this machine (owner's notes, page 4): history, and routine maintenance entry.
-function MachineParts({ ctx, row, now, actions, day, money }) {
+function MachineParts({ ctx, row, actions, day, money, stock }) {
   const { tr } = ctx;
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState([blankPartLine()]);
@@ -172,7 +174,7 @@ function MachineParts({ ctx, row, now, actions, day, money }) {
   const [tried, setTried] = useState(false);
   function save() {
     setTried(true);
-    if (!lines.length || !linesValid(lines, partsList(liveStore()))) return;
+    if (!lines.length || !linesReady(lines, stock)) return;
     actions.recordParts(row.machine, lines, note);
     setOpen(false); setLines([blankPartLine()]); setNote(''); setTried(false);
   }
@@ -185,7 +187,7 @@ function MachineParts({ ctx, row, now, actions, day, money }) {
       {open && (
         <div className="sv-parts-form">
           <p className="tp-muted sv-small">{tr('recordPartsHelp')}</p>
-          <PartLines ctx={ctx} lines={lines} onChange={setLines} now={now} showErrors={tried} />
+          <PartLines ctx={ctx} lines={lines} onChange={setLines} showErrors={tried} stock={stock} onReceive={actions.receiveStock} machine={row.machine} />
           <label className="sv-add-field">{tr('noteLabel')} <small>({tr('optional')})</small>
             <input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
           </label>

@@ -83,11 +83,11 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
           <h3 className="sv-h3">{tr('inv_movements')}</h3>
           {open.ins.length + open.outs.length === 0 ? <p className="tp-muted">{tr('inv_noMoves')}</p> : (
             <ul className="sv-hist">
-              {[...open.ins.map((r) => ({ t: 'in', at: r.at, r })), ...open.outs.map((u) => ({ t: 'out', at: u.at, u }))].sort((a, b) => b.at - a.at).slice(0, 80).map((m, i) => (
+              {[...open.ins.map((r) => ({ t: 'in', at: r.at, r })), ...open.outs.map((u) => ({ t: 'out', at: u.at, u }))].sort((a, b) => (b.at - a.at) || (a.t === 'out' ? -1 : 1)).slice(0, 80).map((m, i) => (
                 <li key={i} className={m.t === 'in' ? 'is-in' : ''}>
                   <span className="sv-hist-when">{new Date(m.at).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} {formatTime(m.at)}</span>
                   {m.t === 'in'
-                    ? <span><b>+{qty(open, m.r.qty)}</b> · {money(m.r.unitPaise)} {tr('inv_each')}{m.r.supplier && ` · ${m.r.supplier}`}{m.r.billNo && ` · ${tr('bill')} ${m.r.billNo}`} · {m.r.by}</span>
+                    ? <span><b>+{qty(open, m.r.qty)}</b> · {money(m.r.unitPaise)} {tr('inv_each')}{m.r.supplier && ` · ${m.r.supplier}`}{m.r.billNo && ` · ${tr('bill')} ${m.r.billNo}`}{m.r.atMachine && ` · ${tr('inv_atMachine', { m: m.r.atMachine })}`} · {m.r.by}</span>
                     : <span>−{qty(open, m.u.qty)} · {m.u.machine}{m.u.by && ` · ${m.u.by}`}</span>}
                 </li>
               ))}

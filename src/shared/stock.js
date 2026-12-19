@@ -2,6 +2,11 @@
 // In: the owner records what was received into the store (quantity, unit price, supplier, bill no.).
 // Out: thread, needles and oil used on machines (consumable logs) and parts fitted to machines.
 // Balance = received − used since the item's first receipt (its opening stock). Low stock when balance ≤ minimum.
+// Client's decisions (19 Dec 2026):
+// - Inventory is the one price source: machine material cost uses the price of the latest stock received
+//   on or before the day of use; a part fitted to a machine is costed from the latest stock price (editable).
+// - A part cannot be recorded as fitted if the stock does not have enough. The supervisor or owner can
+//   record a purchase on the spot ("Received now"); it goes into the floor record as a stock receipt.
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { allMachines } from './settings.js';
 import { partsList, partsSince } from './parts.js';
@@ -24,8 +29,13 @@ const SAMPLE_RECEIPTS = [
 const SAMPLE_MIN = { thread: 10, needle: 50, oil: 20, [partKey('Bobbin')]: 10, [partKey('Bobbin case')]: 2, [partKey('Presser foot')]: 1, [partKey('Drive belt')]: 1 };
 
 const stockOf = (store) => store?.stock ?? {};
-export function receipts(store, now) {
-  return [...SAMPLE_RECEIPTS.map((r) => ({ ...r, at: atHour(now, 0) - r.daysAgo * DAY_MS + 10 * HOUR_MS })), ...(stockOf(store).receipts ?? [])];
+// overlay.stockIns: purchases recorded at a machine by the supervisor or owner (shared floor record).
+export function receipts(store, now, overlay = {}) {
+  return [
+    ...SAMPLE_RECEIPTS.map((r) => ({ ...r, at: atHour(now, 0) - r.daysAgo * DAY_MS + 10 * HOUR_MS })),
+    ...(stockOf(store).receipts ?? []),
+    ...(overlay?.stockIns ?? []),
+  ];
 }
 export const minLevels = (store) => ({ ...SAMPLE_MIN, ...(stockOf(store).min ?? {}) });
 
@@ -48,7 +58,7 @@ function usage(store, overlay, floor, now) {
 }
 
 export function stockSummary(store, overlay, floor, now) {
-  const all = receipts(store, now);
+  const all = receipts(store, now, overlay);
   const used = usage(store, overlay, floor, now);
   const min = minLevels(store);
   return stockItems(store).map((it) => {
@@ -70,10 +80,41 @@ export function stockSummary(store, overlay, floor, now) {
 }
 const round = (n) => Math.round(n * 100) / 100;
 
-// The last price paid for a part, to suggest when fitting it (it can be changed).
-export function lastPrice(store, now, itemKey) {
-  const r = receipts(store, now).filter((x) => x.item === itemKey).sort((a, b) => b.at - a.at)[0];
+// The last price paid for an item, to fill in when fitting it (it can be changed).
+export function lastPrice(store, now, itemKey, overlay = {}) {
+  const r = receipts(store, now, overlay).filter((x) => x.item === itemKey).sort((a, b) => b.at - a.at)[0];
   return r?.unitPaise ?? null;
+}
+
+// Material prices for machine cost: for each consumable, the unit price of the latest stock received
+// on or before time `at` (if used before the first receipt, that first receipt's price; none at all: 0).
+export function stockPrices(store, overlay, now) {
+  const byItem = Object.fromEntries(CONSUMABLES.map((c) => [c.key, receipts(store, now, overlay).filter((r) => r.item === c.key).sort((a, b) => a.at - b.at)]));
+  return (at) => Object.fromEntries(CONSUMABLES.map((c) => {
+    const ins = byItem[c.key];
+    const r = [...ins].reverse().find((x) => x.at <= at) ?? ins[0];
+    return [c.key, r?.unitPaise ?? 0];
+  }));
+}
+
+// Stock of each part, for fitting: balance on hand and the price to fill in.
+export function partStock(store, overlay, floor, now) {
+  return Object.fromEntries(stockSummary(store, overlay, floor, now).filter((it) => it.kind === 'part')
+    .map((it) => [it.name, { balance: it.balance, unitPaise: it.lastUnitPaise, tracked: it.tracked }]));
+}
+
+// Lines asking for more of a part than the stock has (lines of the same part are added up).
+// Returns { [lineIndex]: { have, need } } for every line of a short part.
+export function stockShortfall(lines, stock) {
+  const need = {};
+  for (const l of lines) if (l.part && /^\d+$/.test(String(l.qty))) need[l.part] = (need[l.part] ?? 0) + Number(l.qty);
+  const out = {};
+  lines.forEach((l, i) => {
+    if (!l.part || need[l.part] == null) return;
+    const have = Math.max(0, stock[l.part]?.balance ?? 0);
+    if (need[l.part] > have) out[i] = { have, need: need[l.part] };
+  });
+  return out;
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -109,6 +150,17 @@ export function addReceipt(store, f, items, now, by) {
   };
   const st = stockOf(store);
   return { ...store, stock: { ...st, receipts: [...(st.receipts ?? []), rec] }, log: [...(store.log ?? []), { at: now, by, action: 'stockIn', item: f.item, qty: rec.qty }] };
+}
+
+// "Received now": a purchase recorded at the machine (today, by the supervisor or owner), kept in the floor record.
+export function addStockIn(overlay, f, items, now, by, machine = null) {
+  const today = dayKey(now);
+  if (Object.keys(validateReceipt({ ...f, date: today }, items, now)).length) throw new Error('Invalid receipt');
+  const rec = {
+    id: `RN-${now}-${f.item}`, item: f.item, qty: Number(f.qty), unitPaise: Math.round(Number(f.unitPrice) * 100),
+    supplier: (f.supplier ?? '').trim(), billNo: (f.billNo ?? '').trim(), at: now, by, enteredAt: now, atMachine: machine,
+  };
+  return { ...overlay, stockIns: [...(overlay.stockIns ?? []), rec] };
 }
 
 export function setMinLevel(store, key, value, now, by) {

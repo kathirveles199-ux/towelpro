@@ -137,11 +137,11 @@ export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()
   const from = periodStart(now, period);
   const past = PAST_REPAIRS.filter((r) => r.machine === machine).map((r) => {
     const at = atHour(now, 0) - r.daysAgo * DAY_MS + (r.from[0] * 60 + r.from[1]) * 60000;
-    return { id: `PR-${machine}-${r.daysAgo}`, at, fixedAt: at + r.mins * 60000, costPaise: r.costPaise, note: r.note, status: 'closed' };
+    return { id: `PR-${machine}-${r.daysAgo}`, at, fixedAt: at + r.mins * 60000, costPaise: r.costPaise, labourPaise: r.costPaise, note: r.note, status: 'closed' };
   });
   const today = floor.flatMap((t) => t.alerts).filter((a) => a.kind === 'repair' && a.machine === machine).map((a) => {
     const f = overlay.fixedAlerts?.[a.id];
-    return { id: a.id, at: a.at, fixedAt: f?.at ?? null, costPaise: f?.costPaise ?? 0, note: f?.note ?? '', status: f ? 'closed' : 'open' };
+    return { id: a.id, at: a.at, fixedAt: f?.at ?? null, costPaise: f?.costPaise ?? 0, labourPaise: f?.labourPaise ?? null, note: f?.note ?? '', status: f ? 'closed' : 'open' };
   });
   return [...past, ...today].filter((r) => r.at >= from && r.at <= now)
     .map((r) => ({ ...r, downtimeMs: (r.fixedAt ?? now) - r.at })).sort((a, b) => b.at - a.at);
@@ -153,17 +153,20 @@ export function machineTable(floor, now, period, overlay = emptyOverlay(), price
   return [...floor].sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
     const logs = consumableLogs(t.machine, now, period, overlay, floor);
     const repairs = repairsFor(t.machine, now, period, floor, overlay);
-    // Parts: those fitted during a repair are already in that repair's cost; routine ones add to service.
+    // Service = labour + every part fitted (at repair or as maintenance). A repair's cost already holds the
+    // parts fitted during it, so its labour is kept apart (or worked out) and parts are counted once.
     const parts = partsFor(t.machine, now, period, overlay);
-    const maintPaise = parts.filter((p) => p.kind !== 'repair').reduce((a, p) => a + p.costPaise, 0);
+    const partsPaise = parts.reduce((a, p) => a + p.costPaise, 0);
+    const repairParts = (id) => parts.filter((p) => p.alertId === id).reduce((a, p) => a + p.costPaise, 0);
+    const labourPaise = repairs.reduce((a, r) => a + (r.labourPaise ?? Math.max(0, r.costPaise - repairParts(r.id))), 0);
     return {
       machine: t.machine, status: t.status, tailorId: t.id, tailorName: t.name,
       logs, repairs,
       materialPaise: materialPaise(logs, prices),
       // Admin only (A-06): the split by consumable.
       costByKind: Object.fromEntries(['thread', 'needle', 'oil'].map((k) => [k, materialPaise(logs.filter((l) => l.kind === k), prices)])),
-      parts, partsPaise: parts.reduce((a, p) => a + p.costPaise, 0),
-      servicePaise: repairs.reduce((a, r) => a + r.costPaise, 0) + maintPaise,
+      parts, partsPaise, labourPaise,
+      servicePaise: labourPaise + partsPaise,
       downtimeMs: repairs.reduce((a, r) => a + r.downtimeMs, 0),
       qty: ['thread', 'needle', 'oil'].reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k).reduce((a, l) => a + l.amount, 0) }), {}),
     };
