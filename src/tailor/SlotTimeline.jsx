@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Pause, AlertTriangle } from 'lucide-react';
-import { SCHEDULE, atHour, slotLabel, stitchLabel, hourState, repairHit } from './rules.js';
+import { scheduleOn, atHour, slotLabel, stitchLabel, hourState, repairHit } from './rules.js';
 import { findItem, readAdmin } from '../shared/adminData.js';
 
 // Today's hours as one compact strip (T-05, T-07, T-20): 9–10 … 5–6, plus overtime hours.
@@ -13,7 +13,8 @@ export default function SlotTimeline({ ctx, shift, now, job }) {
   const day = shift.startedAt;
   const hour12 = (h) => ((h + 11) % 12) + 1;
   const cells = [];
-  for (let h = SCHEDULE.startHour; h < SCHEDULE.endHour; h++) {
+  const sched = scheduleOn(day);
+  for (let h = sched.startHour; h < sched.endHour; h++) {
     const end = atHour(day, h + 1);
     const slot = shift.slots.find((s) => !s.overtime && s.endsAt === end);
     let state = hourState(slot, shift, now);

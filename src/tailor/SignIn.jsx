@@ -1,6 +1,6 @@
 import { BrandMark, Wordmark } from '../shared/Brand.jsx';
 import { useState } from 'react';
-import { SAMPLE_TAILORS } from './sampleData.js';
+import { signInCheck } from '../shared/settings.js';
 
 // Demo sign-in against sample accounts. In production the PIN is checked by the
 // server, which also limits wrong attempts; nothing secret lives in the browser.
@@ -11,8 +11,9 @@ export default function SignIn({ tr, lang, onLang, onSignIn }) {
 
   function submit(e) {
     e.preventDefault();
-    const tailor = SAMPLE_TAILORS.find((x) => x.id === id.trim().toUpperCase() && x.pin === pin);
+    const tailor = signInCheck('tailor', id, pin);
     if (!tailor) { setError(tr('wrongPin')); return; }
+    if (tailor.error) { setError(tr(tailor.error)); return; }
     onSignIn(tailor.id);
   }
 

@@ -1,6 +1,7 @@
 // Supervisor stage 2 rules: Machine Management (S-08 to S-10), Employee Development (S-11, S-12)
 // and Production Handover (S-13 to S-15). Pure functions: no React, no storage.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.2).
+import { partsFor } from '../shared/parts.js';
 import { ROSTER, pastSampleDay, tailorTotals, emptyOverlay, dayKey } from './floor.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
@@ -152,13 +153,17 @@ export function machineTable(floor, now, period, overlay = emptyOverlay(), price
   return [...floor].sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
     const logs = consumableLogs(t.machine, now, period, overlay, floor);
     const repairs = repairsFor(t.machine, now, period, floor, overlay);
+    // Parts: those fitted during a repair are already in that repair's cost; routine ones add to service.
+    const parts = partsFor(t.machine, now, period, overlay);
+    const maintPaise = parts.filter((p) => p.kind !== 'repair').reduce((a, p) => a + p.costPaise, 0);
     return {
       machine: t.machine, status: t.status, tailorId: t.id, tailorName: t.name,
       logs, repairs,
       materialPaise: materialPaise(logs, prices),
       // Admin only (A-06): the split by consumable.
       costByKind: Object.fromEntries(['thread', 'needle', 'oil'].map((k) => [k, materialPaise(logs.filter((l) => l.kind === k), prices)])),
-      servicePaise: repairs.reduce((a, r) => a + r.costPaise, 0),
+      parts, partsPaise: parts.reduce((a, p) => a + p.costPaise, 0),
+      servicePaise: repairs.reduce((a, r) => a + r.costPaise, 0) + maintPaise,
       downtimeMs: repairs.reduce((a, r) => a + r.downtimeMs, 0),
       qty: ['thread', 'needle', 'oil'].reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k).reduce((a, l) => a + l.amount, 0) }), {}),
     };
@@ -228,24 +233,33 @@ export function handoverFlow(job, floor, now, handover = emptyHandover()) {
     ...mine(handover.dispatches),
   ].sort((a, b) => b.at - a.at);
   const readyRecords = mine(handover.ready);
+  const counts = (handover.counts ?? {})[job.billNo] ?? {};
+  const damages = mine(handover.damages ?? []);
   const items = job.items.map((it) => {
     const stitched = job.active ? (earlierEntered(job)[it.id] ?? 0) + today(it.id, 'qty')
       : job.queued ? 0 : (early.approved[it.id] ?? earlierEntered(job)[it.id] ?? 0);
     const approved = (early.approved[it.id] ?? 0) + today(it.id, 'approved');
     const ready = (early.ready[it.id] ?? 0) + readyRecords.reduce((a, r) => a + (r.items[it.id] ?? 0), 0);
     const dispatched = dispatches.reduce((a, d) => a + (d.items[it.id] ?? 0), 0);
+    // Arrival count (shortage) and damaged pieces (owner's notes): the order is worked against what
+    // actually arrived, and damaged pieces are not good pieces.
+    const count = counts[it.id] ?? null;
+    const received = count ? count.counted : it.quantity;
+    const damaged = damages.filter((d) => d.itemId === it.id).reduce((a, d) => a + d.pieces, 0);
+    const good = Math.max(0, approved - damaged);
     return {
-      ...it, stitched, approved,
-      toComplete: Math.max(0, it.quantity - approved),
+      ...it, stitched, approved, received, shortage: count ? it.quantity - count.counted : null, count, damaged, good,
+      toComplete: Math.max(0, received - good),
       ready, dispatched,
-      canMarkReady: Math.max(0, approved - ready), // BR-10: only approved, finished and packed pieces
+      canMarkReady: Math.max(0, good - ready), // BR-10: only approved, finished and packed pieces
       canDispatch: Math.max(0, ready - dispatched),
+      canDamage: Math.max(0, good - ready),
     };
   });
   const total = (k) => items.reduce((a, i) => a + i[k], 0);
-  const keys = ['quantity', 'stitched', 'approved', 'toComplete', 'ready', 'dispatched'];
+  const keys = ['quantity', 'received', 'stitched', 'approved', 'damaged', 'good', 'toComplete', 'ready', 'dispatched'];
   const totals = Object.fromEntries(keys.map((k) => [k, total(k)]));
-  return { job, items, totals, dispatches, readyRecords, complete: totals.dispatched >= totals.quantity }; // BR-11
+  return { job, items, totals, dispatches, readyRecords, damages, complete: totals.dispatched >= totals.received }; // BR-11
 }
 
 function checkQty(entries, items, limitKey) {
@@ -287,6 +301,55 @@ export function recordDispatch(handover, flow, form, now, by) {
   if (Object.keys(validateDispatch(form, flow, now)).length) throw new Error('Invalid dispatch');
   const rec = { id: `DS-${flow.job.billNo}-${now}`, billNo: flow.job.billNo, at: now, date: form.date, by, receivedBy: form.receivedBy.trim(), items: clean(form.items) };
   return { ...handover, dispatches: [...handover.dispatches, rec] };
+}
+
+// ---------- Arrival count and damaged pieces (owner's notes: shortage, counting mistakes, damage) ----------
+export function validateCount(entries, flow, checkedBy) {
+  const e = {};
+  let any = false;
+  for (const it of flow.items) {
+    const v = entries[it.id];
+    if (v === '' || v == null) continue;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0) e[it.id] = 'wholeNumber';
+    else if (n > it.quantity * 2) e[it.id] = 'tooHigh';
+    else any = true;
+  }
+  if (!checkedBy || !checkedBy.trim()) e.checkedBy = 'enterCheckedBy';
+  if (!any && !Object.keys(e).filter((k) => k !== 'checkedBy').length) e._ = 'enterSomePieces';
+  return e;
+}
+// A recount replaces the earlier count for that item; the earlier one is kept in `was`.
+export function recordCount(handover, flow, entries, checkedBy, now, by) {
+  if (Object.keys(validateCount(entries, flow, checkedBy)).length) throw new Error('Invalid count');
+  const bill = flow.job.billNo;
+  const cur = { ...((handover.counts ?? {})[bill] ?? {}) };
+  for (const [id, v] of Object.entries(entries)) {
+    if (v === '' || v == null) continue;
+    cur[id] = { counted: Number(v), checkedBy: checkedBy.trim(), at: now, by, ...(cur[id] ? { was: { counted: cur[id].counted, at: cur[id].at, by: cur[id].by } } : {}) };
+  }
+  return { ...handover, counts: { ...(handover.counts ?? {}), [bill]: cur } };
+}
+
+export const DAMAGE_REASONS = ['cloth', 'stitching', 'cutting', 'other'];
+export function validateDamage(f, flow) {
+  const e = {};
+  const it = flow.items.find((x) => x.id === f.itemId);
+  if (!it) e.itemId = 'required';
+  const n = Number(f.pieces);
+  if (f.pieces === '' || f.pieces == null) e.pieces = 'required';
+  else if (!Number.isInteger(n) || n < 1) e.pieces = 'wholeNumber';
+  else if (it && n > it.canDamage) e.pieces = 'moreThanGood';
+  if (!DAMAGE_REASONS.includes(f.reason)) e.reason = 'required';
+  if (!f.checkedBy || !f.checkedBy.trim()) e.checkedBy = 'enterCheckedBy';
+  if ((f.note ?? '').length > 120) e.note = 'tooLong';
+  return e;
+}
+export function recordDamage(handover, flow, f, now, by) {
+  if (Object.keys(validateDamage(f, flow)).length) throw new Error('Invalid damage');
+  const rec = { id: `DM-${flow.job.billNo}-${now}`, billNo: flow.job.billNo, itemId: f.itemId, pieces: Number(f.pieces), reason: f.reason,
+    checkedBy: f.checkedBy.trim(), tailorId: f.tailorId || null, note: (f.note ?? '').trim(), at: now, by };
+  return { ...handover, damages: [...(handover.damages ?? []), rec] };
 }
 
 export { daysAgo };

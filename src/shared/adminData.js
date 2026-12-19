@@ -18,9 +18,9 @@ export const SAMPLE_JOB_ORDERS = [
     billNo: '2481', company: 'Sample Textiles', received: '2026-12-11', receivedTime: '10:30', receivedBy: 'Owner',
     deadline: '2026-12-22', stitchRates: RATES,
     items: [
-      { id: 'i1', name: 'Item 1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 12000, colours: ['White', 'Navy', 'Maroon'] },
+      { id: 'i1', name: 'Item 1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 12000, colours: ['White', 'Navy', 'Maroon'], sides: '4', design: 'Dobby border' },
       { id: 'i2', name: 'Item 2', towelType: 'Bath towel', dimensions: '27 × 54 in', quantity: 6000, colours: ['White', 'Navy'] },
-      { id: 'i3', name: 'Item 3', towelType: 'Hand towel', dimensions: '16 × 24 in', quantity: 9000, colours: ['White', 'Grey'] },
+      { id: 'i3', name: 'Item 3', towelType: 'Hand towel', dimensions: '16 × 24 in', quantity: 9000, colours: ['White', 'Grey'], sides: '2' },
     ],
     createdAt: Date.parse('2026-12-11T10:40:00'), activatedAt: Date.parse('2026-12-11T11:00:00'),
   },

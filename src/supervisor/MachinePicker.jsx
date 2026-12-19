@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Wrench, ArrowLeftRight } from 'lucide-react';
-import { FLOOR_COLUMNS } from '../shared/floorLayout.js';
+import { columns } from '../shared/floorLayout.js';
 import { placeStyle } from './Dashboard.jsx';
 
 // BR-05a: move a tailor off a machine under repair. The supervisor picks another machine;
@@ -27,8 +27,8 @@ export default function MachinePicker({ ctx, tailor, floor, brokenMachines, onCo
           <button type="button" className="tp-ghost tp-icon tp-dark" onClick={onClose} aria-label={tr('close')}><X size={22} aria-hidden="true" /></button>
         </div>
         <p className="tp-muted">{tr('changeMachineHelp', { m: tailor.machine })}</p>
-        <div className="sv-colheads" aria-hidden="true">{FLOOR_COLUMNS.map((_, i) => <span key={i}>{tr('column', { n: i + 1 })}</span>)}</div>
-        <ol className="sv-machines sv-floor sv-pick" aria-label={tr('floorMap')}>
+        <div className="sv-colheads" aria-hidden="true" style={{ '--cols': columns().length }}>{columns().map((_, i) => <span key={i}>{tr('column', { n: i + 1 })}</span>)}</div>
+        <ol className="sv-machines sv-floor sv-pick" aria-label={tr('floorMap')} style={{ '--cols': columns().length }}>
           {machines.map((x) => {
             const broken = brokenMachines.has(x.machine);
             const own = x.id === tailor.id;

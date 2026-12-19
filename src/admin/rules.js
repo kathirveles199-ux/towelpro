@@ -4,6 +4,8 @@ import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL, SAMPLE_PRICES } from '../shared/
 import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
 import { machineTable, repairsFor, PERIODS, periodStart, billForDaysAgo } from '../supervisor/stage2.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
+import { people, validatePersonExtras } from '../shared/settings.js';
+import { attendanceDay } from '../shared/attendance.js';
 import { machineTimeline, todaysMoves } from '../shared/machines.js';
 
 const DAY_MS = 24 * HOUR_MS;
@@ -24,9 +26,11 @@ export function rupeesToPaise(value, max) {
 
 // ---------- job orders (A-03, A-04, BR-02, BR-06) ----------
 export const STITCHES = ['1/4', '1/2', '3/4'];
-export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '' });
+// sides: stitched on 4 sides or 2 sides (from the bill); design: the towel's design name or code (optional).
+export const SIDES = ['4', '2'];
+export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '', sides: '4', design: '' });
 export const blankJob = (today) => ({
-  billNo: '', company: '', received: today, receivedTime: '', receivedBy: '', deadline: '',
+  billNo: '', company: '', gstin: '', received: today, receivedTime: '', receivedBy: '', deadline: '',
   rates: { '1/4': '', '1/2': '', '3/4': '' }, items: [blankItem()],
 });
 
@@ -38,6 +42,8 @@ export function validateJobOrder(draft, jobs) {
   else if (!/^[A-Za-z0-9/-]{1,20}$/.test(bill)) e.billNo = 'billFormat';
   else if (jobs.some((j) => j.billNo.toLowerCase() === bill.toLowerCase())) e.billNo = 'billTaken';
   if (!draft.company.trim()) e.company = 'required';
+  // GST number of the company on the bill (optional): 15 characters, e.g. 33ABCDE1234F1Z5.
+  if ((draft.gstin ?? '').trim() && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(draft.gstin.trim().toUpperCase())) e.gstin = 'gstinFormat';
   if (!draft.received) e.received = 'required';
   if (!draft.receivedBy.trim()) e.receivedBy = 'required';
   if (!draft.deadline) e.deadline = 'required';
@@ -46,6 +52,8 @@ export function validateJobOrder(draft, jobs) {
   if (!draft.items.length) e.items = 'needItem';
   draft.items.forEach((it, i) => {
     if (!it.towelType.trim()) e[`items.${i}.towelType`] = 'required';
+    if (!SIDES.includes(String(it.sides ?? '4'))) e[`items.${i}.sides`] = 'required';
+    if ((it.design ?? '').length > 40) e[`items.${i}.design`] = 'tooLong';
     if (!it.dimensions.trim()) e[`items.${i}.dimensions`] = 'required';
     if (!splitColours(it.colours).length) e[`items.${i}.colours`] = 'required';
     const q = String(it.quantity).trim();
@@ -63,12 +71,13 @@ export function createJobOrder(store, draft, now, by) {
   if (Object.keys(validateJobOrder(draft, store.jobOrders)).length) throw new Error('Invalid job order');
   const bill = draft.billNo.trim();
   const job = {
-    billNo: bill, company: draft.company.trim(), received: draft.received, receivedTime: draft.receivedTime,
+    billNo: bill, company: draft.company.trim(), gstin: (draft.gstin ?? '').trim().toUpperCase(), received: draft.received, receivedTime: draft.receivedTime,
     receivedBy: draft.receivedBy.trim(), deadline: draft.deadline,
     stitchRates: STITCHES.map((s) => ({ stitch: s, ratePaise: rupeesToPaise(draft.rates[s], 10).paise })),
     items: draft.items.map((it, i) => ({
       id: `${bill}-${i + 1}`, name: it.name.trim() || `Item ${i + 1}`, towelType: it.towelType.trim(),
       dimensions: it.dimensions.trim(), colours: splitColours(it.colours), quantity: Number(it.quantity),
+      sides: String(it.sides ?? '4'), design: (it.design ?? '').trim(),
     })),
     createdAt: now, createdBy: by,
   };
@@ -164,14 +173,8 @@ export function setPrices(store, form, now, by) {
 }
 
 // ---------- staff (A-09, A-10) ----------
-// SAMPLE: the 20 tailors on the floor, two supervisors, and four helpers on a monthly salary.
-const SAMPLE_HELPERS = [['H01', 'Pavithra', 1200000], ['H02', 'Sumathi', 1150000], ['H03', 'Ravi', 1200000], ['H04', 'Kannan', 1100000]];
-export function staffList(store) {
-  const tailors = ROSTER.map((t) => ({ id: t.id, name: t.name, role: 'tailor', machine: t.machine, sample: true }));
-  const sups = [{ id: 'S01', name: 'Selvam', role: 'supervisor', sample: true }, { id: 'S02', name: 'Bhuvana', role: 'supervisor', sample: true }];
-  const helpers = SAMPLE_HELPERS.map(([id, name, salaryPaise]) => ({ id, name, role: 'helper', salaryPaise, sample: true }));
-  return [...tailors, ...sups, ...helpers, ...(store.employees ?? [])];
-}
+// Everyone, sample and created, with the owner's changes from Settings (names, PINs, salaries, active).
+export const staffList = (store) => people(store);
 
 export const ROLE_PREFIX = { tailor: 'T', helper: 'H', supervisor: 'S' };
 export function nextId(staff, role) {
@@ -193,8 +196,9 @@ export function validateEmployee(d, staff) {
   const phone = d.phone.replace(/[\s-]/g, '').replace(/^\+?91/, '');
   if (!phone) e.phone = 'required';
   else if (!/^[6-9]\d{9}$/.test(phone)) e.phone = 'phoneFormat';
-  if (d.role === 'helper') { const r = rupeesToPaise(d.salary, 200000); if (r.error) e.salary = r.error; }
-  return e;
+  // Helpers and supervisors are on a monthly salary (tailors are paid per piece).
+  if (d.role !== 'tailor') { const r = rupeesToPaise(d.salary, 200000); if (r.error) e.salary = r.error; }
+  return { ...e, ...validatePersonExtras({ joinedOn: d.joinedOn ?? '', designation: d.designation, photo: d.photo }, d.today ?? '9999-12-31') };
 }
 
 // Demo only: the PIN is kept in this browser. In production the server stores it scrambled (hashed)
@@ -204,7 +208,8 @@ export function addEmployee(store, d, staff, now, by) {
   const emp = {
     id: d.id.trim().toUpperCase(), name: d.name.trim(), role: d.role,
     phone: d.phone.replace(/[\s-]/g, '').replace(/^\+?91/, ''), pin: d.pin, joinedAt: now, createdBy: by,
-    ...(d.role === 'helper' ? { salaryPaise: rupeesToPaise(d.salary, 200000).paise } : {}),
+    joinedOn: d.joinedOn, designation: (d.designation ?? '').trim(), ...(d.photo ? { photo: d.photo } : {}),
+    ...(d.role !== 'tailor' ? { salaryPaise: rupeesToPaise(d.salary, 200000).paise } : {}),
   };
   return { ...store, employees: [...(store.employees ?? []), emp], log: logged(store, { at: now, by, action: 'addEmployee', id: emp.id }) };
 }
@@ -214,10 +219,12 @@ export function addEmployee(store, d, staff, now, by) {
 export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), jobs = SAMPLE_JOB_ORDERS) {
   const days = PERIODS[period] ?? 7;
   const from = periodStart(now, period);
-  const base = { id: emp.id, name: emp.name, role: emp.role, phone: emp.phone ?? null, sample: !!emp.sample };
+  const base = { id: emp.id, name: emp.name, role: emp.role, phone: emp.phone ?? null, sample: !!emp.sample, photo: emp.photo ?? null, designation: emp.designation ?? '', joinedOn: emp.joinedOn ?? null };
   if (emp.role !== 'tailor') {
     // Helpers and supervisors: attendance is marked by the supervisor (S-16); sample presence here.
-    const present = emp.sample ? Array.from({ length: days }, (_, n) => n).filter((n) => (emp.id.charCodeAt(2) + n) % 9 !== 0).length : 0;
+    // Present days from attendance: marked by the supervisor or owner (S-16), corrections included.
+    const present = Array.from({ length: days }, (_, n) => atHour(now, 0) - n * DAY_MS)
+      .filter((d) => attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {} }).find((r) => r.id === emp.id)?.present).length;
     return { ...base, presentDays: present, salaryPaise: emp.salaryPaise ?? null, perDay: [], submitted: 0, approved: 0, returned: 0, earningsPaise: 0, machines: [], repairs: [] };
   }
   const rosterT = ROSTER.find((r) => r.id === emp.id);
@@ -266,10 +273,10 @@ export const floorOnDay = (dayStart, job) => buildFloor(dayStart + 21 * HOUR_MS,
 // The bill number stays the same once saved; item ids are rebuilt from it.
 export function jobToDraft(job) {
   return {
-    billNo: job.billNo, company: job.company, received: job.received, receivedTime: job.receivedTime ?? '',
+    billNo: job.billNo, company: job.company, gstin: job.gstin ?? '', received: job.received, receivedTime: job.receivedTime ?? '',
     receivedBy: job.receivedBy, deadline: job.deadline,
     rates: Object.fromEntries(job.stitchRates.map((r) => [r.stitch, (r.ratePaise / 100).toFixed(2)])),
-    items: job.items.map((i) => ({ name: i.name, towelType: i.towelType, dimensions: i.dimensions, colours: i.colours.join(', '), quantity: String(i.quantity) })),
+    items: job.items.map((i) => ({ name: i.name, towelType: i.towelType, dimensions: i.dimensions, colours: i.colours.join(', '), quantity: String(i.quantity), sides: i.sides ?? '4', design: i.design ?? '' })),
   };
 }
 export function updateQueuedJob(store, billNo, draft, now, by) {

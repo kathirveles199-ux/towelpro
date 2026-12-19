@@ -3,8 +3,9 @@ import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw }
 import Sheet from '../supervisor/Sheet.jsx';
 import { handoverFlow } from '../supervisor/stage2.js';
 import { formatRate, stitchLabel } from '../tailor/rules.js';
+import { lists as pickLists } from '../shared/settings.js';
 import {
-  STITCHES, blankJob, blankItem, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
+  STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
   canMoveBack, moveBackToQueue, cancelJob, restoreJob,
 } from './rules.js';
 
@@ -157,6 +158,7 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
   const [errors, setErrors] = useState({});
   const [tried, setTried] = useState(false);
   const others = editing ? store.jobOrders.filter((j) => j.billNo !== editing.billNo) : store.jobOrders;
+  const L = pickLists(store); // Settings → Lists
 
   const check = (next) => (tried ? setErrors(validateJobOrder(next, others)) : null);
   const set = (k, v) => { const next = { ...d, [k]: v }; setD(next); check(next); };
@@ -185,8 +187,12 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
             {err('billNo')}
           </label>
           <label className="ad-span2">{tr('company')}
-            <input value={d.company} onChange={(e) => set('company', e.target.value)} autoComplete="organization" {...inv('company')} />
+            <Pick value={d.company} options={L.companies} onChange={(v) => set('company', v)} tr={tr} {...inv('company')} />
             {err('company')}
+          </label>
+          <label>{tr('gstin')} <small>({tr('optional')})</small>
+            <input value={d.gstin ?? ''} onChange={(e) => set('gstin', e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15))} placeholder="33ABCDE1234F1Z5" autoComplete="off" {...inv('gstin')} />
+            {err('gstin')}
           </label>
           <label>{tr('dateReceived')}
             <input type="date" value={d.received} onChange={(e) => set('received', e.target.value)} {...inv('received')} />
@@ -221,6 +227,7 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
 
         <fieldset className="ad-fs">
           <legend>{tr('itemsTitle')}</legend>
+          <p className="tp-muted sv-small">{tr('addInSettings')}</p>
           {err('items')}
           <ol className="ad-items">
             {d.items.map((it, i) => (
@@ -238,21 +245,37 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
                     <input value={it.name} onChange={(e) => setItem(i, 'name', e.target.value)} />
                   </label>
                   <label>{tr('towelType')}
-                    <input value={it.towelType} onChange={(e) => setItem(i, 'towelType', e.target.value)} placeholder="Bath / Hand / Face" {...inv(`items.${i}.towelType`)} />
+                    <Pick value={it.towelType} options={L.towelTypes} onChange={(v) => setItem(i, 'towelType', v)} tr={tr} {...inv(`items.${i}.towelType`)} />
                     {err(`items.${i}.towelType`)}
                   </label>
                   <label>{tr('dimensions')}
-                    <input value={it.dimensions} onChange={(e) => setItem(i, 'dimensions', e.target.value)} placeholder="70 x 140 cm" {...inv(`items.${i}.dimensions`)} />
+                    <Pick value={it.dimensions} options={L.sizes} onChange={(v) => setItem(i, 'dimensions', v)} tr={tr} {...inv(`items.${i}.dimensions`)} />
                     {err(`items.${i}.dimensions`)}
                   </label>
                   <label>{tr('quantity')}
                     <input inputMode="numeric" value={it.quantity} onChange={(e) => setItem(i, 'quantity', e.target.value.replace(/\D/g, ''))} {...inv(`items.${i}.quantity`)} />
                     {err(`items.${i}.quantity`)}
                   </label>
-                  <label className="ad-span2">{tr('colours')} <small>({tr('coloursHelp')})</small>
-                    <input value={it.colours} onChange={(e) => setItem(i, 'colours', e.target.value)} placeholder="White, Navy, Grey" {...inv(`items.${i}.colours`)} />
-                    {err(`items.${i}.colours`)}
+                  <label>{tr('sidesLabel')}
+                    <select value={it.sides ?? '4'} onChange={(e) => setItem(i, 'sides', e.target.value)} {...inv(`items.${i}.sides`)}>
+                      {SIDES.map((x) => <option key={x} value={x}>{tr(`sides_${x}`)}</option>)}
+                    </select>
                   </label>
+                  <label>{tr('design')} <small>({tr('optional')})</small>
+                    <input value={it.design ?? ''} maxLength={40} onChange={(e) => setItem(i, 'design', e.target.value)} placeholder={tr('designPh')} {...inv(`items.${i}.design`)} />
+                    {err(`items.${i}.design`)}
+                  </label>
+                  <fieldset className="ad-span2 ad-colours" {...inv(`items.${i}.colours`)}>
+                    <legend>{tr('colours')}</legend>
+                    {[...new Set([...L.colours, ...splitColours(it.colours)])].map((c) => {
+                      const chosen = splitColours(it.colours).includes(c);
+                      return (
+                        <button key={c} type="button" aria-pressed={chosen} className={chosen ? 'on' : ''}
+                          onClick={() => setItem(i, 'colours', (chosen ? splitColours(it.colours).filter((x) => x !== c) : [...splitColours(it.colours), c]).join(', '))}>{c}</button>
+                      );
+                    })}
+                    {err(`items.${i}.colours`)}
+                  </fieldset>
                 </div>
               </li>
             ))}
@@ -275,13 +298,14 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
   const { tr } = ctx;
   const { j, flow, status } = row;
   const steps = [
-    ['arrival', flow.totals.quantity], ['stitchedLabel', flow.totals.stitched], ['completedLabel', flow.totals.approved],
+    ['arrival', flow.totals.received], ['stitchedLabel', flow.totals.stitched], ['completedLabel', flow.totals.approved],
     ['remaining', flow.totals.toComplete], ['readyLabel', flow.totals.ready], ['dispatchedLabel', flow.totals.dispatched],
   ];
-  const cols = [['stitched', 'stitchedLabel'], ['approved', 'completedLabel'], ['toComplete', 'remaining'], ['ready', 'readyLabel'], ['dispatched', 'dispatchedLabel']];
+  const cols = [['received', 'countedShort'], ['stitched', 'stitchedLabel'], ['approved', 'completedLabel'], ['damaged', 'damaged'], ['toComplete', 'remaining'], ['ready', 'readyLabel'], ['dispatched', 'dispatchedLabel']];
   return (
     <Sheet title={`${tr('bill')} ${j.billNo} · ${j.company}`} sub={`${tr(`st_${status}`)} · ${tr('receivedOn', { d: date(j.received), t: j.receivedTime || '', by: j.receivedBy })} · ${tr('due', { d: date(j.deadline) })}`}
       onClose={onClose} closeLabel={tr('close')} wide>
+      {j.gstin && <p className="tp-muted">{tr('gstin')}: <b>{j.gstin}</b></p>}
       <h3 className="sv-h3">{tr('flowTitle')}</h3>
       <ol className="ad-flow">
         {steps.map(([k, v]) => <li key={k}><span>{tr(k)}</span><b>{fmt(v)}</b></li>)}
@@ -294,7 +318,7 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
           <tbody>
             {flow.items.map((it) => (
               <tr key={it.id}>
-                <th scope="row"><b>{it.name}</b><small>{it.towelType} · {it.dimensions} · {it.colours.join(', ')}</small></th>
+                <th scope="row"><b>{it.name}</b><small>{it.towelType} · {it.dimensions} · {tr(`sides_${it.sides ?? '4'}`)}{it.design ? ` · ${it.design}` : ''} · {it.colours.join(', ')}</small>{it.shortage > 0 && <small className="ad-short">{tr('shortN', { n: fmt(it.shortage) })}</small>}</th>
                 <td>{fmt(it.quantity)}</td>
                 {cols.map(([k]) => <td key={k}>{fmt(it[k])}</td>)}
               </tr>
@@ -305,5 +329,16 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
       <h3 className="sv-h3">{tr('ratesTitle')}</h3>
       <ul className="ad-rates">{j.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, ctx.lang)} <b>{formatRate(r.ratePaise, ctx.lang)}</b></li>)}</ul>
     </Sheet>
+  );
+}
+
+// A choice from a Settings list. A value already on an older order stays selectable.
+function Pick({ value, options, onChange, tr, ...rest }) {
+  const all = value && !options.includes(value) ? [value, ...options] : options;
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} {...rest}>
+      <option value="">{tr('pickOne')}</option>
+      {all.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
   );
 }

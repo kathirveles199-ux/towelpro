@@ -1,7 +1,7 @@
 import { Wrench, Scissors, Check, ArrowLeftRight } from 'lucide-react';
 import { floorStats, piecesByHour, jobProgress, tailorTotals } from './floor.js';
 import { formatTime } from '../tailor/rules.js';
-import { FLOOR_COLUMNS, floorPlace } from '../shared/floorLayout.js';
+import { columns, floorPlace } from '../shared/floorLayout.js';
 
 // Machines sit in the grid where they stand on the factory floor.
 export const placeStyle = (m) => { const p = floorPlace(m); return p ? { gridColumn: p.col, gridRow: p.row } : undefined; };
@@ -11,10 +11,11 @@ const hour12 = (h) => ((h + 11) % 12) + 1;
 
 // Supervisor dashboard (S-01 to S-03): the floor at a glance, alerts first.
 // extra: anything the admin adds above the cards (today's cost).
-export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, extra = null }) {
+// people: { present, total } from attendance (everyone, not only tailors); tapping it opens attendance.
+export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, extra = null, people = null }) {
   const { tr, lang } = ctx;
   const stats = floorStats(floor);
-  const hours = piecesByHour(floor);
+  const hours = piecesByHour(floor, now);
   const maxH = Math.max(1, ...hours.map((h) => h.qty));
   const nowHour = new Date(now).getHours();
   const job = jobProgress(floor, Object.values(earlierEntered(JOB)).reduce((a, b) => a + b, 0), JOB);
@@ -50,7 +51,8 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, 
 
       {extra}
       <section className="sv-kpis" aria-label={tr('dashboard')}>
-        <div className="sv-kpi"><dt>{tr('present')}</dt><dd>{stats.present}<small>/{stats.staff}</small></dd></div>
+        <div className="sv-kpi sv-kpi-att"><dt>{tr('present')}</dt><dd>{people ? people.present : stats.present}<small>/{people ? people.total : stats.staff}</small></dd>
+          {actions.openAttendance && <button type="button" className="tp-link sv-kpi-link" onClick={actions.openAttendance}>{tr('attendance')}</button>}</div>
         <div className={`sv-kpi${stats.underRepair ? ' warn' : ''}`}>
           <dt>{tr('machines')}</dt><dd>{stats.machinesRunning}<small>/{stats.machinesTotal}</small></dd>
           {stats.underRepair > 0 && <span>{tr('underRepair', { n: stats.underRepair })}</span>}
@@ -63,8 +65,12 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, 
 
       <section className="tp-section sv-map">
         <h2>{tr('floorMap')}</h2>
-        <div className="sv-colheads" aria-hidden="true">{FLOOR_COLUMNS.map((_, i) => <span key={i}>{tr('column', { n: i + 1 })}</span>)}</div>
-        <ol className="sv-machines sv-floor">
+        <div className="sv-colheads" aria-hidden="true" style={{ '--cols': columns().length }}>{columns().map((_, i) => <span key={i}>{tr('column', { n: i + 1 })}</span>)}</div>
+        <ol className="sv-machines sv-floor" style={{ '--cols': columns().length }}>
+          {/* A machine with no tailor assigned (Settings) still shows on the map. */}
+          {columns().flat().filter((m) => !floor.some((x) => x.machine === m)).map((m) => (
+            <li key={m} style={placeStyle(m)}><span className="sv-mc is-empty" aria-label={`${m}: ${tr('noTailor')}`}><b>{m.replace('M', '')}</b><small>{tr('noTailor')}</small></span></li>
+          ))}
           {[...floor].sort((a, b) => a.machine.localeCompare(b.machine)).map((x) => {
             const tot = tailorTotals(x);
             return (

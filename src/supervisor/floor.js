@@ -8,22 +8,20 @@
 import { SAMPLE_JOB_ORDERS } from '../shared/adminData.js';
 
 const JOB = SAMPLE_JOB_ORDERS[0]; // default when no job order is passed (tests, earlier sample days)
-import { SCHEDULE, HOUR_MS, atHour, nextClockHour, slotLabel } from '../tailor/rules.js';
+import { HOUR_MS, atHour, nextClockHour, slotLabel } from '../tailor/rules.js';
+import { SAMPLE_PEOPLE, roster, scheduleOn } from '../shared/settings.js';
 import { machineAt, machineTimeline, todaysMoves } from '../shared/machines.js';
 
-// SAMPLE ROSTER ONLY: invented names. T07 and T12 match the tailor-mode demo accounts.
-const NAMES = ['Lakshmi', 'Selvi', 'Kavitha', 'Ramesh', 'Saranya', 'Muthu', 'Geetha', 'Vijaya', 'Anitha', 'Prakash',
-  'Revathi', 'Murugan', 'Jaya', 'Senthil', 'Malar', 'Bharathi', 'Kumar', 'Deepa', 'Sathya', 'Mani'];
-export const ROSTER = NAMES.map((name, i) => {
-  const n = String(i + 1).padStart(2, '0');
-  return { id: `T${n}`, name, machine: `M${n}` };
-});
+// SAMPLE ROSTER ONLY: invented names (src/shared/settings.js). T07 and T12 match the tailor-mode demo accounts.
+// ROSTER = the default sample tailors; roster() = who is on the floor now, after the owner's settings.
+export const ROSTER = SAMPLE_PEOPLE.filter((p) => p.role === 'tailor').map(({ id, name, machine }) => ({ id, name, machine }));
+export { roster };
 
 // Two sample breakdowns so the alert flow can be shown (minutes after midnight).
 const SAMPLE_REPAIRS = { T04: 10 * 60 + 20, T15: 11 * 60 + 40 };
 const SAMPLE_NEEDLE = { T09: 14 * 60 + 5 };
 
-export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {} });
+export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {}, attendance: {}, partChanges: [] });
 
 function mulberry32(a) {
   return () => {
@@ -105,17 +103,19 @@ function blockedFor(t, now, overlay, windows) {
 export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, job = JOB) {
   const day = dayKey(now);
   const r = rngFor(`${t.id}-${day}`);
-  const startedAt = atHour(now, SCHEDULE.startHour) + Math.floor(r() * 20 - 8) * 60000; // 8:52 – 9:11
+  const shift = scheduleOn(now);
+  const startedAt = atHour(now, shift.startHour) + Math.floor(r() * 20 - 8) * 60000; // 8 minutes early to 11 late
   const base = { ...t, live: false, startedAt, slots: [], alerts: [], pause: null };
-  if (now < startedAt) return { ...base, present: false, status: 'notStarted' };
+  // Someone the owner added has no sample work: they appear once they sign in on tailor mode.
+  if (now < startedAt || t.sample === false) return { ...base, startedAt: null, present: false, status: 'notStarted' };
 
   const alerts = sampleAlerts(t, now, overlay);
   const lostTo = blocked ?? blockedFor(t, now, overlay, repairWindows(alerts, now));
 
-  const dayEnd = atHour(now, SCHEDULE.endHour);
+  const dayEnd = atHour(now, shift.endHour);
   const slots = [];
   let s = startedAt;
-  let e = s < atHour(now, SCHEDULE.startHour) ? atHour(now, SCHEDULE.startHour) + HOUR_MS : nextClockHour(s);
+  let e = s < atHour(now, shift.startHour) ? atHour(now, shift.startHour) + HOUR_MS : nextClockHour(s);
   while (s < Math.min(now, dayEnd)) {
     const id = `${t.id}-${day}-${new Date(e).getHours()}`;
     const rs = rngFor(id);
@@ -177,8 +177,9 @@ export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, jo
   const moves = todaysMoves(overlay.moves, now);
   const ov = { ...overlay, moves };
   // All repair windows on the floor, so time lost is charged to whoever was on the broken machine.
-  const windows = repairWindows(ROSTER.filter((t) => t.id !== liveId).flatMap((t) => sampleAlerts(t, now, ov)), now);
-  const floor = ROSTER.map((t) => (t.id === liveId
+  const team = roster();
+  const windows = repairWindows(team.filter((t) => t.id !== liveId).flatMap((t) => sampleAlerts(t, now, ov)), now);
+  const floor = team.map((t) => (t.id === liveId
     ? liveTailor(t, tailorState, ov)
     : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows), job)));
   const broken = new Set(floor.flatMap((t) => t.alerts).filter((a) => a.kind === 'repair' && a.status === 'open').map((a) => a.machine));
@@ -247,9 +248,10 @@ export function floorStats(floor) {
 }
 
 // Pieces submitted per standard clock hour across the floor (S-03).
-export function piecesByHour(floor) {
+export function piecesByHour(floor, now = Date.now()) {
   const hours = [];
-  for (let h = SCHEDULE.startHour; h < SCHEDULE.endHour; h++) {
+  const shift = scheduleOn(now);
+  for (let h = shift.startHour; h < shift.endHour; h++) {
     const qty = floor.reduce((acc, t) => acc + t.slots
       .filter((s) => !s.overtime && new Date(s.endsAt).getHours() - 1 === h)
       .flatMap((s) => s.lines).reduce((a, l) => a + l.qty, 0), 0);
@@ -306,3 +308,9 @@ export function jobProgress(floor, earlierPieces, job = JOB) {
 }
 
 export { JOB };
+
+// The floor for any day: today's live floor, or an earlier day rebuilt from sample data (read-only).
+export function floorForDay(dayStart, now, todayFloor, job = JOB) {
+  if (atHour(dayStart, 0) === atHour(now, 0)) return todayFloor;
+  return buildFloor(atHour(dayStart, 0) + 21 * HOUR_MS, pastDayOverlay(atHour(dayStart, 0)), null, job);
+}

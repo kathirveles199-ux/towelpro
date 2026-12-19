@@ -7,6 +7,7 @@ const T = {
   pin: ['PIN', 'PIN எண்'],
   signIn: ['Sign in', 'உள்நுழை'],
   signOut: ['Sign out', 'வெளியேறு'],
+  noMachine: ['No machine is assigned to you yet. Ask your supervisor.', 'உங்களுக்கு இன்னும் இயந்திரம் ஒதுக்கப்படவில்லை. மேற்பார்வையாளரிடம் கேளுங்கள்.'],
   wrongPin: ['Employee ID or PIN is wrong. Check and try again.', 'பணியாளர் எண் அல்லது PIN தவறு. சரிபார்த்து மீண்டும் முயலவும்.'],
   demoHint: ['Demo accounts: T07 / 1234 or T12 / 4321', 'டெமோ கணக்குகள்: T07 / 1234 அல்லது T12 / 4321'],
   sampleData: ['Sample data – demo only', 'மாதிரி தரவு – டெமோ மட்டும்'],

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Wrench, Cylinder, Scissors, Droplet, ArrowLeftRight, Pencil } from 'lucide-react';
 import Sheet from './Sheet.jsx';
+import PartLines, { blankPartLine } from './PartLines.jsx';
+import { linesValid, partsList } from '../shared/parts.js';
+import { liveStore } from '../shared/settings.js';
 import { machineTable, validateAmount } from './stage2.js';
 import { formatRupees, formatTime, formatDuration } from '../tailor/rules.js';
 
@@ -57,7 +60,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
   );
 }
 
-export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra = null }) {
+export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra = null, now = Date.now() }) {
   const { tr, lang } = ctx;
   const [kind, setKind] = useState('thread');
   const [amount, setAmount] = useState('');
@@ -120,6 +123,8 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
       </div>
       {error && <p className="tp-error" role="alert">{tr(error)}</p>}
 
+      <MachineParts ctx={ctx} row={row} now={now} actions={actions} day={day} money={money} />
+
       <h3 className="sv-h3">{tr('history')}</h3>
       {events.length === 0 ? <p className="tp-muted">{tr('noHistory')}</p> : (
         <ul className="sv-hist">
@@ -155,5 +160,51 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
         </ul>
       )}
     </Sheet>
+  );
+}
+
+// Parts changed on this machine (owner's notes, page 4): history, and routine maintenance entry.
+function MachineParts({ ctx, row, now, actions, day, money }) {
+  const { tr } = ctx;
+  const [open, setOpen] = useState(false);
+  const [lines, setLines] = useState([blankPartLine()]);
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState(false);
+  function save() {
+    setTried(true);
+    if (!lines.length || !linesValid(lines, partsList(liveStore()))) return;
+    actions.recordParts(row.machine, lines, note);
+    setOpen(false); setLines([blankPartLine()]); setNote(''); setTried(false);
+  }
+  return (
+    <>
+      <div className="sv-parts-head">
+        <h3 className="sv-h3">{tr('partsChanged')}</h3>
+        {!open && <button type="button" className="tp-outline" onClick={() => setOpen(true)}>{tr('recordParts')}</button>}
+      </div>
+      {open && (
+        <div className="sv-parts-form">
+          <p className="tp-muted sv-small">{tr('recordPartsHelp')}</p>
+          <PartLines ctx={ctx} lines={lines} onChange={setLines} now={now} showErrors={tried} />
+          <label className="sv-add-field">{tr('noteLabel')} <small>({tr('optional')})</small>
+            <input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <div className="sv-sheet-actions">
+            <button type="button" className="tp-outline" onClick={() => { setOpen(false); setTried(false); }}>{tr('cancel')}</button>
+            <button type="button" className="tp-primary" onClick={save}>{tr('saveParts')}</button>
+          </div>
+        </div>
+      )}
+      {row.parts?.length ? (
+        <ul className="sv-hist">
+          {row.parts.map((p) => (
+            <li key={p.id}>
+              <span className="sv-hist-when">{day(p.at)} {formatTime(p.at)}</span>
+              <span><b>{p.part}</b>{p.qty > 1 && ` × ${p.qty}`} · {money(p.costPaise)} · {tr(p.kind === 'repair' ? 'partRepair' : 'partMaint')} · {p.by}{p.note && <small> · {p.note}</small>}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="tp-muted">{tr('noParts')}</p>}
+    </>
   );
 }

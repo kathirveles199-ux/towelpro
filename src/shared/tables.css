@@ -1,0 +1,41 @@
+/* Tables and forms shared by supervisor and admin (attendance, settings, job orders). */
+
+/* Tables: right-aligned figures, first column stays put when the table scrolls on a phone. */
+.ad-table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.ad-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums lining-nums; }
+.ad-table th, .ad-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--wash); vertical-align: top; }
+.ad-table thead th { font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 2px solid var(--line); white-space: nowrap; vertical-align: bottom; }
+.ad-table tbody th { font-weight: 600; }
+.ad-table th small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.ad-table .num { text-align: right; white-space: nowrap; }
+.ad-table .strong { font-weight: 700; }
+.ad-table tfoot th, .ad-table tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+.ad-table tbody tr:hover { background: #F8FAFD; }
+.ad-table tbody th, .ad-table thead th:first-child, .ad-table tfoot th { position: sticky; left: 0; background: var(--paper); z-index: 1; }
+.ad-table tbody tr:hover th { background: #F8FAFD; }
+.ad-mbtn { display: grid; justify-items: start; gap: 2px; background: none; border: 0; padding: 0; text-align: left; color: var(--indigo); }
+.ad-mbtn b { font-size: 15px; }
+.ad-mbtn small { color: var(--muted); font-weight: 400; }
+.ad-mbtn .sv-status { font-size: 12px; padding: 0 8px; color: var(--ink); font-style: normal; }
+.ad-mbtn:hover b { text-decoration: underline; }
+
+
+.ad-form { display: grid; gap: 16px; margin-top: 12px; }
+.ad-fields { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) { .ad-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ad-span2 { grid-column: span 2; } }
+@media (min-width: 900px) { .ad-fields:not(.ad-fields2):not(.ad-item-fields) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ad-form label { display: grid; gap: 5px; font-weight: 600; font-size: 15px; align-content: start; }
+.ad-form label small { font-weight: 400; color: var(--muted); }
+.ad-form input:not([type="checkbox"]) { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--paper); font-size: 17px; width: 100%; min-width: 0; }
+.ad-form input:focus { border-color: var(--indigo); outline: none; }
+.ad-form input[aria-invalid="true"] { border-color: var(--bad); }
+.ad-form input:disabled { background: var(--wash); color: var(--muted); }
+.ad-form .tp-error { margin: 0; font-size: 13px; font-weight: 600; }
+
+/* Tap-to-select chips (colours, reasons) */
+.ad-colours { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ad-colours legend { font-weight: 600; font-size: 15px; padding: 0 0 5px; float: left; width: 100%; }
+.ad-colours button { min-height: 40px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--line); background: var(--paper); font-weight: 600; }
+.ad-colours button.on { background: var(--tp-blue); border-color: var(--tp-blue); color: #fff; }
+.ad-colours[aria-invalid="true"] button:not(.on) { border-color: var(--bad); }
+.ad-colours .tp-error { flex-basis: 100%; }

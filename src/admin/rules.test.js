@@ -90,7 +90,7 @@ describe('prices', () => {
 
 describe('employees', () => {
   const staff = staffList(emptyStore());
-  const good = { name: 'Priya', role: 'tailor', id: 'T21', pin: '2468', phone: '98765 43210', salary: '' };
+  const good = { name: 'Priya', role: 'tailor', id: 'T21', pin: '2468', phone: '98765 43210', salary: '', joinedOn: '2026-12-01', designation: 'Tailor' };
   it('suggests the next free id for the role', () => {
     expect(nextId(staff, 'tailor')).toBe('T21');
     expect(nextId(staff, 'helper')).toBe('H05');
@@ -99,14 +99,16 @@ describe('employees', () => {
   it('checks name, id, 4-digit PIN and an Indian mobile number', () => {
     expect(validateEmployee(good, staff)).toEqual({});
     expect(validateEmployee({ ...good, phone: '+91 98765-43210' }, staff)).toEqual({});
-    const e = validateEmployee({ name: '', role: 'tailor', id: 'T07', pin: '12a4', phone: '12345', salary: '' }, staff);
+    const e = validateEmployee({ name: '', role: 'tailor', id: 'T07', pin: '12a4', phone: '12345', salary: '', joinedOn: '2026-12-01' }, staff);
     expect(e).toEqual({ name: 'required', id: 'idTaken', pin: 'pinFormat', phone: 'phoneFormat' });
     expect(validateEmployee({ ...good, id: 'H21' }, staff).id).toBe('idFormat');
     expect(validateEmployee({ ...good, role: 'helper', id: 'H05', salary: '' }, staff).salary).toBe('required');
   });
   it('adds the employee with a clean phone number', () => {
     const s = addEmployee(emptyStore(), good, staff, NOW, 'A01');
-    expect(s.employees[0]).toMatchObject({ id: 'T21', phone: '9876543210', role: 'tailor' });
+    expect(s.employees[0]).toMatchObject({ id: 'T21', phone: '9876543210', role: 'tailor', joinedOn: '2026-12-01', designation: 'Tailor' });
+    expect(validateEmployee({ ...good, id: 'T22', joinedOn: '2027-01-01', today: '2026-12-18', designation: 'x'.repeat(31) }, staff)).toEqual({ joinedOn: 'futureDate', designation: 'tooLong' });
+    expect(validateEmployee({ ...good, id: 'T22', photo: 'data:text/plain;base64,AAAA' }, staff)).toEqual({ photo: 'photoTooBig' });
     expect(staffList(s)).toHaveLength(staff.length + 1);
     expect(() => addEmployee(s, good, staffList(s), NOW, 'A01')).toThrow();
   });

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Plus, LayoutGrid, List, Search, Phone } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
+import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { formatRupees, formatRate, stitchLabel } from '../tailor/rules.js';
 import { staffList, employeeCard, nextId, validateEmployee, addEmployee, ROLE_PREFIX } from './rules.js';
 
 const PERIODS = ['today', 'd7', 'd30'];
+const isoDay = (t) => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const ROLES = ['all', 'tailor', 'helper', 'supervisor'];
 
 // A-09 + A-10: everyone on the payroll, one card each with the 9 agreed items for the chosen period.
@@ -17,9 +19,10 @@ export default function Employees({ ctx, floor, now, overlay, store, save, by, a
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState(null);
   const staff = staffList(store);
-  const cards = useMemo(() => staff.map((e) => employeeCard(e, floor, now, period, overlay, admin.jobs)),
+  const activeStaff = staff.filter((e) => e.active !== false); // deactivated people are listed in Settings → People
+  const cards = useMemo(() => activeStaff.map((e) => employeeCard(e, floor, now, period, overlay, admin.jobs)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store.employees, floor, period, Math.floor(now / 60000)]);
+    [store.employees, store.settings, floor, period, Math.floor(now / 60000)]);
   const needle = q.trim().toLowerCase();
   const shown = cards.filter((c) => (role === 'all' || c.role === role) && (!needle || c.name.toLowerCase().includes(needle) || c.id.toLowerCase().includes(needle)));
   const open = cards.find((c) => c.id === openId);
@@ -113,9 +116,11 @@ function EmpCard({ ctx, c, fmt, money, onDetails }) {
   return (
     <li className={`ad-emp is-${c.role}`}>
       <div className="ad-emp-head">
-        <div>
+        <Avatar name={c.name} photo={c.photo} size={48} />
+        <div className="ad-emp-who">
           <h2>{c.name}</h2>
-          <p>{c.id} · {tr(`r_${c.role}`)}{c.phone && <> · <Phone size={12} aria-hidden="true" /> {c.phone}</>}</p>
+          <p>{c.id} · {c.designation || tr(`r_${c.role}`)}{c.phone && <> · <Phone size={12} aria-hidden="true" /> {c.phone}</>}</p>
+          {c.joinedOn && <p>{tr('joinedOn', { d: new Date(`${c.joinedOn}T00:00`).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) })}</p>}
         </div>
         <span className={`ad-tag${c.sample ? '' : ' is-new'}`}>{c.sample ? tr('sampleEmployee') : tr('newTag')}</span>
       </div>
@@ -126,7 +131,7 @@ function EmpCard({ ctx, c, fmt, money, onDetails }) {
           <ul className="ad-rgroup">{rates.map((g) => <li key={g.stitch}><span>{stitchLabel(g.stitch, lang)}</span> {g.rates.map((p) => formatRate(p, lang)).join(', ')}</li>)}</ul>
         ) : '—'}</dd></div>
         <div className="is-later"><dt>{tr('bonus')}</dt><dd>{tr('laterPhase')}</dd></div>
-        <div><dt>{tr('helperSalary')}</dt><dd>{c.role === 'helper' && c.salaryPaise ? tr('perMonth', { a: money(c.salaryPaise) }) : tr('notHelper')}</dd></div>
+        <div><dt>{tr('helperSalary')}</dt><dd>{c.role !== 'tailor' && c.salaryPaise ? tr('perMonth', { a: money(c.salaryPaise) }) : tr('notHelper')}</dd></div>
         <div className="is-strong"><dt>{tr('earnings')}</dt><dd>{tailor ? money(c.earningsPaise) : '—'}</dd></div>
         <div><dt>{tr('machinesWorked')}</dt><dd>{c.machines.join(', ') || '—'}</dd></div>
         <div><dt>{tr('repairsInfo')}</dt><dd>{c.repairs.length ? tr('repairsN', { n: c.repairs.length, c: money(repairCost) }) : tr('noRepairs')}</dd></div>
@@ -191,7 +196,8 @@ function EmpDetail({ ctx, c, period, fmt, money, onClose }) {
 
 function CreateEmployee({ ctx, staff, onClose, onSave }) {
   const { tr } = ctx;
-  const [d, setD] = useState(() => ({ name: '', role: 'tailor', id: nextId(staff, 'tailor'), pin: '', phone: '', salary: '' }));
+  const today = isoDay(Date.now());
+  const [d, setD] = useState(() => ({ name: '', role: 'tailor', id: nextId(staff, 'tailor'), pin: '', phone: '', salary: '', joinedOn: today, designation: '', photo: '', today }));
   const [idTouched, setIdTouched] = useState(false);
   const [errors, setErrors] = useState({});
   const [tried, setTried] = useState(false);
@@ -220,6 +226,15 @@ function CreateEmployee({ ctx, staff, onClose, onSave }) {
             <input value={d.name} onChange={(e) => set({ name: e.target.value })} autoComplete="off" {...inv('name')} />
             {err('name')}
           </label>
+          <div className="ad-span2"><PhotoPicker ctx={ctx} value={d.photo} name={d.name} onChange={(photo) => set({ photo })} />{err('photo')}</div>
+          <label>{tr('designation')} <small>({tr('optional')})</small>
+            <input value={d.designation} maxLength={30} placeholder={tr(`desigPh_${d.role}`)} onChange={(e) => set({ designation: e.target.value })} {...inv('designation')} />
+            {err('designation')}
+          </label>
+          <label>{tr('joiningDate')}
+            <input type="date" value={d.joinedOn} max={today} onChange={(e) => set({ joinedOn: e.target.value })} {...inv('joinedOn')} />
+            {err('joinedOn')}
+          </label>
           <label>{tr('idLabel')} <small>({tr('idHelp')})</small>
             <input value={d.id} onChange={(e) => { setIdTouched(true); set({ id: e.target.value.toUpperCase() }); }} autoCapitalize="characters" autoComplete="off" {...inv('id')} />
             {err('id')}
@@ -232,7 +247,7 @@ function CreateEmployee({ ctx, staff, onClose, onSave }) {
             <input type="password" inputMode="numeric" value={d.pin} onChange={(e) => set({ pin: e.target.value.replace(/\D/g, '').slice(0, 4) })} autoComplete="new-password" {...inv('pin')} />
             {err('pin')}
           </label>
-          {d.role === 'helper' && (
+          {d.role !== 'tailor' && (
             <label>{tr('salary')}
               <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={d.salary} onChange={(e) => set({ salary: e.target.value.replace(/[^\d.]/g, '') })} placeholder="12000" {...inv('salary')} /></span>
               {err('salary')}

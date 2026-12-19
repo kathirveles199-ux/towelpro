@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { tailorTotals } from './floor.js';
-import { SCHEDULE } from '../tailor/rules.js';
+import { scheduleOn } from '../shared/settings.js';
 
 const hour12 = (h) => ((h + 11) % 12) + 1;
 
@@ -12,7 +12,8 @@ export default function Floor({ ctx, floor, now, actions, readOnly = false, head
   const nowHour = new Date(now).getHours();
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
   const hours = [];
-  for (let h = SCHEDULE.startHour; h < SCHEDULE.endHour; h++) hours.push(h);
+  const shift = scheduleOn(now);
+  for (let h = shift.startHour; h < shift.endHour; h++) hours.push(h);
 
   const rows = floor.map((x) => ({ x, tot: tailorTotals(x, hour), all: tailorTotals(x) }));
   const sum = rows.reduce((a, r) => ({

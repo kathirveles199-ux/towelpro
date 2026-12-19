@@ -12,6 +12,7 @@ import '@fontsource/hind-madurai/700.css';
 import '../shared/brand.css';
 import '../tailor/tailor.css';
 import '../supervisor/supervisor.css';
+import '../shared/tables.css';
 import './admin.css';
 
 createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);

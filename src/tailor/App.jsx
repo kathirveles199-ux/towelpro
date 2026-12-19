@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { House, ClipboardList, LogOut, Languages } from 'lucide-react';
 import { reducer, loadState, saveState, clockNow } from './state.js';
-import { dueSlots, runningSlot, formatTime, atHour, SCHEDULE } from './rules.js';
+import { dueSlots, runningSlot, formatTime, atHour, scheduleOn } from './rules.js';
 import { t } from './i18n.js';
 import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, subscribe } from '../shared/bus.js';
 import { play, tailorEventSounds } from '../shared/sounds.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand from '../shared/Brand.jsx';
-import { SAMPLE_TAILORS } from './sampleData.js';
+import { tailorById } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
 import SignIn from './SignIn.jsx';
 import Home from './Home.jsx';
@@ -25,7 +25,7 @@ export default function App() {
   const { lang, shift, clock } = state;
   const now = clockNow(clock, realNow);
   const dispatch = (a) => rawDispatch({ now: clockNow(clock), ...a });
-  const tailor = SAMPLE_TAILORS.find((x) => x.id === state.tailorId);
+  const tailor = tailorById(state.tailorId);
   // The active job order (bill, items, rates) comes from the admin and updates live.
   const job = useAdminData().activeJob;
   const ctx = useMemo(() => ({ lang, tr: (k, v) => t(lang, k, v) }), [lang]);
@@ -47,7 +47,7 @@ export default function App() {
       if (!sup) return;
       const me = readJSON(TAILOR_KEY);
       const at = clockNow(me?.clock ?? null);
-      const home = SAMPLE_TAILORS.find((x) => x.id === me?.tailorId);
+      const home = tailorById(me?.tailorId);
       const machine = home ? machineAt(home.id, home.machine, todaysMoves(sup.moves, at), at) : null;
       rawDispatch({ type: 'APPLY_SUPERVISOR', overlay: sup, machine, homeMachine: home?.machine, now: at });
     };
@@ -98,7 +98,7 @@ export default function App() {
           </div>
           <div className="tm-now">
             <b>{formatTime(now)}{clock && <i className="tm-demo" title={tr('demoTime')}>demo</i>}</b>
-            <span>{dateTxt} · {tr('shift', { from: hourTxt(SCHEDULE.startHour), to: hourTxt(SCHEDULE.endHour) })}</span>
+            <span>{dateTxt} · {tr('shift', { from: hourTxt(scheduleOn(now).startHour), to: hourTxt(scheduleOn(now).endHour) })}</span>
           </div>
           <div className="tm-top-btns">
             <button className="tm-top-btn" onClick={() => dispatch({ type: 'SET_LANG', lang: lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">

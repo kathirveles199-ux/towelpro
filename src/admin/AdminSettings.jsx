@@ -1,0 +1,250 @@
+import { useState } from 'react';
+import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Plus, X, Archive, Pencil, KeyRound, UserX, UserCheck } from 'lucide-react';
+import Sheet from '../supervisor/Sheet.jsx';
+import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
+import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn } from '../shared/settings.js';
+import { formatRupees } from '../tailor/rules.js';
+import {
+  addListValue, removeListValue, validateListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn,
+  assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift,
+} from './settingsRules.js';
+
+const PARTS = ['shift', 'floor', 'people', 'lists'];
+const DAY = 24 * 3600000;
+
+// A-15: Settings & Masters. Every change applies to all three modes and is logged (BR-13).
+export default function AdminSettings({ ctx, store, save, now, by }) {
+  const { tr } = ctx;
+  const [part, setPart] = useState('shift');
+  const run = (fn, msg) => { try { save(fn(), msg); } catch (e) { save(store, tr(e.message === 'Assign the tailor to another machine first' ? 'retireBlocked' : 'notSaved'), null); } };
+  return (
+    <>
+      <div className="sv-seg ad-parts" role="tablist" aria-label={tr('tab_settings')}>
+        {PARTS.map((p) => <button key={p} role="tab" aria-selected={part === p} className={part === p ? 'on' : ''} onClick={() => setPart(p)}>{tr(`set_${p}`)}</button>)}
+      </div>
+      {part === 'shift' && <ShiftPart ctx={ctx} store={store} now={now} onSave={(f) => run(() => setShift(store, f, now, by), tr('shiftSaved'))} />}
+      {part === 'floor' && <FloorPart ctx={ctx} store={store} run={run} now={now} by={by} />}
+      {part === 'people' && <PeoplePart ctx={ctx} store={store} run={run} now={now} by={by} />}
+      {part === 'lists' && <ListsPart ctx={ctx} store={store} run={run} now={now} by={by} />}
+    </>
+  );
+}
+
+const hourLabel = (h, lang) => new Date(2026, 0, 1, h).toLocaleTimeString(lang === 'ta' ? 'ta-IN' : 'en-IN', { hour: 'numeric', hour12: true });
+
+function ShiftPart({ ctx, store, now, onSave }) {
+  const { tr, lang } = ctx;
+  const today = scheduleOn(now, store);
+  const tomorrow = scheduleOn(now + DAY, store);
+  const [f, setF] = useState({ startHour: String(tomorrow.startHour), endHour: String(tomorrow.endHour) });
+  const errors = validateShift(f);
+  return (
+    <section className="tp-section ad-set">
+      <h2>{tr('set_shift')}</h2>
+      <p className="tp-muted">{tr('shiftNow', { from: hourLabel(today.startHour, lang), to: hourLabel(today.endHour, lang) })}
+        {(tomorrow.startHour !== today.startHour || tomorrow.endHour !== today.endHour) && <> · <b>{tr('shiftTomorrow', { from: hourLabel(tomorrow.startHour, lang), to: hourLabel(tomorrow.endHour, lang) })}</b></>}</p>
+      <form className="ad-form ad-shift" noValidate onSubmit={(e) => { e.preventDefault(); if (!Object.keys(errors).length) onSave(f); }}>
+        <div className="ad-fields ad-fields2">
+          <label>{tr('shiftStart')}
+            <select value={f.startHour} onChange={(e) => setF({ ...f, startHour: e.target.value })} aria-invalid={!!errors.startHour}>
+              {Array.from({ length: 8 }, (_, i) => i + 5).map((h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
+            </select>
+          </label>
+          <label>{tr('shiftEnd')}
+            <select value={f.endHour} onChange={(e) => setF({ ...f, endHour: e.target.value })} aria-invalid={!!errors.endHour}>
+              {Array.from({ length: 11 }, (_, i) => i + 13).map((h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
+            </select>
+            {errors.endHour && <span className="tp-error">{tr(`e_${errors.endHour}`)}</span>}
+          </label>
+        </div>
+        <p className="tp-muted sv-small">{tr('shiftHelp')}</p>
+        <button className="tp-primary" type="submit" disabled={!!Object.keys(errors).length}>{tr('saveShift')}</button>
+      </form>
+    </section>
+  );
+}
+
+function FloorPart({ ctx, store, run, now, by }) {
+  const { tr } = ctx;
+  const cols = floorColumns(store);
+  const team = roster(store);
+  const tailors = people(store).filter((p) => p.role === 'tailor' && p.active);
+  const machineOf = (id) => team.find((t) => t.id === id)?.machine ?? null;
+  const unassigned = tailors.filter((p) => !machineOf(p.id));
+  return (
+    <section className="tp-section ad-set">
+      <div className="ad-sec-head">
+        <h2>{tr('set_floor')}</h2>
+        <button className="tp-outline" onClick={() => run(() => addColumn(store, now, by), tr('columnAdded'))} disabled={cols.length >= 6}><Plus size={16} aria-hidden="true" /> {tr('addColumn')}</button>
+      </div>
+      <p className="tp-muted sv-small">{tr('floorHelp')}</p>
+      {unassigned.length > 0 && <p className="sv-waiting">{tr('noMachineYet', { names: unassigned.map((p) => `${p.name} (${p.id})`).join(', ') })}</p>}
+      <div className="ad-layout" style={{ '--cols': cols.length }}>
+        {cols.map((col, ci) => (
+          <div key={ci} className="ad-lcol">
+            <div className="ad-lcol-head">
+              <b>{tr('column', { n: ci + 1 })}</b>
+              {col.length === 0 && cols.length > 1 && <button className="tp-link" onClick={() => run(() => removeColumn(store, ci, now, by), tr('columnRemoved'))}>{tr('removeColumn')}</button>}
+            </div>
+            <ol>
+              {col.map((m, ri) => {
+                const t = team.find((x) => x.machine === m);
+                return (
+                  <li key={m} className="ad-mrow">
+                    <b className="ad-mno">{m}</b>
+                    <select value={t?.id ?? ''} aria-label={tr('tailorOn', { m })}
+                      onChange={(e) => run(() => (e.target.value ? assignMachine(store, e.target.value, m, now, by) : assignMachine(store, t.id, null, now, by)), tr('assignSaved', { m }))}>
+                      <option value="">{tr('noTailor')}</option>
+                      {tailors.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.id}{machineOf(p.id) && machineOf(p.id) !== m ? ` (${machineOf(p.id)})` : ''}</option>)}
+                    </select>
+                    <span className="ad-mbtns">
+                      <button className="tp-ghost tp-icon" disabled={ri === 0} onClick={() => run(() => moveMachine(store, m, 'up', now, by))} aria-label={tr('moveUp', { m })}><ArrowUp size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon" disabled={ri === col.length - 1} onClick={() => run(() => moveMachine(store, m, 'down', now, by))} aria-label={tr('moveDown', { m })}><ArrowDown size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon" disabled={ci === 0} onClick={() => run(() => moveMachine(store, m, 'left', now, by))} aria-label={tr('moveLeft', { m })}><ArrowLeft size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon" disabled={ci === cols.length - 1} onClick={() => run(() => moveMachine(store, m, 'right', now, by))} aria-label={tr('moveRight', { m })}><ArrowRight size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon ad-retire" disabled={!!t} title={t ? tr('retireBlocked') : undefined}
+                        onClick={() => run(() => retireMachine(store, m, now, by), tr('machineRetired', { m }))} aria-label={tr('retireMachine', { m })}><Archive size={16} aria-hidden="true" /></button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <button className="tp-outline ad-addm" onClick={() => run(() => addMachine(store, ci, now, by), tr('machineAdded'))}><Plus size={16} aria-hidden="true" /> {tr('addMachine')}</button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PeoplePart({ ctx, store, run, now, by }) {
+  const { tr, lang } = ctx;
+  const [edit, setEdit] = useState(null);
+  const [pinFor, setPinFor] = useState(null);
+  const [offFor, setOffFor] = useState(null);
+  const all = people(store).sort((a, b) => (a.active === b.active ? a.id.localeCompare(b.id) : a.active ? -1 : 1));
+  const team = roster(store);
+  return (
+    <section className="tp-section ad-set">
+      <h2>{tr('set_people')}</h2>
+      <p className="tp-muted sv-small">{tr('peopleHelp')}</p>
+      <div className="ad-table-wrap">
+        <table className="ad-table">
+          <thead><tr><th scope="col">{tr('name')}</th><th scope="col">{tr('role')}</th><th scope="col">{tr('phone')}</th><th scope="col">{tr('machineCol')}</th>
+            <th scope="col" className="num">{tr('salary')}</th><th scope="col">{tr('pinState')}</th><th scope="col"><span className="sr-only">{tr('edit')}</span></th></tr></thead>
+          <tbody>
+            {all.map((p) => (
+              <tr key={p.id} className={p.active ? '' : 'is-off'}>
+                <th scope="row"><span className="ad-pwho"><Avatar name={p.name} photo={p.photo} size={32} /><span><b>{p.name}</b><small>{p.id} · {p.designation || tr(`r_${p.role}`)}{!p.active && ` · ${tr('inactive')}`}</small></span></span></th>
+                <td>{tr(`r_${p.role}`)}</td>
+                <td>{p.phone ?? '—'}</td>
+                <td>{p.role === 'tailor' ? (team.find((t) => t.id === p.id)?.machine ?? '—') : ''}</td>
+                <td className="num">{p.role !== 'tailor' && p.salaryPaise ? formatRupees(p.salaryPaise, lang) : '—'}</td>
+                <td>{p.pin ? tr('pinSet') : tr('pinNone')}</td>
+                <td className="ad-pactions">
+                  <button className="tp-link" onClick={() => setEdit(p)} aria-label={`${tr('edit')}: ${p.name}`}><Pencil size={14} aria-hidden="true" /> {tr('edit')}</button>
+                  <button className="tp-link" onClick={() => setPinFor(p)} disabled={!p.active} aria-label={`${tr('resetPin')}: ${p.name}`}><KeyRound size={14} aria-hidden="true" /> {tr('resetPin')}</button>
+                  {p.active
+                    ? <button className="tp-link ad-danger-link" onClick={() => setOffFor(p)} aria-label={`${tr('deactivate')}: ${p.name}`}><UserX size={14} aria-hidden="true" /> {tr('deactivate')}</button>
+                    : <button className="tp-link" onClick={() => run(() => setActive(store, p.id, true, now, by), tr('reactivated', { name: p.name }))}><UserCheck size={14} aria-hidden="true" /> {tr('reactivate')}</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {edit && <EditPerson ctx={ctx} p={edit} onClose={() => setEdit(null)} onSave={(f) => { run(() => updateUser(store, edit.id, f, now, by), tr('personSaved', { name: f.name.trim() })); setEdit(null); }} />}
+      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => { run(() => resetPin(store, pinFor.id, pin, now, by), tr('pinSaved', { name: pinFor.name })); setPinFor(null); }} />}
+      {offFor && (
+        <Sheet title={tr('deactivateTitle', { name: offFor.name })} onClose={() => setOffFor(null)} closeLabel={tr('close')}>
+          <p className="ad-confirm">{tr(offFor.role === 'tailor' ? 'deactivateBodyTailor' : 'deactivateBody')}</p>
+          <div className="sv-sheet-actions">
+            <button className="tp-outline" onClick={() => setOffFor(null)}>{tr('cancel')}</button>
+            <button className="tp-primary ad-danger-solid" onClick={() => { run(() => setActive(store, offFor.id, false, now, by), tr('deactivated', { name: offFor.name })); setOffFor(null); }}>{tr('deactivate')}</button>
+          </div>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+function EditPerson({ ctx, p, onClose, onSave }) {
+  const { tr } = ctx;
+  const today = new Date().toISOString().slice(0, 10);
+  const [f, setF] = useState({ name: p.name, phone: p.phone ?? '', salary: p.salaryPaise ? String(p.salaryPaise / 100) : '', joinedOn: p.joinedOn ?? '', designation: p.designation ?? '', photo: p.photo ?? '', today });
+  const [errors, setErrors] = useState({});
+  const submit = () => { const e = validateUserEdit(p, f); setErrors(e); if (!Object.keys(e).length) onSave(f); };
+  const err = (k) => errors[k] && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
+  return (
+    <Sheet title={`${tr('edit')} · ${p.id}`} sub={tr(`r_${p.role}`)} onClose={onClose} onSubmit={submit} closeLabel={tr('close')}>
+      <div className="ad-form">
+        <PhotoPicker ctx={ctx} value={f.photo} name={f.name} onChange={(photo) => setF({ ...f, photo })} />{err('photo')}
+        <label>{tr('name')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={!!errors.name} />{err('name')}</label>
+        <label>{tr('designation')} <small>({tr('optional')})</small><input value={f.designation} maxLength={30} onChange={(e) => setF({ ...f, designation: e.target.value })} aria-invalid={!!errors.designation} />{err('designation')}</label>
+        <label>{tr('joiningDate')}<input type="date" value={f.joinedOn} max={today} onChange={(e) => setF({ ...f, joinedOn: e.target.value })} aria-invalid={!!errors.joinedOn} />{err('joinedOn')}</label>
+        <label>{tr('phone')} <small>({tr('optional')})</small><input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/[^\d+\s-]/g, '') })} aria-invalid={!!errors.phone} />{err('phone')}</label>
+        {p.role !== 'tailor' && <label>{tr('salary')}<span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.salary} /></span>{err('salary')}</label>}
+        <div className="sv-sheet-actions">
+          <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
+          <button type="submit" className="tp-primary">{tr('saveChanges')}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function PinSheet({ ctx, p, onClose, onSave }) {
+  const { tr } = ctx;
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+  return (
+    <Sheet title={`${tr('resetPin')} · ${p.name}`} sub={p.id} onClose={onClose} closeLabel={tr('close')}
+      onSubmit={() => (/^\d{4}$/.test(pin) ? onSave(pin) : setErr(tr('e_pinFormat')))}>
+      <div className="ad-form">
+        <label>{tr('pinLabel')}
+          <input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} aria-invalid={!!err} />
+          {err && <span className="tp-error">{err}</span>}
+        </label>
+        <p className="tp-muted sv-small">{tr('pinHelp')}</p>
+        <div className="sv-sheet-actions">
+          <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
+          <button type="submit" className="tp-primary">{tr('savePin')}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function ListsPart({ ctx, store, run, now, by }) {
+  const { tr } = ctx;
+  const all = lists(store);
+  const [drafts, setDrafts] = useState({});
+  const [errs, setErrs] = useState({});
+  return (
+    <div className="ad-lists">
+      {LIST_KEYS.map((k) => (
+        <section key={k} className="tp-section ad-set">
+          <h2>{tr(`list_${k}`)}</h2>
+          <ul className="ad-chips">
+            {all[k].map((v) => (
+              <li key={v}>{v}<button className="tp-ghost" onClick={() => run(() => removeListValue(store, k, v, now, by), tr('listRemoved', { v }))} aria-label={tr('removeValue', { v })}><X size={14} aria-hidden="true" /></button></li>
+            ))}
+          </ul>
+          <form className="ad-addrow" noValidate onSubmit={(e) => {
+            e.preventDefault();
+            const v = drafts[k] ?? '';
+            const er = validateListValue(store, k, v);
+            if (er) { setErrs({ ...errs, [k]: er }); return; }
+            run(() => addListValue(store, k, v, now, by), tr('listAdded', { v: v.trim() }));
+            setDrafts({ ...drafts, [k]: '' });
+          }}>
+            <input value={drafts[k] ?? ''} onChange={(e) => { setDrafts({ ...drafts, [k]: e.target.value }); setErrs({ ...errs, [k]: null }); }} aria-label={tr('addTo', { list: tr(`list_${k}`) })} placeholder={tr(`listPh_${k}`)} aria-invalid={!!errs[k]} />
+            <button className="tp-outline" type="submit"><Plus size={16} aria-hidden="true" /> {tr('add')}</button>
+          </form>
+          {errs[k] && <p className="tp-error">{tr(`e_${errs[k]}`)}</p>}
+        </section>
+      ))}
+      <p className="tp-muted sv-small">{tr('listsHelp')}</p>
+    </div>
+  );
+}
