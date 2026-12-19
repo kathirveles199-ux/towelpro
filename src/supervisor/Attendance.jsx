@@ -143,13 +143,13 @@ function CorrectSheet({ ctx, row, dayStart, onClose, onSave }) {
 }
 
 // Supervisor: today's attendance in a pop-up, with the last 7 days for forgotten sign-outs (S-16, S-17).
-export function AttendanceSheet({ ctx, now, floor, tailorState, overlay, job, actions, onClose }) {
+export function AttendanceSheet({ ctx, now, floor, tailorState, overlay, jobsOn, actions, onClose }) {
   const { tr, lang } = ctx;
   const [back, setBack] = useState(0);
   const day = atHour(now, 0) - back * 24 * HOUR_MS;
   const rows = useMemo(() => attendanceDay(day, {
-    now, floor: floorForDay(day, now, floor, job), tailorState, corrections: overlay.attendance ?? {}, moves: overlay.moves ?? [],
-  }), [day, now, floor, tailorState, overlay, job]);
+    now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections: overlay.attendance ?? {}, moves: overlay.moves ?? [],
+  }), [day, now, floor, tailorState, overlay, jobsOn]);
   const label = back === 0 ? tr('today') : new Date(day).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <Sheet title={tr('attendance')} sub={label} onClose={onClose} closeLabel={tr('close')} wide>

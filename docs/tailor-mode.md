@@ -17,6 +17,7 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | End shift early → the current slot closes now as a part slot → enter it → shift closes | T-10 |
 | After 6 PM: "Add overtime hour" (runs to the next clock hour, repeatable) or "End shift" | T-20 |
 | Several lines per slot. Towel type and size come from the job order's items; any item can be stitched at ¼, ½ or ¾ inch | T-11, T-12, T-14 (proposed) |
+| **Parallel orders (20 Dec 2026):** when more than one order is active, each line starts with **Job order** chips; the order the supervisor assigned is pre-selected and marked "your order". One hour can mix orders. Choosing another order clears that line's towel, size, stitch and colour. With no order active, the hour is submitted with no pieces | Client's decisions 20 Dec |
 | Rate per stitch size comes from the job order (sample: ¼ = 30 paise, ½ = 80 paise, ¾ = ₹1) and is saved on each line | T-13, BR-02 |
 | Today's total: stitched, approved, returned, net (= stitched − returned) | T-15 |
 | Rupee earnings shown only at shift end, approved pieces only | T-16, T-17, BR-01, BR-03 |
@@ -38,7 +39,7 @@ One panel style throughout: white panels with a thin border and the same 14px co
 
 **My work**
 1. **Needs your attention:** hours still to enter (with an **Enter pieces** button), pieces returned today, and pieces waiting for approval; or "Nothing pending".
-2. **Job order:** bill, customer, due date, the items with colours, and the rate for each stitch size.
+2. **Job order:** the tailor's assigned order (bill, customer, due date, items with colours, rate for each stitch size), then "Also active" with the other active orders. Not yet assigned: a note to choose the order when entering pieces.
 3. **Today:** net pieces and hours, then each hour with a status tag (Missed, In progress, Waiting approval, Approved, N returned); tap for the read-only details.
 4. **Last month's earnings** (19 Dec, client's request): the last completed calendar month (on 19 Dec: November 2026), with total earnings in large type, days worked, approved and returned. Earnings = approved pieces × the rate on each entry.
 5. **Last 7 days** (19 Dec): a total (days worked, approved, returned, earnings), then each of the 7 days before today with working hours, bill, stitched, approved, returned and earnings; a day not worked shows "Not worked". The figures are the same as the supervisor's Team tab for those days (sample data until the backend).

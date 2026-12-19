@@ -12,13 +12,13 @@ const hour12 = (h) => ((h + 11) % 12) + 1;
 // Supervisor dashboard (S-01 to S-03): the floor at a glance, alerts first.
 // extra: anything the admin adds above the cards (today's cost).
 // people: { present, total } from attendance (everyone, not only tailors); tapping it opens attendance.
-export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, extra = null, people = null }) {
+// jobs: the active job orders (several at once since 20 Dec 2026), one progress card each.
+export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [], extra = null, people = null }) {
   const { tr, lang } = ctx;
   const stats = floorStats(floor);
   const hours = piecesByHour(floor, now);
   const maxH = Math.max(1, ...hours.map((h) => h.qty));
   const nowHour = new Date(now).getHours();
-  const job = jobProgress(floor, Object.values(earlierEntered(JOB)).reduce((a, b) => a + b, 0), JOB);
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
 
   return (
@@ -104,16 +104,31 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, job: JOB, 
       </section>
 
       <section className="tp-section sv-job">
-        <h2>{tr('jobOrder')}</h2>
-        <p className="sv-job-head"><b>{tr('bill')} {JOB.billNo}</b> · {JOB.company} · {tr('deadline', { d: new Date(JOB.deadline).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' }) })}</p>
-        <div className="sv-progress" role="progressbar" aria-valuenow={Math.round((job.done / job.ordered) * 100)} aria-valuemin={0} aria-valuemax={100}>
-          <span style={{ width: `${Math.min(100, (job.done / job.ordered) * 100)}%` }} />
-        </div>
-        <dl className="sv-job-nums">
-          <div><dt>{tr('ordered')}</dt><dd>{fmt(job.ordered)}</dd></div>
-          <div><dt>{tr('stitchedSoFar')}</dt><dd>{fmt(job.done)}</dd></div>
-          <div><dt>{tr('balance')}</dt><dd>{fmt(job.balance)}</dd></div>
-        </dl>
+        <h2>{tr('activeOrders')}{jobs.length > 1 && <span className="sv-count sv-count-plain">{jobs.length}</span>}</h2>
+        {jobs.length === 0 ? <p className="tp-muted">{tr('noActiveOrders')}</p> : (
+          <ul className="sv-job-list">
+            {jobs.map((J) => {
+              const job = jobProgress(floor, Object.values(earlierEntered(J)).reduce((a, b) => a + b, 0), J);
+              const pct = job.ordered ? Math.round((job.done / job.ordered) * 100) : 0;
+              return (
+                <li key={J.billNo}>
+                  <p className="sv-job-head">
+                    <b>{tr('bill')} {J.billNo}</b> · {J.company} · {tr('deadline', { d: new Date(J.deadline).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' }) })}
+                    <span className="sv-job-tailors">{tr('tailorsOn', { n: job.tailors })}</span>
+                  </p>
+                  <div className="sv-progress" role="progressbar" aria-label={`${tr('bill')} ${J.billNo}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                    <span style={{ width: `${Math.min(100, pct)}%` }} />
+                  </div>
+                  <dl className="sv-job-nums">
+                    <div><dt>{tr('ordered')}</dt><dd>{fmt(job.ordered)}</dd></div>
+                    <div><dt>{tr('stitchedSoFar')}</dt><dd>{fmt(job.done)}</dd></div>
+                    <div><dt>{tr('balance')}</dt><dd>{fmt(job.balance)}</dd></div>
+                  </dl>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );

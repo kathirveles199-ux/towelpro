@@ -7,7 +7,8 @@ import { HourPopup } from './SlotTimeline.jsx';
 
 // "My work": what needs the tailor's attention first, then the job order, today's hours with
 // their approval status, and earlier days. No admin figures.
-export default function MyWork({ ctx, state, now, job, onOpenSheet }) {
+// job = this tailor's assigned order (or null); active = all active orders; jobs = all orders.
+export default function MyWork({ ctx, state, now, job, active = [], jobs = [], onOpenSheet }) {
   const { tr, lang } = ctx;
   const { shift } = state;
   const [open, setOpen] = useState(null);
@@ -55,13 +56,18 @@ export default function MyWork({ ctx, state, now, job, onOpenSheet }) {
 
       <section className="tm-panel" aria-labelledby="mw-job">
         <h2 id="mw-job" className="tm-h">{tr('jobOrder')}</h2>
-        <p className="tm-job"><b>{tr('bill')} {job.billNo}</b> · {job.company} · {tr('dueBy', { d: dateFmt(job.deadline, { day: 'numeric', month: 'short' }) })}</p>
-        <ul className="tm-job-items">
-          {job.items.map((it) => <li key={it.id}><b>{it.towelType}</b> {it.dimensions}<small>{it.colours.join(', ')}</small></li>)}
-        </ul>
-        <ul className="tm-rate-pills">
-          {job.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, lang)} <b>{formatRate(r.ratePaise, lang)}</b></li>)}
-        </ul>
+        {!job ? <p className="tm-note">{tr('noOrderYet')}</p> : <>
+          <p className="tm-job"><b>{tr('bill')} {job.billNo}</b> · {job.company} · {tr('dueBy', { d: dateFmt(job.deadline, { day: 'numeric', month: 'short' }) })}</p>
+          <ul className="tm-job-items">
+            {job.items.map((it) => <li key={it.id}><b>{it.towelType}</b> {it.dimensions}<small>{it.colours.join(', ')}</small></li>)}
+          </ul>
+          <ul className="tm-rate-pills">
+            {job.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, lang)} <b>{formatRate(r.ratePaise, lang)}</b></li>)}
+          </ul>
+        </>}
+        {active.filter((j) => j.billNo !== job?.billNo).length > 0 && (
+          <p className="tm-note tm-also">{tr('otherOrders')}: {active.filter((j) => j.billNo !== job?.billNo).map((j) => `${tr('bill')} ${j.billNo} · ${j.company}`).join('; ')}</p>
+        )}
       </section>
 
       <section className="tm-panel" aria-labelledby="mw-today">
@@ -92,7 +98,7 @@ export default function MyWork({ ctx, state, now, job, onOpenSheet }) {
                 );
               })}
             </ul>
-            {openSlot && <HourPopup ctx={ctx} title={slotLabel(openSlot)} slot={openSlot} job={job} onClose={() => setOpen(null)} />}
+            {openSlot && <HourPopup ctx={ctx} title={slotLabel(openSlot)} slot={openSlot} jobs={jobs} onClose={() => setOpen(null)} />}
           </>
         )}
       </section>
@@ -141,7 +147,7 @@ function LastDays({ ctx, tailorId, now, dateFmt, fmt }) {
         {days.map((d) => (d.present ? (
           <li key={d.date}>
             <div className="tm-day-head">
-              <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)} · {tr('bill')} {d.billNo}</small></span>
+              <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)} · {tr('bill')} {d.bills.join(', ')}</small></span>
               <b className="tm-day-money">{formatRupees(d.earningsPaise, lang)}</b>
             </div>
             <dl className="tm-day-counts">

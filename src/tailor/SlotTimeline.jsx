@@ -6,7 +6,7 @@ import { findItem, readAdmin } from '../shared/adminData.js';
 // Today's hours as one compact strip (T-05, T-07, T-20): 9–10 … 5–6, plus overtime hours.
 // States: entered · now · paused · missed (finished, pieces not entered) · later · no work.
 // A red strip along the bottom marks an hour in which a machine repair stopped work. Tap any past hour for its details.
-export default function SlotTimeline({ ctx, shift, now, job }) {
+export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
   const { tr } = ctx;
   const [open, setOpen] = useState(null);
   const rowRef = useRef(null);
@@ -74,13 +74,13 @@ export default function SlotTimeline({ ctx, shift, now, job }) {
         ))}
         {anyRepair && <li className="is-repairkey"><i />{tr('st_repair')}</li>}
       </ul>
-      {selected && <HourPopup ctx={ctx} title={selected.label} slot={selected.slot} job={job} onClose={() => setOpen(null)} />}
+      {selected && <HourPopup ctx={ctx} title={selected.label} slot={selected.slot} jobs={jobs} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
 // Read-only view of one hour (T-07). Saved entries cannot be edited by the tailor.
-export function HourPopup({ ctx, title, slot, job, onClose }) {
+export function HourPopup({ ctx, title, slot, jobs = [], onClose }) {
   const { tr } = ctx;
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
@@ -98,7 +98,7 @@ export function HourPopup({ ctx, title, slot, job, onClose }) {
         </div>
         {slot ? (
           <>
-            <SlotDetails ctx={ctx} slot={slot} job={job} />
+            <SlotDetails ctx={ctx} slot={slot} jobs={jobs} />
             {slot.status === 'submitted' && <p className="tp-readonly">{tr('readOnlyNote')}</p>}
             {slot.status === 'due' && <p className="tp-readonly">{tr('notEnteredYet')}</p>}
           </>
@@ -111,7 +111,8 @@ export function HourPopup({ ctx, title, slot, job, onClose }) {
   );
 }
 
-export function SlotDetails({ ctx, slot, job }) {
+// jobs: all job orders, so a line from any order is described (lines carry their bill since 20 Dec 2026).
+export function SlotDetails({ ctx, slot, jobs = [] }) {
   const { tr, lang } = ctx;
   const maintLabel = { needle: tr('needleChange'), thread: tr('threadChange'), oil: tr('oilChange') };
   const unit = { needle: '', thread: ` ${tr('kg')}`, oil: '' };
@@ -124,10 +125,10 @@ export function SlotDetails({ ctx, slot, job }) {
       {slot.lines.length === 0 ? <p className="tp-muted">{tr('noEntries')}</p> : (
         <ul className="tp-lines">
           {slot.lines.map((l) => {
-            const item = job.items.find((i) => i.id === l.itemId) ?? findItem(readAdmin().jobs, l.itemId);
+            const item = findItem(jobs.length ? jobs : readAdmin().jobs, l.itemId);
             return (
               <li key={l.id}>
-                <span>{item ? `${item.towelType} · ${item.dimensions}` : l.itemId} · {stitchLabel(l.stitch, lang)} · {l.colour}</span>
+                <span>{ctx.multiOrder && l.billNo ? `${tr('bill')} ${l.billNo} · ` : ''}{item ? `${item.towelType} · ${item.dimensions}` : l.itemId} · {stitchLabel(l.stitch, lang)} · {l.colour}</span>
                 <b>{l.qty}</b>
                 {l.approved != null && <small>{tr('approved')} {l.approved}{l.returned ? ` · ${tr('returned')} ${l.returned}` : ''}</small>}
               </li>

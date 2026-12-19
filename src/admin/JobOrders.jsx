@@ -1,26 +1,27 @@
 import { useState } from 'react';
-import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw } from 'lucide-react';
+import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw, CheckCircle2 } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { handoverFlow } from '../supervisor/stage2.js';
 import { formatRate, stitchLabel } from '../tailor/rules.js';
 import { lists as pickLists } from '../shared/settings.js';
 import {
   STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
-  canMoveBack, moveBackToQueue, cancelJob, restoreJob,
+  canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
 } from './rules.js';
 
 const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3, cancelled: 4 };
 const FILTERS = ['all', 'active', 'queued', 'stitchingDone', 'complete', 'cancelled'];
 const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-// A-03 to A-05: create job orders, queue them, make one active, follow each one's progress.
+// A-03 to A-05: create job orders, queue them, make them active (several at once since 20 Dec 2026),
+// finish their stitching, follow each one's progress.
 export default function JobOrders({ ctx, floor, now, jobs, handover, store, save, by, onToast }) {
   const { tr, lang } = ctx;
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);       // { mode: 'create' | 'edit', billNo? }
   const [detail, setDetail] = useState(null);   // bill number
   const [confirm, setConfirm] = useState(null); // bill number to make active
-  const [undo, setUndo] = useState(null);       // { kind: 'moveBack' | 'cancel', billNo }
+  const [undo, setUndo] = useState(null);       // { kind: 'moveBack' | 'cancel' | 'finish', billNo }
   const [reason, setReason] = useState('');
   const when = (t) => `${new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} ${new Date(t).toLocaleTimeString(lang === 'ta' ? 'ta-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}`;
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
@@ -28,11 +29,12 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
 
   const rows = jobs.map((j) => {
     const flow = handoverFlow(j, floor, now, handover);
-    return { j, flow, status: jobStatus(j, store.activeBill, flow.complete) };
+    return { j, flow, status: jobStatus(j, activeBillsOf(store), flow.complete) };
   }).sort((a, b) => ORDER[a.status] - ORDER[b.status] || (a.status === 'queued' ? a.j.createdAt - b.j.createdAt : (b.j.activatedAt ?? 0) - (a.j.activatedAt ?? 0)));
   const counts = Object.fromEntries(FILTERS.map((f) => [f, f === 'all' ? rows.length : rows.filter((r) => r.status === f).length]));
   const shown = rows.filter((r) => filter === 'all' || r.status === filter);
-  const active = rows.find((r) => r.status === 'active');
+  const activeRows = rows.filter((r) => r.status === 'active');
+  const onBill = (b) => floor.filter((t) => t.billNo === b && t.present && t.status !== 'ended').length;
   const detailRow = rows.find((r) => r.j.billNo === detail);
 
   return (
@@ -58,6 +60,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                   <h2><span className="ad-job-bill">{tr('bill')} {j.billNo}</span> <span className="ad-job-co">{j.company}</span></h2>
                   <span className={`ad-st is-${status}`}>{tr(`st_${status}`)}</span>
                 </div>
+                {status === 'active' && <p className="ad-job-sub">{tr('tailorsOnBill', { n: onBill(j.billNo) })}</p>}
                 <p className="ad-job-meta">
                   {j.items.length === 1 ? tr('item1') : tr('itemsN', { n: j.items.length })} · {fmt(flow.totals.quantity)} {tr('pcs')} · {tr('due', { d: date(j.deadline) })}
                 </p>
@@ -77,6 +80,12 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                   <button className="tp-outline" onClick={() => setDetail(j.billNo)}><ListTree size={16} aria-hidden="true" /> {tr('details')}</button>
                   {status === 'active' && canMoveBack(store, j.billNo) && (
                     <button className="tp-outline" onClick={() => setUndo({ kind: 'moveBack', billNo: j.billNo })}><Undo2 size={16} aria-hidden="true" /> {tr('moveBack')}</button>
+                  )}
+                  {status === 'active' && (
+                    <button className="tp-outline" onClick={() => setUndo({ kind: 'finish', billNo: j.billNo })}><CheckCircle2 size={16} aria-hidden="true" /> {tr('finishStitching')}</button>
+                  )}
+                  {status === 'stitchingDone' && (
+                    <button className="tp-outline" onClick={() => setConfirm(j.billNo)}><PlayCircle size={16} aria-hidden="true" /> {tr('reopen')}</button>
                   )}
                   {status === 'queued' && <>
                     <button className="tp-outline" onClick={() => setForm({ mode: 'edit', billNo: j.billNo })}><Pencil size={16} aria-hidden="true" /> {tr('edit')}</button>
@@ -103,22 +112,32 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
           }} />
       )}
       {detailRow && <JobDetail ctx={ctx} row={detailRow} date={date} fmt={fmt} onClose={() => setDetail(null)} />}
-      {undo?.kind === 'moveBack' && (() => {
-        const prev = store.jobOrders.find((x) => x.billNo === store.jobOrders.find((y) => y.billNo === undo.billNo).replaced);
-        return (
-          <Sheet title={tr('moveBackTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}>
-            <p className="ad-confirm">{tr('moveBackBody', { b: undo.billNo, prev: prev.billNo })}</p>
-            <div className="sv-sheet-actions">
-              <button className="tp-outline" onClick={() => setUndo(null)}>{tr('cancel')}</button>
-              <button className="tp-primary" onClick={() => {
-                save(moveBackToQueue(store, undo.billNo, now, by), null, 'saved');
-                onToast(tr('movedBackToast', { b: undo.billNo, prev: prev.billNo }));
-                setUndo(null); setFilter('all');
-              }}><Undo2 size={18} aria-hidden="true" /> {tr('moveBackOk')}</button>
-            </div>
-          </Sheet>
-        );
-      })()}
+      {undo?.kind === 'moveBack' && (
+        <Sheet title={tr('moveBackTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}>
+          <p className="ad-confirm">{tr('moveBackBody', { b: undo.billNo })}</p>
+          <div className="sv-sheet-actions">
+            <button className="tp-outline" onClick={() => setUndo(null)}>{tr('cancel')}</button>
+            <button className="tp-primary" onClick={() => {
+              save(moveBackToQueue(store, undo.billNo, now, by), null, 'saved');
+              onToast(tr('movedBackToast', { b: undo.billNo }));
+              setUndo(null); setFilter('all');
+            }}><Undo2 size={18} aria-hidden="true" /> {tr('moveBackOk')}</button>
+          </div>
+        </Sheet>
+      )}
+      {undo?.kind === 'finish' && (
+        <Sheet title={tr('finishTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}>
+          <p className="ad-confirm">{tr('finishBody', { b: undo.billNo })}</p>
+          <div className="sv-sheet-actions">
+            <button className="tp-outline" onClick={() => setUndo(null)}>{tr('cancel')}</button>
+            <button className="tp-primary" onClick={() => {
+              save(finishStitching(store, undo.billNo, now, by), null, 'saved');
+              onToast(tr('finishedToast', { b: undo.billNo }));
+              setUndo(null);
+            }}><CheckCircle2 size={18} aria-hidden="true" /> {tr('finishOk')}</button>
+          </div>
+        </Sheet>
+      )}
       {undo?.kind === 'cancel' && (
         <Sheet title={tr('cancelTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}
           onSubmit={() => { save(cancelJob(store, undo.billNo, reason, now, by), tr('cancelledToast', { b: undo.billNo })); setUndo(null); }}>
@@ -134,19 +153,23 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
           </div>
         </Sheet>
       )}
-      {confirm && (
-        <Sheet title={tr('makeActiveTitle', { b: confirm })} onClose={() => setConfirm(null)} closeLabel={tr('close')}>
-          <p className="ad-confirm">{tr('makeActiveBody', { b: confirm, old: active?.j.billNo ?? '—' })}</p>
-          <div className="sv-sheet-actions">
-            <button className="tp-outline" onClick={() => setConfirm(null)}>{tr('cancel')}</button>
-            <button className="tp-primary" onClick={() => {
-              save(makeActive(store, confirm, now, by), null, 'approved');
-              onToast(tr('activeToast', { b: confirm }));
-              setConfirm(null); setFilter('all');
-            }}><PlayCircle size={18} aria-hidden="true" /> {tr('makeActiveOk')}</button>
-          </div>
-        </Sheet>
-      )}
+      {confirm && (() => {
+        const reopen = !!store.jobOrders.find((x) => x.billNo === confirm)?.stitchingEndedAt;
+        const others = activeRows.map((r) => r.j.billNo).join(', ') || '—';
+        return (
+          <Sheet title={tr(reopen ? 'reopenTitle' : 'makeActiveTitle', { b: confirm })} onClose={() => setConfirm(null)} closeLabel={tr('close')}>
+            <p className="ad-confirm">{tr(reopen ? 'reopenBody' : 'makeActiveBody', { b: confirm, others })}</p>
+            <div className="sv-sheet-actions">
+              <button className="tp-outline" onClick={() => setConfirm(null)}>{tr('cancel')}</button>
+              <button className="tp-primary" onClick={() => {
+                save(makeActive(store, confirm, now, by), null, 'approved');
+                onToast(tr(reopen ? 'reopenedToast' : 'activeToast', { b: confirm }));
+                setConfirm(null); setFilter('all');
+              }}><PlayCircle size={18} aria-hidden="true" /> {tr(reopen ? 'reopen' : 'makeActiveOk')}</button>
+            </div>
+          </Sheet>
+        );
+      })()}
     </>
   );
 }

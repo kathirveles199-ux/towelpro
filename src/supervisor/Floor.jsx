@@ -9,13 +9,20 @@ const hour12 = (h) => ((h + 11) % 12) + 1;
 export default function Floor({ ctx, floor, now, actions, readOnly = false, head = null }) {
   const { tr, lang } = ctx;
   const [hour, setHour] = useState(null);
+  const [bill, setBill] = useState(''); // '' = all orders (several can be active since 20 Dec 2026)
   const nowHour = new Date(now).getHours();
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
   const hours = [];
   const shift = scheduleOn(now);
   for (let h = shift.startHour; h < shift.endHour; h++) hours.push(h);
 
-  const rows = floor.map((x) => ({ x, tot: tailorTotals(x, hour), all: tailorTotals(x) }));
+  // Orders on the floor today: those tailors are on now, and any they entered pieces for.
+  const bills = [...new Set(floor.flatMap((x) => [x.billNo, ...x.slots.flatMap((sl) => sl.lines.map((l) => l.billNo))]).filter(Boolean))].sort();
+  const showBill = bill && bills.includes(bill) ? bill : '';
+  // With an order chosen: tailors on it or with pieces for it, counting only that order's pieces.
+  const onlyBill = (x) => (showBill ? { ...x, slots: x.slots.map((sl) => ({ ...sl, lines: sl.lines.filter((l) => (l.billNo ?? x.billNo) === showBill) })) } : x);
+  const rows = floor.map((x0) => { const x = onlyBill(x0); return { x: x0, tot: tailorTotals(x, hour), all: tailorTotals(x) }; })
+    .filter(({ x, all }) => !showBill || x.billNo === showBill || all.submitted > 0);
   const sum = rows.reduce((a, r) => ({
     submitted: a.submitted + r.tot.submitted, approved: a.approved + r.tot.approved, returned: a.returned + r.tot.returned,
   }), { submitted: 0, approved: 0, returned: 0 });
@@ -31,6 +38,12 @@ export default function Floor({ ctx, floor, now, actions, readOnly = false, head
               onClick={() => setHour(h)}>{hour12(h)}–{hour12(h + 1)}</button>
           ))}
         </div>
+        {bills.length > 1 && (
+          <div className="sv-chips sv-bill-chips" role="group" aria-label={tr('order')}>
+            <button className={!showBill ? 'on' : ''} aria-pressed={!showBill} onClick={() => setBill('')}>{tr('allOrders')}</button>
+            {bills.map((b) => <button key={b} className={showBill === b ? 'on' : ''} aria-pressed={showBill === b} onClick={() => setBill(b)}>{tr('bill')} {b}</button>)}
+          </div>
+        )}
         <dl className="sv-sum">
           <div><dt>{tr('submitted')}</dt><dd>{fmt(sum.submitted)}</dd></div>
           <div className="ok"><dt>{tr('approved')}</dt><dd>{fmt(sum.approved)}</dd></div>
@@ -46,6 +59,7 @@ export default function Floor({ ctx, floor, now, actions, readOnly = false, head
               <span className="sv-name">{x.name}{x.live && <i className="sv-live">{tr('live')}</i>}</span>
               <span className={`sv-status is-${x.status}`}>{tr(`status_${x.status}`)}</span>
             </button>
+            {bills.length > 1 && x.billNo && <p className="sv-card-bill">{tr('bill')} {x.billNo}</p>}
             <dl className="sv-card-nums">
               <div><dt>{tr('submitted')}</dt><dd>{tot.submitted}</dd></div>
               <div className="bad"><dt>{tr('rework')}</dt><dd>{tot.returned}</dd></div>

@@ -1,13 +1,16 @@
 // Supervisor-mode data and rules. Pure functions: no React, no storage.
 // The floor is built from (1) invented sample tailors, generated the same way every time
 // for a given day and time, and (2) the live tailor-mode demo on this device, if any.
-// "overlay" holds the supervisor's own decisions: { approvals, fixedAlerts, moves }.
+// "overlay" holds the supervisor's own decisions: { approvals, fixedAlerts, moves, assignments, ... }.
+// Several job orders can be active at once (20 Dec 2026): `jobs` = the active orders; each tailor works on
+// the order the supervisor assigned (src/shared/orders.js) and every entry line carries its bill number.
 // A repair alert belongs to the MACHINE: if the supervisor moves the tailor to another machine,
 // the alert stays with the broken machine and whoever is now on it waits for the repair.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.1).
 import { SAMPLE_JOB_ORDERS } from '../shared/adminData.js';
+import { billAt } from '../shared/orders.js';
 
-const JOB = SAMPLE_JOB_ORDERS[0]; // default when no job order is passed (tests, earlier sample days)
+const JOB = SAMPLE_JOB_ORDERS[0]; // default when no job orders are passed (tests)
 import { HOUR_MS, atHour, nextClockHour, slotLabel } from '../tailor/rules.js';
 import { SAMPLE_PEOPLE, roster, scheduleOn } from '../shared/settings.js';
 import { machineAt, machineTimeline, todaysMoves } from '../shared/machines.js';
@@ -21,7 +24,7 @@ export { roster };
 const SAMPLE_REPAIRS = { T04: 10 * 60 + 20, T15: 11 * 60 + 40 };
 const SAMPLE_NEEDLE = { T09: 14 * 60 + 5 };
 
-export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {}, attendance: {}, partChanges: [], stockIns: [] });
+export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {}, attendance: {}, partChanges: [], stockIns: [], assignments: [] });
 
 function mulberry32(a) {
   return () => {
@@ -77,7 +80,8 @@ export function pastDayOverlay(dayStart) {
   return { ...emptyOverlay(), fixedAlerts };
 }
 // One sample tailor's whole earlier day.
-export const pastSampleDay = (t, dayStart, job = JOB) => sampleTailor(t, dayStart + 21 * HOUR_MS, pastDayOverlay(dayStart), null, job);
+export const pastSampleDay = (t, dayStart, jobs = [JOB]) => sampleTailor(t, dayStart + 21 * HOUR_MS, pastDayOverlay(dayStart), null, jobs);
+const asList = (jobs) => (Array.isArray(jobs) ? jobs : [jobs]);
 
 // Repair windows of every machine: { machine, from, to }.
 function repairWindows(alerts, now) {
@@ -100,7 +104,8 @@ function blockedFor(t, now, overlay, windows) {
 
 // One invented tailor's day up to `now`. Same day + same time → same result.
 // `blocked` = time windows lost to a machine under repair (worked out by buildFloor).
-export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, job = JOB) {
+export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, jobs = [JOB]) {
+  const active = asList(jobs);
   const day = dayKey(now);
   const r = rngFor(`${t.id}-${day}`);
   const shift = scheduleOn(now);
@@ -121,7 +126,10 @@ export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, j
     const rs = rngFor(id);
     const closed = now >= e;
     const lines = [];
-    if (closed) {
+    // The order this tailor was on during the slot (a reassignment applies from the next slot).
+    const bill = billAt(t, s, overlay.assignments ?? [], active);
+    const job = active.find((j) => j.billNo === bill);
+    if (closed && job) {
       const lost = lostTo.reduce((a, w) => a + overlap(s, e, w.from, w.to), 0);
       let total = Math.round((36 + rs() * 22) * (e - s - lost) / HOUR_MS);
       const n = rs() < 0.3 && total > 10 ? 2 : 1;
@@ -135,7 +143,7 @@ export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, j
         let approved = null; let returned = null;
         if (overlay.approvals[lineId]) ({ approved, returned } = overlay.approvals[lineId]);
         else if (e <= now - 2 * HOUR_MS) { returned = Math.min(ret, qty); approved = qty - returned; }
-        lines.push({ id: lineId, itemId: item.id, stitch: rate.stitch, colour: pick(rs, item.colours), qty, ratePaise: rate.ratePaise, approved, returned });
+        lines.push({ id: lineId, billNo: job.billNo, itemId: item.id, stitch: rate.stitch, colour: pick(rs, item.colours), qty, ratePaise: rate.ratePaise, approved, returned });
       }
     }
     slots.push({ id, startsAt: s, endsAt: e, closedAt: closed ? e : null, status: closed ? 'submitted' : 'running', overtime: false, lines });
@@ -172,7 +180,7 @@ export function liveTailor(t, tailorState, overlay = emptyOverlay()) {
   return { ...t, live: true, present: !!shift, startedAt: shift?.startedAt ?? null, status, slots, alerts: myAlerts, pause: shift?.pause ?? null };
 }
 
-export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, job = JOB) {
+export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, jobs = [JOB]) {
   const liveId = tailorState?.tailorId && tailorState.shift !== undefined ? tailorState.tailorId : null;
   const moves = todaysMoves(overlay.moves, now);
   const ov = { ...overlay, moves };
@@ -181,7 +189,7 @@ export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, jo
   const windows = repairWindows(team.filter((t) => t.id !== liveId).flatMap((t) => sampleAlerts(t, now, ov)), now);
   const floor = team.map((t) => (t.id === liveId
     ? liveTailor(t, tailorState, ov)
-    : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows), job)));
+    : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows), jobs)));
   const broken = new Set(floor.flatMap((t) => t.alerts).filter((a) => a.kind === 'repair' && a.status === 'open').map((a) => a.machine));
   return floor.map((t) => {
     const machine = machineAt(t.id, t.machine, moves, now);
@@ -190,7 +198,9 @@ export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, jo
       if (broken.has(machine)) status = 'repair';
       else if (status === 'repair') status = 'working'; // moved off the broken machine
     }
-    return { ...t, homeMachine: t.machine, machine, status };
+    // The order the tailor is on now (assigned or default), shown on the floor.
+    const billNo = billAt(t, now, overlay.assignments ?? [], asList(jobs));
+    return { ...t, homeMachine: t.machine, machine, status, billNo };
   });
 }
 
@@ -300,18 +310,23 @@ export function fixAlert(overlay, alertId, now, by, { costPaise = 0, labourPaise
   return { ...overlay, fixedAlerts: { ...overlay.fixedAlerts, [alertId]: { at: now, by, costPaise, labourPaise, note: note.trim() } } };
 }
 
-// Active job order progress: earlier days (sample) + today's pieces on the floor.
+// One active order's progress: earlier days (sample) + today's pieces on the floor for this order,
+// and how many tailors are on it now.
 export function jobProgress(floor, earlierPieces, job = JOB) {
   const ordered = job.items.reduce((a, i) => a + i.quantity, 0);
-  const today = floor.reduce((a, t) => a + tailorTotals(t).submitted, 0);
+  const mine = (l) => (l.billNo ? l.billNo === job.billNo : job.items.some((i) => i.id === l.itemId));
+  const today = floor.reduce((a, t) => a + t.slots.flatMap((sl) => sl.lines).filter(mine).reduce((x, l) => x + Number(l.qty || 0), 0), 0);
   const done = earlierPieces + today;
-  return { ordered, done, balance: Math.max(0, ordered - done) };
+  const tailors = floor.filter((t) => t.billNo === job.billNo && t.present && t.status !== 'ended').length;
+  return { ordered, done, today, balance: Math.max(0, ordered - done), tailors };
 }
 
 export { JOB };
 
 // The floor for any day: today's live floor, or an earlier day rebuilt from sample data (read-only).
-export function floorForDay(dayStart, now, todayFloor, job = JOB) {
+// `jobsOn(daysAgo)` = the orders active on that day.
+export function floorForDay(dayStart, now, todayFloor, jobsOn = () => [JOB]) {
   if (atHour(dayStart, 0) === atHour(now, 0)) return todayFloor;
-  return buildFloor(atHour(dayStart, 0) + 21 * HOUR_MS, pastDayOverlay(atHour(dayStart, 0)), null, job);
+  const n = Math.round((atHour(now, 0) - atHour(dayStart, 0)) / (24 * HOUR_MS));
+  return buildFloor(atHour(dayStart, 0) + 21 * HOUR_MS, pastDayOverlay(atHour(dayStart, 0)), null, jobsOn(n));
 }

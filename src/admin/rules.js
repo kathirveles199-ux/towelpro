@@ -1,15 +1,18 @@
 // Admin rules (A-01 to A-10). Pure functions: no React, no storage.
-// `store` is the admin's saved data: { jobOrders, activeBill, employees, stock, settings, log }.
-import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL } from '../shared/adminData.js';
+// `store` is the admin's saved data: { jobOrders, activeBills, employees, stock, settings, log }.
+import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS } from '../shared/adminData.js';
 import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
-import { machineTable, repairsFor, PERIODS, periodStart, billForDaysAgo } from '../supervisor/stage2.js';
+import { machineTable, repairsFor, PERIODS, periodStart, jobsOnDay } from '../supervisor/stage2.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { people, validatePersonExtras } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
 import { machineTimeline, todaysMoves } from '../shared/machines.js';
 
 const DAY_MS = 24 * HOUR_MS;
-export const emptyStore = () => ({ jobOrders: SAMPLE_JOB_ORDERS, activeBill: SAMPLE_ACTIVE_BILL, employees: [], log: [] });
+export const emptyStore = () => ({ jobOrders: SAMPLE_JOB_ORDERS, activeBills: SAMPLE_ACTIVE_BILLS, employees: [], log: [] });
+// Saved before 20 Dec 2026 the store had one `activeBill`; now `activeBills` (several orders at once).
+export const activeBillsOf = (store) => store.activeBills ?? (store.activeBill ? [store.activeBill] : []);
+const withActive = (store, bills) => { const { activeBill, ...rest } = store; return { ...rest, activeBills: bills }; };
 const logged = (store, entry) => [...(store.log ?? []), entry];
 
 // ---------- money ----------
@@ -84,52 +87,60 @@ export function createJobOrder(store, draft, now, by) {
   return { ...store, jobOrders: [...store.jobOrders, job], log: logged(store, { at: now, by, action: 'createJob', billNo: bill }) };
 }
 
-// BR-06: the whole floor switches to this order. The previous active order stops taking new
-// stitching; its dispatch can continue. Rates already saved on entries never change (BR-02).
+// Several orders can be active at once (client's decision, 20 Dec 2026; replaces BR-06's one order at a
+// time). Make active adds the order to the floor; other active orders carry on. An order whose stitching
+// was finished can be made active again (stitching reopened). Rates saved on entries never change (BR-02).
 export function makeActive(store, billNo, now, by) {
   const job = store.jobOrders.find((j) => j.billNo === billNo);
-  if (!job || store.activeBill === billNo || job.cancelledAt) throw new Error('Cannot activate');
-  const prev = store.activeBill;
+  const bills = activeBillsOf(store);
+  if (!job || bills.includes(billNo) || job.cancelledAt) throw new Error('Cannot activate');
+  const reopen = !!job.stitchingEndedAt;
   return {
-    ...store,
-    activeBill: billNo,
-    // `replaced` lets a mistake be undone: Move back to queue makes `prev` active again.
-    jobOrders: store.jobOrders.map((j) => (j.billNo === billNo ? { ...j, activatedAt: now, activatedBy: by, replaced: prev }
-      : j.billNo === prev ? { ...j, stitchingEndedAt: now } : j)),
-    log: logged(store, { at: now, by, action: 'makeActive', billNo, from: prev }),
+    ...withActive(store, [...bills, billNo]),
+    jobOrders: store.jobOrders.map((j) => {
+      if (j.billNo !== billNo) return j;
+      if (reopen) { const { stitchingEndedAt, stitchingEndedBy, ...rest } = j; return { ...rest, reopenedAt: now, reopenedBy: by }; }
+      return { ...j, activatedAt: now, activatedBy: by };
+    }),
+    log: logged(store, { at: now, by, action: reopen ? 'reopenStitching' : 'makeActive', billNo }),
   };
 }
 
-// Made active by mistake (client's decision, 18 Dec 2026): the order goes back to the queue and the
-// order it replaced becomes active again. Pieces already entered on it stay recorded, at their rates.
+// Stitching on an active order is finished: it leaves the floor (tailors can no longer enter pieces on it);
+// packing and dispatch carry on. Needed now that a new order no longer replaces the old one.
+export function finishStitching(store, billNo, now, by) {
+  const bills = activeBillsOf(store);
+  if (!bills.includes(billNo)) throw new Error('Not active');
+  return {
+    ...withActive(store, bills.filter((b) => b !== billNo)),
+    jobOrders: store.jobOrders.map((j) => (j.billNo === billNo ? { ...j, stitchingEndedAt: now, stitchingEndedBy: by } : j)),
+    log: logged(store, { at: now, by, action: 'finishStitching', billNo }),
+  };
+}
+
+// Made active by mistake (client's decision, 18 Dec 2026): the order goes back to the queue. With orders in
+// parallel the other active orders are not affected. Pieces already entered on it stay recorded, at their rates.
 export function canMoveBack(store, billNo) {
   const job = store.jobOrders.find((j) => j.billNo === billNo);
-  const prev = job && store.jobOrders.find((j) => j.billNo === job.replaced);
-  return !!(job && store.activeBill === billNo && prev && !prev.cancelledAt);
+  return !!(job && activeBillsOf(store).includes(billNo) && !job.reopenedAt);
 }
 export function moveBackToQueue(store, billNo, now, by) {
   if (!canMoveBack(store, billNo)) throw new Error('Cannot move back');
-  const job = store.jobOrders.find((j) => j.billNo === billNo);
-  const prev = job.replaced;
   return {
-    ...store,
-    activeBill: prev,
+    ...withActive(store, activeBillsOf(store).filter((b) => b !== billNo)),
     jobOrders: store.jobOrders.map((j) => {
-      if (j.billNo === billNo) {
-        const { activatedAt, activatedBy, replaced, ...rest } = j;
-        return { ...rest, activeSpells: [...(j.activeSpells ?? []), { from: activatedAt, to: now, by: activatedBy }], movedBackAt: now, movedBackBy: by };
-      }
-      if (j.billNo === prev) { const { stitchingEndedAt, ...rest } = j; return rest; }
-      return j;
+      if (j.billNo !== billNo) return j;
+      const { activatedAt, activatedBy, replaced, ...rest } = j;
+      return { ...rest, activeSpells: [...(j.activeSpells ?? []), { from: activatedAt, to: now, by: activatedBy }], movedBackAt: now, movedBackBy: by };
     }),
-    log: logged(store, { at: now, by, action: 'moveBack', billNo, activeAgain: prev }),
+    log: logged(store, { at: now, by, action: 'moveBack', billNo }),
   };
 }
 
 // Only an order in the queue can be cancelled. It stays in the list, marked Cancelled, so the record is kept (BR-13).
 export function cancelJob(store, billNo, reason, now, by) {
   const job = store.jobOrders.find((j) => j.billNo === billNo);
-  if (!job || jobStatus(job, store.activeBill) !== 'queued') throw new Error('Only queued orders can be cancelled');
+  if (!job || jobStatus(job, activeBillsOf(store)) !== 'queued') throw new Error('Only queued orders can be cancelled');
   return {
     ...store,
     jobOrders: store.jobOrders.map((j) => (j.billNo === billNo ? { ...j, cancelledAt: now, cancelledBy: by, cancelReason: reason.trim() } : j)),
@@ -147,9 +158,9 @@ export function restoreJob(store, billNo, now, by) {
   };
 }
 
-export function jobStatus(job, activeBill, complete = false) {
+export function jobStatus(job, activeBills, complete = false) {
   if (job.cancelledAt) return 'cancelled';
-  if (job.billNo === activeBill) return 'active';
+  if ((Array.isArray(activeBills) ? activeBills : [activeBills]).includes(job.billNo)) return 'active';
   if (!job.activatedAt) return 'queued';
   return complete ? 'complete' : 'stitchingDone';
 }
@@ -213,8 +224,7 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
   const today = floor.find((t) => t.id === emp.id);
   const perDay = [];
   for (let n = 0; n < days; n++) {
-    const job = jobs.find((j) => j.billNo === billForDaysAgo(n)) ?? jobs[0];
-    const day = n === 0 ? today : rosterT ? pastSampleDay(rosterT, atHour(now, 0) - n * DAY_MS, job) : null;
+    const day = n === 0 ? today : rosterT ? pastSampleDay(rosterT, atHour(now, 0) - n * DAY_MS, jobsOnDay(n, jobs)) : null;
     if (!day || !day.present) continue;
     const lines = day.slots.flatMap((s) => s.lines);
     const byStitch = {};
@@ -249,7 +259,8 @@ export function costSummary(floor, now, overlay, prices) {
 }
 
 // Admin's view of an earlier day on the floor (A-02, full history): read-only.
-export const floorOnDay = (dayStart, job) => buildFloor(dayStart + 21 * HOUR_MS, pastDayOverlay(dayStart), null, job);
+// `jobs` = the orders active that day.
+export const floorOnDay = (dayStart, jobs) => buildFloor(dayStart + 21 * HOUR_MS, pastDayOverlay(dayStart), null, jobs);
 
 // A queued order can still be corrected (nothing has been stitched on it yet).
 // The bill number stays the same once saved; item ids are rebuilt from it.
@@ -263,7 +274,7 @@ export function jobToDraft(job) {
 }
 export function updateQueuedJob(store, billNo, draft, now, by) {
   const old = store.jobOrders.find((j) => j.billNo === billNo);
-  if (!old || jobStatus(old, store.activeBill) !== 'queued') throw new Error('Only queued orders can be edited');
+  if (!old || jobStatus(old, activeBillsOf(store)) !== 'queued') throw new Error('Only queued orders can be edited');
   const others = store.jobOrders.filter((j) => j.billNo !== billNo);
   const d = { ...draft, billNo };
   if (Object.keys(validateJobOrder(d, others)).length) throw new Error('Invalid job order');

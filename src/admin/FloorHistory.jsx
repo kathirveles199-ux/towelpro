@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Floor from '../supervisor/Floor.jsx';
 import TailorSheet from '../supervisor/TailorSheet.jsx';
 import { floorOnDay } from './rules.js';
-import { billForDaysAgo } from '../supervisor/stage2.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 
 const DAY_MS = 24 * HOUR_MS;
@@ -11,14 +10,15 @@ const MAX_BACK = 30; // SAMPLE: the demo keeps 30 days of invented history.
 const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // A-02: the supervisor's Production Floor, plus any earlier day (read-only).
-export default function FloorHistory({ ctx, floor, now, actions, jobs, job, admin }) {
+// jobsOn(daysAgo): the orders active that day (several at once since 20 Dec 2026).
+export default function FloorHistory({ ctx, floor, now, actions, jobs, jobsOn, admin }) {
   const { tr, lang } = ctx;
   const [back, setBack] = useState(0); // days before today
   const [openId, setOpenId] = useState(null); // a tailor on an earlier day
   const today0 = atHour(now, 0);
   const dayStart = today0 - back * DAY_MS;
-  const dayJob = back === 0 ? job : (jobs.find((j) => j.billNo === billForDaysAgo(back)) ?? job);
-  const shown = useMemo(() => (back === 0 ? floor : floorOnDay(dayStart, dayJob)), [back, floor, dayStart, dayJob]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => (back === 0 ? floor : floorOnDay(dayStart, jobsOn(back))), [back, floor, dayStart]);
   const label = back === 0 ? tr('today')
     : new Date(dayStart).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -41,7 +41,7 @@ export default function FloorHistory({ ctx, floor, now, actions, jobs, job, admi
         </button>
         {back > 0 && <button type="button" className="tp-link" onClick={() => setBack(0)}>{tr('today')}</button>}
       </div>
-      <p className="ad-day-sum"><b>{label}</b> · {tr('bill')} {dayJob.billNo}{back > 0 && <> · {tr('historyNote')}</>}</p>
+      <p className="ad-day-sum"><b>{label}</b> · {tr('bill')} {(back === 0 ? jobsOn(0) : jobsOn(back)).map((j) => j.billNo).join(', ') || '—'}{back > 0 && <> · {tr('historyNote')}</>}</p>
     </div>
   );
 

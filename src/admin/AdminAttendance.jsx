@@ -6,14 +6,14 @@ import { floorForDay } from '../supervisor/floor.js';
 import { atHour } from '../tailor/rules.js';
 
 // A-11 to A-13: a month calendar (how many were present each day), then the chosen day in full.
-export default function AdminAttendance({ ctx, now, floor, overlay, tailorState, actions, job }) {
+export default function AdminAttendance({ ctx, now, floor, overlay, tailorState, actions, jobsOn }) {
   const { tr, lang } = ctx;
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const today = atHour(now, 0);
   const [month, setMonth] = useState(() => { const d = new Date(now); return { y: d.getFullYear(), m: d.getMonth() }; });
   const [picked, setPicked] = useState(today);
   const corrections = overlay.attendance ?? {};
-  const rowsFor = (day) => attendanceDay(day, { now, floor: floorForDay(day, now, floor, job), tailorState, corrections, moves: overlay.moves ?? [] });
+  const rowsFor = (day) => attendanceDay(day, { now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections, moves: overlay.moves ?? [] });
 
   // Present count for every day of the month up to today.
   const days = useMemo(() => {
