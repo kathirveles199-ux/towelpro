@@ -2,15 +2,20 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 // A pop-up used by the stage 2 screens: bottom sheet on phones, centred window on laptops.
-// Esc and the close button close it; focus moves into it when it opens.
+// Esc and the close button close it; focus moves into it once, when it opens.
+// The screens re-render every second (clock), so onClose is a new function each time: it is read through a
+// ref, and the focus step runs only on opening. (Before, focus jumped back to the first field every second,
+// which closed an open dropdown and interrupted typing.)
 export default function Sheet({ title, sub, onClose, onSubmit, children, closeLabel, wide = false }) {
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape') closeRef.current(); };
     window.addEventListener('keydown', onKey);
     ref.current?.querySelector('input, select, textarea, button:not(.tp-icon)')?.focus();
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
   const Tag = onSubmit ? 'form' : 'div';
   return (
     <div className="tp-sheet-backdrop sv-over" role="presentation">
