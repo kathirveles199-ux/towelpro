@@ -22,7 +22,7 @@ Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
 | Rupee earnings shown only at shift end, approved pieces only | T-16, T-17, BR-01, BR-03 |
 | Needle change sends an alert; thread (kg) and oil (count) are logged | T-18, T-19 |
 | Warning if pieces would exceed the item's remaining balance | BR-07 (proposed) |
-| My work: today's hours and earlier days | – |
+| My work: today's hours, last month's earnings and the last 7 days | – |
 | Tamil / English switch | – |
 
 ## Layout (December 2026 refinement)
@@ -40,7 +40,8 @@ One panel style throughout: white panels with a thin border and the same 14px co
 1. **Needs your attention:** hours still to enter (with an **Enter pieces** button), pieces returned today, and pieces waiting for approval; or "Nothing pending".
 2. **Job order:** bill, customer, due date, the items with colours, and the rate for each stitch size.
 3. **Today:** net pieces and hours, then each hour with a status tag (Missed, In progress, Waiting approval, Approved, N returned); tap for the read-only details.
-4. **Earlier days** (sample data).
+4. **Last month's earnings** (19 Dec, client's request): the last completed calendar month (on 19 Dec: November 2026), with total earnings in large type, days worked, approved and returned. Earnings = approved pieces × the rate on each entry.
+5. **Last 7 days** (19 Dec): a total (days worked, approved, returned, earnings), then each of the 7 days before today with working hours, bill, stitched, approved, returned and earnings; a day not worked shows "Not worked". The figures are the same as the supervisor's Team tab for those days (sample data until the backend).
 
 The **My work** tab shows an amber number when hours are waiting to be entered.
 

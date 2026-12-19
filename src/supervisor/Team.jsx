@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { teamHistory, JOB_ORDERS, companies } from './stage2.js';
 
-const PERIODS = ['today', 'd3', 'd7'];
+const PERIODS = ['today', 'd7', 'd15'];
 
 // Employee Development (S-11, S-12): each tailor's production and approval history,
 // most approved pieces first, so speed (pieces per hour) and quality (return %) show together.

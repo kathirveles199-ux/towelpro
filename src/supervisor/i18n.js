@@ -83,7 +83,7 @@ const T = {
   machineMgmt: ['Machine management', 'இயந்திர மேலாண்மை'],
   teamDev: ['Employee development', 'பணியாளர் மேம்பாடு'],
   handover: ['Production handover', 'உற்பத்தி ஒப்படைப்பு'],
-  p_today: ['Today', 'இன்று'], p_d3: ['Last 3 days', 'கடந்த 3 நாட்கள்'], p_d7: ['Last 7 days', 'கடந்த 7 நாட்கள்'], p_d30: ['Last 30 days', 'கடந்த 30 நாட்கள்'],
+  p_today: ['Today', 'இன்று'], p_d7: ['Last 7 days', 'கடந்த 7 நாட்கள்'], p_d15: ['Last 15 days', 'கடந்த 15 நாட்கள்'], p_d30: ['Last 30 days', 'கடந்த 30 நாட்கள்'],
   // Machine management
   machineCol: ['Machine', 'இயந்திரம்'],
   assignedTo: ['Assigned to', 'ஒதுக்கப்பட்டவர்'],

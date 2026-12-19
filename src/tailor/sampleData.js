@@ -12,9 +12,3 @@ import { SAMPLE_JOB_ORDERS, EARLIER_ENTERED } from '../shared/adminData.js';
 export const ACTIVE_JOB_ORDER = SAMPLE_JOB_ORDERS[0];
 export const FLOOR_ENTERED = EARLIER_ENTERED['2481'];
 
-// Earlier days for the "My work" tab.
-export const SAMPLE_HISTORY = [
-  { date: '2026-12-14', stitched: 412, approved: 398, returned: 14, earningsPaise: 30640, workingMs: 7.6 * 3600000, totalMs: 8.5 * 3600000 },
-  { date: '2026-12-13', stitched: 385, approved: 380, returned: 5, earningsPaise: 28900, workingMs: 7.2 * 3600000, totalMs: 8.4 * 3600000 },
-  { date: '2026-12-12', stitched: 440, approved: 421, returned: 19, earningsPaise: 33680, workingMs: 7.9 * 3600000, totalMs: 8.6 * 3600000 },
-];

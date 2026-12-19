@@ -3,7 +3,7 @@ import { buildFloor, emptyOverlay, fixAlert, changeMachine } from './floor.js';
 import {
   validateAmount, consumableLogs, addConsumable, editConsumable, materialPaise, SAMPLE_PRICES, parseCost,
   repairsFor, machineTable, teamHistory, JOB_ORDERS, handoverFlow, emptyHandover, validateReady, validateDispatch,
-  recordReady, recordDispatch,
+  recordReady, recordDispatch, tailorDays, lastMonthSummary,
 } from './stage2.js';
 
 const at = (h, m = 0, d = 15) => new Date(2026, 11, d, h, m).getTime();
@@ -81,7 +81,7 @@ describe('employee development (S-11, S-12)', () => {
   it('filters by period, bill number and customer', () => {
     const floor = buildFloor(at(17, 30));
     expect(teamHistory(floor, at(17, 30), { period: 'today' })[0].days).toBe(1);
-    expect(teamHistory(floor, at(17, 30), { period: 'd3' })[0].days).toBe(3);
+    expect(teamHistory(floor, at(17, 30), { period: 'd15' })[0].days).toBe(15);
     expect(teamHistory(floor, at(17, 30), { period: 'd7', billNo: '2476' })[0].days).toBe(2);
     expect(teamHistory(floor, at(17, 30), { period: 'd7', company: 'Sample Textiles' })[0].days).toBe(5);
   });
@@ -124,5 +124,39 @@ describe('production handover (S-13 to S-15)', () => {
     const after = handoverFlow(job, buildFloor(now), now, h);
     expect(after.items[0].dispatched).toBe(f.items[0].dispatched + 500);
     expect(after.dispatches[0]).toMatchObject({ receivedBy: 'Ravi', items: { i1: 500 } });
+  });
+});
+
+describe('history periods (19 Dec 2026)', () => {
+  const now = at(17, 30);
+  const floor = buildFloor(now);
+  it('Team has a 15-day period that covers 15 days', () => {
+    const d15 = teamHistory(floor, now, { period: 'd15' });
+    const d7 = teamHistory(floor, now, { period: 'd7' });
+    const t = (rows) => rows.find((r) => r.tailorId === 'T07');
+    expect(t(d15).days).toBeGreaterThan(t(d7).days);
+    expect(Math.max(...t(d15).perDay.map((d) => d.daysAgo))).toBeLessThanOrEqual(14);
+  });
+  it("a tailor's last 7 days match the supervisor's Team figures for the same days", () => {
+    const mine = tailorDays('T07', now, 7);
+    expect(mine).toHaveLength(7);
+    expect(mine[0].daysAgo).toBe(1);
+    const team = teamHistory(floor, now, { period: 'd15' }).find((r) => r.tailorId === 'T07');
+    for (const d of mine.filter((x) => x.present)) {
+      const same = team.perDay.find((p) => p.daysAgo === d.daysAgo);
+      expect([d.submitted, d.approved, d.returned]).toEqual([same.submitted, same.approved, same.returned]);
+      expect(d.earningsPaise).toBeGreaterThan(0);
+    }
+    expect(tailorDays('T99', now, 7).every((d) => !d.present)).toBe(true); // unknown or new tailor: nothing yet
+  });
+  it("last completed month: on 15 Dec it is November, added up from the same days", () => {
+    const m = lastMonthSummary('T07', now);
+    expect(new Date(m.monthStart).getMonth()).toBe(10); // November
+    const n = Math.round((now - m.monthStart) / 86400000);
+    const nov = tailorDays('T07', now, n + 1).filter((d) => d.present && new Date(d.date).getMonth() === 10);
+    expect(m.daysWorked).toBe(nov.length);
+    expect(m.earningsPaise).toBe(nov.reduce((a, d) => a + d.earningsPaise, 0));
+    expect(m.earningsPaise).toBeGreaterThan(0);
+    expect(lastMonthSummary('T99', now).daysWorked).toBe(0);
   });
 });
