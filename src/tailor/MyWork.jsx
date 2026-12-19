@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, CircleCheck, RotateCcw, Hourglass, ChevronRight, ClipboardPen } from 'lucide-react';
 import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel, formatRate, stitchLabel } from './rules.js';
-import { SAMPLE_HISTORY } from './sampleData.js';
+import { tailorDays, lastMonthSummary } from '../supervisor/stage2.js';
+import { dayKey } from '../supervisor/floor.js';
 import { HourPopup } from './SlotTimeline.jsx';
 
 // "My work": what needs the tailor's attention first, then the job order, today's hours with
@@ -96,25 +97,8 @@ export default function MyWork({ ctx, state, now, job, onOpenSheet }) {
         )}
       </section>
 
-      <section className="tm-panel" aria-labelledby="mw-days">
-        <h2 id="mw-days" className="tm-h">{tr('earlierDays')}</h2>
-        <ul className="tm-days">
-          {SAMPLE_HISTORY.map((d) => (
-            <li key={d.date}>
-              <div className="tm-day-head">
-                <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)}</small></span>
-                <b className="tm-day-money">{formatRupees(d.earningsPaise, lang)}</b>
-              </div>
-              <dl className="tm-day-counts">
-                <div><dt>{tr('stitched')}</dt><dd>{fmt(d.stitched)}</dd></div>
-                <div className="ok"><dt>{tr('approved')}</dt><dd>{fmt(d.approved)}</dd></div>
-                <div className="bad"><dt>{tr('returned')}</dt><dd>{fmt(d.returned)}</dd></div>
-              </dl>
-            </li>
-          ))}
-        </ul>
-        <p className="tm-note">{tr('sampleData')}</p>
-      </section>
+      <LastMonth ctx={ctx} tailorId={state.tailorId} now={now} fmt={fmt} />
+      <LastDays ctx={ctx} tailorId={state.tailorId} now={now} dateFmt={dateFmt} fmt={fmt} />
     </>
   );
 }
@@ -130,5 +114,74 @@ function TodayStrip({ ctx, shift, now }) {
       <div><dt>{tr('totalHours')}</dt><dd>{formatDuration(totalMs, lang)}</dd></div>
       {shift.endedAt && <div><dt>{tr('earnings')}</dt><dd>{formatRupees(earningsPaise(shift.slots), lang)}</dd></div>}
     </dl>
+  );
+}
+
+// The tailor's last 7 days before today: a total, then each day (a day not worked is shown as such).
+// Same figures as the supervisor's Team tab.
+function LastDays({ ctx, tailorId, now, dateFmt, fmt }) {
+  const { tr, lang } = ctx;
+  const today = dayKey(now);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute once a day, not every second
+  const days = useMemo(() => tailorDays(tailorId, now, 7), [tailorId, today]);
+  const worked = days.filter((d) => d.present);
+  const sum = (k) => worked.reduce((a, d) => a + d[k], 0);
+  return (
+    <section className="tm-panel" aria-labelledby="mw-days">
+      <h2 id="mw-days" className="tm-h">{tr('last7Days')}</h2>
+      {worked.length === 0 ? <p className="tm-note">{tr('noEarlierWork')}</p> : (
+        <dl className="tm-hours tm-week">
+          <div><dt>{tr('daysWorked')}</dt><dd>{worked.length}</dd></div>
+          <div><dt>{tr('approved')}</dt><dd>{fmt(sum('approved'))}</dd></div>
+          <div><dt>{tr('returned')}</dt><dd>{fmt(sum('returned'))}</dd></div>
+          <div><dt>{tr('earnings')}</dt><dd>{formatRupees(sum('earningsPaise'), lang)}</dd></div>
+        </dl>
+      )}
+      <ul className="tm-days">
+        {days.map((d) => (d.present ? (
+          <li key={d.date}>
+            <div className="tm-day-head">
+              <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)} · {tr('bill')} {d.billNo}</small></span>
+              <b className="tm-day-money">{formatRupees(d.earningsPaise, lang)}</b>
+            </div>
+            <dl className="tm-day-counts">
+              <div><dt>{tr('stitched')}</dt><dd>{fmt(d.submitted)}</dd></div>
+              <div className="ok"><dt>{tr('approved')}</dt><dd>{fmt(d.approved)}</dd></div>
+              <div className="bad"><dt>{tr('returned')}</dt><dd>{fmt(d.returned)}</dd></div>
+            </dl>
+          </li>
+        ) : (
+          <li key={d.date} className="is-off">
+            <div className="tm-day-head"><span><b>{dateFmt(d.date)}</b></span><small>{tr('notWorked')}</small></div>
+          </li>
+        )))}
+      </ul>
+      <p className="tm-note">{tr('sampleData')}</p>
+    </section>
+  );
+}
+
+// Last completed month's earnings (client's request 19 Dec 2026), above the last 7 days.
+function LastMonth({ ctx, tailorId, now, fmt }) {
+  const { tr, lang } = ctx;
+  const month = new Date(now).getMonth();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute when the month changes, not every second
+  const m = useMemo(() => lastMonthSummary(tailorId, now), [tailorId, month]);
+  const name = new Date(m.monthStart).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { month: 'long', year: 'numeric' });
+  return (
+    <section className="tm-panel tm-month" aria-labelledby="mw-month">
+      <h2 id="mw-month" className="tm-h">{tr('monthEarnings', { m: name })}</h2>
+      {m.daysWorked === 0 ? <p className="tm-note">{tr('noMonthWork')}</p> : (
+        <>
+          <p className="tm-month-total">{formatRupees(m.earningsPaise, lang)}</p>
+          <dl className="tm-hours tm-week tm-week3">
+            <div><dt>{tr('daysWorked')}</dt><dd>{m.daysWorked}</dd></div>
+            <div><dt>{tr('approved')}</dt><dd>{fmt(m.approved)}</dd></div>
+            <div><dt>{tr('returned')}</dt><dd>{fmt(m.returned)}</dd></div>
+          </dl>
+          <p className="tm-note">{tr('monthNote')}</p>
+        </>
+      )}
+    </section>
   );
 }

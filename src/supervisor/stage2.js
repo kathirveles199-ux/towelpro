@@ -59,7 +59,7 @@ function sampleLogs(machine, dayStart, until) {
 
 // ---------- Period helpers ----------
 
-export const PERIODS = { today: 1, d3: 3, d7: 7, d30: 30 };
+export const PERIODS = { today: 1, d7: 7, d15: 15, d30: 30 };
 export function periodStart(now, period) { return atHour(now, 0) - (PERIODS[period] - 1) * DAY_MS; }
 const daysAgo = (now, t) => Math.round((atHour(now, 0) - atHour(t, 0)) / DAY_MS);
 
@@ -206,6 +206,41 @@ export function teamHistory(floor, now, { period = 'd7', billNo = '', company = 
     };
   });
   return rows.sort((a, b) => b.approved - a.approved || a.returnPct - b.returnPct || a.name.localeCompare(b.name));
+}
+
+// A tailor's own earlier days for "My work" (tailor mode): the `days` days before today, newest first.
+// Same sample days as the supervisor's Team tab, so both show the same figures. Earnings = approved pieces
+// × the rate saved on each entry (BR-01, BR-02). A day not worked is listed with present: false.
+export function tailorDays(tailorId, now, days = 7) {
+  const who = ROSTER.find((r) => r.id === tailorId);
+  const out = [];
+  for (let n = 1; n <= days; n++) {
+    const date = atHour(now, 0) - n * DAY_MS;
+    const day = who ? pastSampleDay(who, date) : null;
+    // A day before the tailor's sample history (sample only) is simply not worked.
+    if (!day?.present) { out.push({ daysAgo: n, date, present: false }); continue; }
+    const lines = day.slots.flatMap((sl) => sl.lines);
+    out.push({
+      daysAgo: n, date, present: true, billNo: billForDaysAgo(n), ...tailorTotals(day), workingMs: workingMs(day),
+      earningsPaise: lines.reduce((a, l) => a + (l.approved ?? 0) * l.ratePaise, 0),
+    });
+  }
+  return out;
+}
+
+// The last completed calendar month for a tailor (client's request 19 Dec 2026): on 19 Dec, November.
+// Earnings = approved pieces × the rate saved on each entry; days worked, approved and returned.
+export function lastMonthSummary(tailorId, now) {
+  const d = new Date(now);
+  const from = new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime();
+  const to = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  const n = Math.round((atHour(now, 0) - from) / DAY_MS); // days back to the 1st of last month
+  const days = tailorDays(tailorId, now, n).filter((x) => x.date >= from && x.date < to && x.present);
+  const sum = (k) => days.reduce((a, x) => a + x[k], 0);
+  return {
+    monthStart: from, daysWorked: days.length,
+    submitted: sum('submitted'), approved: sum('approved'), returned: sum('returned'), earningsPaise: sum('earningsPaise'),
+  };
 }
 
 export const companies = (jobs = JOB_ORDERS) => [...new Set(jobs.map((j) => j.company))];

@@ -254,3 +254,24 @@ button.tm-cell-in:active { transform: translateY(1px); }
   .tm-hv { font-size: 13px; }
   .tm-timer b { font-size: 56px; }
 }
+
+/* My work: last 7 days total, 2×2 on phones, one row from 600px */
+.tm-week { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 6px; }
+.tm-week > div + div { border-left: 0; }
+.tm-week > div:nth-child(even) { border-left: 1px solid var(--tm-border); }
+.tm-week > div:nth-child(n + 3) { border-top: 1px solid var(--tm-border); }
+@media (min-width: 600px) {
+  .tm-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tm-week > div:nth-child(n + 3) { border-top: 0; }
+  .tm-week > div + div { border-left: 1px solid var(--tm-border); }
+}
+.tm-days li.is-off { padding: 8px 0; }
+.tm-days li.is-off .tm-day-head { align-items: center; }
+.tm-days li.is-off small { color: var(--muted); font-weight: 600; }
+
+/* My work: last completed month's earnings */
+.tm-month-total { margin: 4px 0 0; font-size: 30px; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; color: var(--ok, inherit); }
+.tm-week3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tm-week3 > div:nth-child(n) { border-top: 0; border-left: 0; }
+.tm-week3 > div:nth-child(n + 2) { border-left: 1px solid var(--tm-border); }
+@media (max-width: 359px) { .tm-week3 { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.25fr); } .tm-week3 > div { padding: 8px 6px; } .tm-week3 dt { font-size: 12px; } }

@@ -5,7 +5,7 @@
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { lists, DEFAULT_LISTS } from './settings.js';
 
-const PERIOD_DAYS = { today: 1, d3: 3, d7: 7, d30: 30, d90: 90 };
+const PERIOD_DAYS = { today: 1, d7: 7, d15: 15, d30: 30, d90: 90 };
 const periodStart = (now, period) => atHour(now, 0) - ((PERIOD_DAYS[period] ?? 30) - 1) * 24 * HOUR_MS;
 
 const DAY_MS = 24 * HOUR_MS;
