@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Wrench, Scissors, Check, ArrowLeftRight } from 'lucide-react';
 import { floorStats, piecesByHour, jobProgress, tailorTotals } from './floor.js';
-import { formatTime, hourShort } from '../tailor/rules.js';
+import { formatTime, rangeLines } from '../tailor/rules.js';
+import { shiftList, currentShift } from '../shared/settings.js';
+import ShiftChips from './ShiftChips.jsx';
 import { columns, floorPlace } from '../shared/floorLayout.js';
 
 // Machines sit in the grid where they stand on the factory floor.
@@ -15,9 +18,12 @@ import { earlierEntered } from '../shared/adminData.js';
 export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [], extra = null, people = null }) {
   const { tr, lang } = ctx;
   const stats = floorStats(floor);
-  const hours = piecesByHour(floor, now);
+  // Pieces by hour for one shift: the running one unless chosen (named shifts, 20 Dec 2026).
+  const shifts = shiftList();
+  const [sid, setSid] = useState(null);
+  const shiftId = sid && shifts.some((x) => x.id === sid) ? sid : currentShift(now).id;
+  const hours = piecesByHour(floor, now, shiftId);
   const maxH = Math.max(1, ...hours.map((h) => h.qty));
-  const nowHour = new Date(now).getHours();
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
 
   return (
@@ -91,12 +97,13 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [],
 
       <section className="tp-section sv-hours">
         <h2>{tr('piecesByHour')}</h2>
-        <ol className="sv-bars">
+        <ShiftChips ctx={ctx} shifts={shifts} value={shiftId} onChange={setSid} now={now} />
+        <ol className="sv-bars" style={{ '--n': hours.length }}>
           {hours.map((h) => (
-            <li key={h.hour} className={h.hour === nowHour ? 'is-now' : h.qty === 0 ? 'is-empty' : ''}>
+            <li key={h.at} className={now >= h.at && now < h.at + 3600000 ? 'is-now' : h.qty === 0 ? 'is-empty' : ''}>
               <span className="sv-bar-val">{h.qty || ''}</span>
               <span className="sv-bar" style={{ height: `${(h.qty / maxH) * 100}%` }} />
-              <small>{hourShort(h.hour).split(' ')[0]}<span>{hourShort(h.hour).split(' ')[1]}</span></small>
+              <small>{rangeLines(h.hour)[0]}<span>{rangeLines(h.hour)[1]}</span></small>
             </li>
           ))}
         </ol>

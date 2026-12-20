@@ -66,7 +66,7 @@
 .sv-legend .is-notStarted::before { background: var(--paper); border: 1px dashed var(--off); }
 
 /* Pieces by hour */
-.sv-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; align-items: end; height: 170px; }
+.sv-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 9), minmax(0, 1fr)); gap: 6px; align-items: end; height: 170px; }
 .sv-bars li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
 .sv-bar { width: 100%; max-width: 34px; background: var(--indigo); border-radius: 6px 6px 2px 2px; min-height: 2px; }
 .sv-bars .is-now .sv-bar { background: var(--thread); }
@@ -393,3 +393,8 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-name { flex-wrap: wrap; row-gap: 4px; }
 .sv-bars small { text-align: center; line-height: 1.15; }
 .sv-bars small span { display: block; font-size: 11px; }
+/* Shift filter (named shifts, 20 Dec 2026) */
+.sv-shift-chips { margin-bottom: 8px; }
+.sv-shift-chips button { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.sv-shift-chips small { font-size: 12px; font-weight: 500; opacity: 0.85; }
+.sv-bars small { white-space: nowrap; }

@@ -1,7 +1,7 @@
 // Tailor-mode state as a reducer: every change the tailor makes is one named action.
 // In production each action becomes an API call; the server is the source of truth.
 // Every action carries `now`, the factory clock time, so the rules stay testable.
-import { scheduleOn, firstSlotWindow, nextStandardWindow, overtimeWindow, dueSlots, runningSlot } from './rules.js';
+import { scheduleOn, firstSlotWindow, nextStandardWindow, overtimeWindow, dueSlots, runningSlot, occurrenceFor } from './rules.js';
 import { TAILOR_KEY } from '../shared/bus.js';
 
 let seq = 0;
@@ -46,12 +46,14 @@ export function advance(state, now) {
     if (!cur || now < cur.endsAt) break;
     changed = true;
     slots = slots.map((s) => (s.id === cur.id ? { ...s, status: 'due', closedAt: s.endsAt } : s));
-    const next = cur.overtime ? null : nextStandardWindow(cur.endsAt, state.schedule ?? scheduleOn(cur.endsAt));
+    const next = cur.overtime ? null : nextStandardWindow(cur.endsAt, shift.schedule ?? state.schedule ?? scheduleOn(cur.endsAt));
     if (next) slots = [...slots, newSlot(next)];
     else { afterHours = true; break; }
   }
   return changed ? withShift(state, { slots, afterHours }) : state;
 }
+
+const capOvertime = (w, otEnd) => (otEnd && w.endsAt > otEnd ? { ...w, endsAt: otEnd } : w);
 
 function finishIfDone(state, now) {
   const s = state.shift;
@@ -77,10 +79,18 @@ export function reducer(state, action) {
     case 'SKIP_CLOCK':
       return state.clock ? { ...state, clock: { ...state.clock, simAt: state.clock.simAt + action.ms } } : state;
 
+    // The tailor's shift (client's decisions 20 Dec 2026): its timings are kept on the shift, the work
+    // belongs to the date the shift started (a night shift that crosses midnight stays on its start date),
+    // and overtime is possible until 2 hours before the next start of the same shift.
     case 'START_SHIFT': {
-      const w = firstSlotWindow(now, state.schedule ?? scheduleOn(now));
+      const schedule = action.schedule ?? state.schedule ?? scheduleOn(now);
+      const w = firstSlotWindow(now, schedule);
+      const occ = occurrenceFor(now, schedule);
+      const d = new Date(occ.day);
       const shift = {
-        date: new Date(now).toISOString().slice(0, 10), startedAt: now, endedAt: null, ending: false,
+        date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+        startedAt: now, endedAt: null, ending: false, shiftId: action.shiftId ?? 'D', schedule,
+        shiftStart: occ.start, shiftEnd: occ.end, otEnd: occ.otEnd,
         pause: null, pauses: [], afterHours: !w, slots: w ? [newSlot(w)] : [],
       };
       return { ...state, shift };
@@ -93,7 +103,8 @@ export function reducer(state, action) {
     case 'ADD_OVERTIME': {
       const s = advance(state, now);
       if (!s.shift.afterHours || runningSlot(s.shift) || s.shift.ending) return s;
-      return withShift(s, { afterHours: false, slots: [...s.shift.slots, newSlot(overtimeWindow(now), true)] });
+      if (s.shift.otEnd && now >= s.shift.otEnd) return s; // too close to the next start of this shift
+      return withShift(s, { afterHours: false, slots: [...s.shift.slots, newSlot(capOvertime(overtimeWindow(now), s.shift.otEnd), true)] });
     }
 
     // T-08: pausing does not stop the clock slot; it only reduces working hours.

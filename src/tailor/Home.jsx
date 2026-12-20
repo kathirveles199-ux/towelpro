@@ -56,9 +56,10 @@ export default function Home({ ctx, state, now, dispatch, job, jobs = [], onOpen
             <div className="tm-run-head"><span><Moon size={18} aria-hidden="true" /> {formatTime(now)}</span></div>
             <div className="tm-run-body">
               <p className="tm-after-title">{tr('hoursOver')}</p>
-              <p className="tm-after-text">{tr('overtimeAsk')}</p>
+              {/* Overtime is possible until 2 hours before this shift starts again (client's decision 20 Dec 2026). */}
+              <p className="tm-after-text">{!shift.otEnd || now < shift.otEnd ? tr('overtimeAsk') : tr('overtimeClosed')}</p>
               <div className="tm-actions">
-                <button className="tm-act tm-act-main" onClick={() => dispatch({ type: 'ADD_OVERTIME' })}>{tr('addOvertime')}</button>
+                {(!shift.otEnd || now < shift.otEnd) && <button className="tm-act tm-act-main" onClick={() => dispatch({ type: 'ADD_OVERTIME' })}>{tr('addOvertime')}</button>}
                 <button className="tm-act" onClick={() => dispatch({ type: 'END_SHIFT' })}><Flag size={20} aria-hidden="true" /> {tr('endShift')}</button>
               </div>
             </div>

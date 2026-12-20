@@ -12,7 +12,7 @@ import { billAt } from '../shared/orders.js';
 
 const JOB = SAMPLE_JOB_ORDERS[0]; // default when no job orders are passed (tests)
 import { HOUR_MS, atHour, nextClockHour, slotLabel } from '../tailor/rules.js';
-import { SAMPLE_PEOPLE, roster, scheduleOn } from '../shared/settings.js';
+import { SAMPLE_PEOPLE, roster, scheduleOn, shiftAt, shiftOnDay, currentShift } from '../shared/settings.js';
 import { machineAt, machineTimeline, todaysMoves } from '../shared/machines.js';
 
 // SAMPLE ROSTER ONLY: invented names (src/shared/settings.js). T07 and T12 match the tailor-mode demo accounts.
@@ -80,7 +80,9 @@ export function pastDayOverlay(dayStart) {
   return { ...emptyOverlay(), fixedAlerts };
 }
 // One sample tailor's whole earlier day.
-export const pastSampleDay = (t, dayStart, jobs = [JOB]) => sampleTailor(t, dayStart + 21 * HOUR_MS, pastDayOverlay(dayStart), null, jobs);
+// An earlier day = the shift that STARTED on that date (a night shift ends the next morning), seen after it ended.
+export const pastNow = (t, dayStart) => shiftOnDay(atHour(dayStart, 0), t.shiftId ?? 'D').end + HOUR_MS;
+export const pastSampleDay = (t, dayStart, jobs = [JOB]) => sampleTailor(t, pastNow(t, dayStart), pastDayOverlay(atHour(dayStart, 0)), null, jobs);
 const asList = (jobs) => (Array.isArray(jobs) ? jobs : [jobs]);
 
 // Repair windows of every machine: { machine, from, to }.
@@ -106,10 +108,11 @@ function blockedFor(t, now, overlay, windows) {
 // `blocked` = time windows lost to a machine under repair (worked out by buildFloor).
 export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, jobs = [JOB]) {
   const active = asList(jobs);
-  const day = dayKey(now);
+  // The tailor's shift occurrence at `now` (a night shift runs into the next morning and keeps its start date).
+  const occ = shiftAt(now, t.shiftId ?? 'D');
+  const day = dayKey(occ.day);
   const r = rngFor(`${t.id}-${day}`);
-  const shift = scheduleOn(now);
-  const startedAt = atHour(now, shift.startHour) + Math.floor(r() * 20 - 8) * 60000; // 8 minutes early to 11 late
+  const startedAt = occ.start + Math.floor(r() * 20 - 8) * 60000; // 8 minutes early to 11 late
   const base = { ...t, live: false, startedAt, slots: [], alerts: [], pause: null };
   // Someone the owner added has no sample work: they appear once they sign in on tailor mode.
   if (now < startedAt || t.sample === false) return { ...base, startedAt: null, present: false, status: 'notStarted' };
@@ -117,10 +120,10 @@ export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, j
   const alerts = sampleAlerts(t, now, overlay);
   const lostTo = blocked ?? blockedFor(t, now, overlay, repairWindows(alerts, now));
 
-  const dayEnd = atHour(now, shift.endHour);
+  const dayEnd = occ.end;
   const slots = [];
   let s = startedAt;
-  let e = s < atHour(now, shift.startHour) ? atHour(now, shift.startHour) + HOUR_MS : nextClockHour(s);
+  let e = s < occ.start ? occ.start + HOUR_MS : nextClockHour(s);
   while (s < Math.min(now, dayEnd)) {
     const id = `${t.id}-${day}-${new Date(e).getHours()}`;
     const rs = rngFor(id);
@@ -180,7 +183,8 @@ export function liveTailor(t, tailorState, overlay = emptyOverlay()) {
   return { ...t, live: true, present: !!shift, startedAt: shift?.startedAt ?? null, status, slots, alerts: myAlerts, pause: shift?.pause ?? null };
 }
 
-export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, jobs = [JOB]) {
+// `dayStart` (earlier days): each tailor is shown after the shift that started on that date ended.
+export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, jobs = [JOB], dayStart = null) {
   const liveId = tailorState?.tailorId && tailorState.shift !== undefined ? tailorState.tailorId : null;
   const moves = todaysMoves(overlay.moves, now);
   const ov = { ...overlay, moves };
@@ -189,7 +193,8 @@ export function buildFloor(now, overlay = emptyOverlay(), tailorState = null, jo
   const windows = repairWindows(team.filter((t) => t.id !== liveId).flatMap((t) => sampleAlerts(t, now, ov)), now);
   const floor = team.map((t) => (t.id === liveId
     ? liveTailor(t, tailorState, ov)
-    : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows), jobs)));
+    : dayStart != null ? sampleTailor(t, Math.min(pastNow(t, dayStart), now), ov, null, jobs)
+      : sampleTailor(t, now, ov, blockedFor(t, now, ov, windows), jobs)));
   const broken = new Set(floor.flatMap((t) => t.alerts).filter((a) => a.kind === 'repair' && a.status === 'open').map((a) => a.machine));
   return floor.map((t) => {
     const machine = machineAt(t.id, t.machine, moves, now);
@@ -257,15 +262,17 @@ export function floorStats(floor) {
   };
 }
 
-// Pieces submitted per standard clock hour across the floor (S-03).
-export function piecesByHour(floor, now = Date.now()) {
+// Pieces submitted per standard clock hour of one shift (S-03): the shift running at `now` unless given.
+// Only that shift's tailors count; a night shift's hours run 9 pm … 5 am.
+export function piecesByHour(floor, now = Date.now(), shiftId = currentShift(now).id) {
+  const occ = shiftAt(now, shiftId);
+  const mine = floor.filter((t) => (t.shiftId ?? 'D') === shiftId);
   const hours = [];
-  const shift = scheduleOn(now);
-  for (let h = shift.startHour; h < shift.endHour; h++) {
-    const qty = floor.reduce((acc, t) => acc + t.slots
-      .filter((s) => !s.overtime && new Date(s.endsAt).getHours() - 1 === h)
+  for (let at = occ.start; at < occ.end; at += HOUR_MS) {
+    const qty = mine.reduce((acc, t) => acc + t.slots
+      .filter((s) => !s.overtime && s.endsAt > at && s.endsAt <= at + HOUR_MS)
       .flatMap((s) => s.lines).reduce((a, l) => a + l.qty, 0), 0);
-    hours.push({ hour: h, qty });
+    hours.push({ hour: new Date(at).getHours(), at, qty });
   }
   return hours;
 }
@@ -328,5 +335,5 @@ export { JOB };
 export function floorForDay(dayStart, now, todayFloor, jobsOn = () => [JOB]) {
   if (atHour(dayStart, 0) === atHour(now, 0)) return todayFloor;
   const n = Math.round((atHour(now, 0) - atHour(dayStart, 0)) / (24 * HOUR_MS));
-  return buildFloor(atHour(dayStart, 0) + 21 * HOUR_MS, pastDayOverlay(atHour(dayStart, 0)), null, jobsOn(n));
+  return buildFloor(now, pastDayOverlay(atHour(dayStart, 0)), null, jobsOn(n), atHour(dayStart, 0));
 }

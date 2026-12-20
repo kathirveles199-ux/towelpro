@@ -3,6 +3,7 @@ import { Pencil, UserCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import Sheet from './Sheet.jsx';
 import { toHHMM, validateCorrection, dateKey, attendanceDay } from '../shared/attendance.js';
 import { floorForDay } from './floor.js';
+import { shiftOnDay, people } from '../shared/settings.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { formatTime } from '../tailor/rules.js';
 
@@ -85,7 +86,7 @@ function CorrectSheet({ ctx, row, dayStart, onClose, onSave }) {
   const { tr, lang } = ctx;
   const [f, setF] = useState({
     present: row.unmarked ? true : row.present,
-    in: row.in ? toHHMM(row.in) : (row.unmarked ? '09:00' : ''),
+    in: row.in ? toHHMM(row.in) : (row.unmarked ? `${String(shiftOnDay(dayStart, people().find((x) => x.id === row.id)?.shiftId ?? 'D').startHour).padStart(2, '0')}:00` : ''),
     out: row.out && !row.outAuto ? toHHMM(row.out) : '',
     note: '',
   });
@@ -94,7 +95,9 @@ function CorrectSheet({ ctx, row, dayStart, onClose, onSave }) {
   const day = new Date(dayStart).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   const history = row.corrected?.history ?? [];
   function submit() {
-    const e = validateCorrection(f);
+    // A night shift's out time can be the next morning (earlier on the clock than the in time).
+    const sh = shiftOnDay(dayStart, people().find((x) => x.id === row.id)?.shiftId ?? 'D');
+    const e = validateCorrection(f, sh.endHour <= sh.startHour);
     setErrors(e);
     if (Object.keys(e).length) return;
     onSave(f);

@@ -295,3 +295,14 @@
 /* Prices in use, from Inventory (A-06) */
 .ad-prices .ad-plog li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
 .ad-prices .ad-plog .sv-hist-when { grid-column: 1 / -1; }
+
+/* Named shifts (20 Dec 2026) */
+.ad-shifts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 14px; }
+.ad-shift-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.ad-shift-info { display: grid; gap: 2px; }
+.ad-shift-info b { font-size: 17px; }
+.ad-shift-info span, .ad-shift-info small { color: var(--muted); font-size: 14px; }
+.ad-fields3 { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) { .ad-fields3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ad-fields3 > label:first-child { grid-column: 1 / -1; } }
+.ad-shift.is-compact .sv-sheet-actions { justify-content: flex-start; }
+.ad-shift-row > .tp-link { justify-self: start; }

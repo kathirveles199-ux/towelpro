@@ -185,6 +185,24 @@ Changes to shared files:
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
 
+## Shifts and night work (client's decisions, 20 Dec 2026)
+Work may run at night or as long overtime, so the day is no longer fixed at 9 am – 6 pm.
+- **Named shifts.** Settings → Shift timings lists **Day (9 am – 6 pm)** and **Night (9 pm – 6 am)** to start with. For each shift the owner can change the name, start and end (any hour; 4 to 14 hours long), and new timings apply **from tomorrow** so a running shift is never cut short. **Add shift** creates another (e.g. Evening 2 pm – 10 pm); a shift nobody works on can be removed (at least one stays).
+- **Each tailor works one shift**, chosen in Settings → People (Edit → Shift). It applies from their next start.
+- **A shift can cross midnight.** Its pieces, attendance and earnings belong to **the date it started**: a 9 pm Monday – 6 am Tuesday shift is Monday's.
+- **Overtime** is added hour by hour after the shift, as before, and is possible until **2 hours before the same shift starts again** (about 22 hours after the start). A tailor may also start up to 2 hours early; they join the first hour.
+- **Hour labels** read "9–10 am", "11–12 am", "9–10 pm", "11–12 pm" (the hour's own am/pm) in the tailor's hour boxes and under the chart; chips read "11 am–12 pm".
+- **Supervisor:** the floor and the pieces-by-hour chart get **shift chips** (Day / Night …), showing the running shift unless another is chosen; the hour chips follow that shift (9–10 pm … 5–6 am). The header names the running shift.
+- **Attendance:** each person's in/out, total and overtime follow their own shift; a correction for a night shift accepts an out time the next morning (e.g. in 21:00, out 06:00).
+
+## How shifts were tested (20 Dec)
+- `npm test`: 111 tests pass. New: shift list, edit from tomorrow, add and remove; a tailor moved to Night works past midnight and belongs to the start date; tailor hours 9–10 pm … 5–6 am; overtime capped 2 hours before the next start; hour labels.
+- Walkthrough at 1366px and 390px English and 320px Tamil, demo clock 10:30 pm:
+  - Settings: Day 9 am – 6 pm (20 tailors), Night 9 pm – 6 am (next day); Night changed to 8 pm – 5 am showed "From tomorrow: 8 pm – 5 am"; 8 pm – 4 pm was refused (4 to 14 hours); Evening added and removed; Day cannot be removed while tailors are on it; T07 and T08 moved to Night;
+  - supervisor at 10:30 pm: header "Night · Shift 9 pm – 6 am"; chart chips Day / Night with Night selected, bars 9–10 pm … 5–6 am; floor showed M07 and M08 on Night and 18 tailors on Day;
+  - tailor T07 at 10:30 pm: hour boxes 9–10 pm … 5–6 am; at 2:30 am the current box was 2–3 am; at 7:30 am "Add an overtime hour" offered; at 7:30 pm "Your next shift starts soon, so no more overtime";
+  - no errors, no sideways scrolling.
+
 ## Parallel job orders (client's decisions, 20 Dec 2026)
 The owner is taking more customers, so stitching is no longer one order at a time.
 - **Several orders active at once, no limit.** Make active adds an order; Stitching finished takes one off the floor; Move back to queue undoes a mistaken Make active. Other active orders are never affected.
@@ -293,6 +311,12 @@ The owner is taking more customers, so stitching is no longer one order at a tim
 - Employees cannot be edited or deactivated yet. An active order cannot be edited directly; move it back to the queue first. Job orders are never deleted, only cancelled, so the record is kept.
 - In the demo, sample tailors' pieces follow whichever order is active, so moving an order back also moves the sample pieces. Real entries keep the order they were made on.
 - The employee period filter is Today, 7 or 30 days. A full calendar picker comes with the Attendance tab (A-11).
+
+## Client decisions (20 Dec 2026, shifts)
+1. Several named shifts (Day and Night to start with); the owner can edit each shift's timings, including the night shift.
+2. A shift that crosses midnight belongs to the date it started.
+3. Overtime is possible up to about a day from the shift's start, never into the same shift's next start.
+4. Hour labels show ranges with am/pm ("9–10 am"), not just "9 am".
 
 ## Client decisions (20 Dec 2026, parallel job orders)
 1. Several job orders can be active at the same time; no limit.

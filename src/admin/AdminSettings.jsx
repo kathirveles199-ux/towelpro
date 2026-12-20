@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Plus, X, Archive, Pencil, KeyRound, UserX, UserCheck } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
-import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn } from '../shared/settings.js';
+import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn, shiftList, shiftHours } from '../shared/settings.js';
 import { formatRupees } from '../tailor/rules.js';
 import {
   addListValue, removeListValue, validateListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn,
-  assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift,
+  assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift, addShift, removeShift, tailorsOnShift,
 } from './settingsRules.js';
 
 const PARTS = ['shift', 'floor', 'people', 'lists'];
@@ -22,7 +22,7 @@ export default function AdminSettings({ ctx, store, save, now, by }) {
       <div className="sv-seg ad-parts" role="tablist" aria-label={tr('tab_settings')}>
         {PARTS.map((p) => <button key={p} role="tab" aria-selected={part === p} className={part === p ? 'on' : ''} onClick={() => setPart(p)}>{tr(`set_${p}`)}</button>)}
       </div>
-      {part === 'shift' && <ShiftPart ctx={ctx} store={store} now={now} onSave={(f) => run(() => setShift(store, f, now, by), tr('shiftSaved'))} />}
+      {part === 'shift' && <ShiftPart ctx={ctx} store={store} now={now} run={run} by={by} />}
       {part === 'floor' && <FloorPart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'people' && <PeoplePart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'lists' && <ListsPart ctx={ctx} store={store} run={run} now={now} by={by} />}
@@ -32,35 +32,84 @@ export default function AdminSettings({ ctx, store, save, now, by }) {
 
 const hourLabel = (h, lang) => new Date(2026, 0, 1, h).toLocaleTimeString(lang === 'ta' ? 'ta-IN' : 'en-IN', { hour: 'numeric', hour12: true });
 
-function ShiftPart({ ctx, store, now, onSave }) {
-  const { tr, lang } = ctx;
-  const today = scheduleOn(now, store);
-  const tomorrow = scheduleOn(now + DAY, store);
-  const [f, setF] = useState({ startHour: String(tomorrow.startHour), endHour: String(tomorrow.endHour) });
-  const errors = validateShift(f);
+// Named shifts (client's decisions, 20 Dec 2026): Day and Night to start with; the owner edits each one's
+// name and timings (from the next day), adds shifts, and removes one nobody works on. A shift may cross
+// midnight; its work belongs to the date it started. Which shift each tailor works: Settings → People.
+function ShiftPart({ ctx, store, now, run, by }) {
+  const { tr } = ctx;
+  const shifts = shiftList(store);
+  const [adding, setAdding] = useState(false);
   return (
     <section className="tp-section ad-set">
-      <h2>{tr('set_shift')}</h2>
-      <p className="tp-muted">{tr('shiftNow', { from: hourLabel(today.startHour, lang), to: hourLabel(today.endHour, lang) })}
-        {(tomorrow.startHour !== today.startHour || tomorrow.endHour !== today.endHour) && <> · <b>{tr('shiftTomorrow', { from: hourLabel(tomorrow.startHour, lang), to: hourLabel(tomorrow.endHour, lang) })}</b></>}</p>
-      <form className="ad-form ad-shift" noValidate onSubmit={(e) => { e.preventDefault(); if (!Object.keys(errors).length) onSave(f); }}>
-        <div className="ad-fields ad-fields2">
-          <label>{tr('shiftStart')}
-            <select value={f.startHour} onChange={(e) => setF({ ...f, startHour: e.target.value })} aria-invalid={!!errors.startHour}>
-              {Array.from({ length: 8 }, (_, i) => i + 5).map((h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
-            </select>
-          </label>
-          <label>{tr('shiftEnd')}
-            <select value={f.endHour} onChange={(e) => setF({ ...f, endHour: e.target.value })} aria-invalid={!!errors.endHour}>
-              {Array.from({ length: 11 }, (_, i) => i + 13).map((h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
-            </select>
-            {errors.endHour && <span className="tp-error">{tr(`e_${errors.endHour}`)}</span>}
-          </label>
-        </div>
-        <p className="tp-muted sv-small">{tr('shiftHelp')}</p>
-        <button className="tp-primary" type="submit" disabled={!!Object.keys(errors).length}>{tr('saveShift')}</button>
-      </form>
+      <div className="ad-sec-head">
+        <h2>{tr('set_shift')}</h2>
+        <button className="tp-outline" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> {tr('addShift')}</button>
+      </div>
+      <p className="tp-muted sv-small">{tr('shiftsHelp')}</p>
+      <ul className="ad-shifts">
+        {shifts.map((x) => (
+          <ShiftRow key={x.id} ctx={ctx} store={store} now={now} shift={x} canRemove={shifts.length > 1 && tailorsOnShift(store, x.id) === 0}
+            onSave={(f) => run(() => setShift(store, f, now, by, x.id), tr('shiftSaved'))}
+            onRemove={() => run(() => removeShift(store, x.id, now, by), tr('shiftRemoved', { name: x.name }))} />
+        ))}
+      </ul>
+      {adding && (
+        <Sheet title={tr('addShift')} onClose={() => setAdding(false)} closeLabel={tr('close')}>
+          <ShiftForm ctx={ctx} init={{ name: '', startHour: '14', endHour: '22' }} submitLabel={tr('addShift')}
+            onCancel={() => setAdding(false)} onSave={(f) => { run(() => addShift(store, f, now, by), tr('shiftAdded', { name: f.name.trim() })); setAdding(false); }} />
+        </Sheet>
+      )}
     </section>
+  );
+}
+
+function ShiftRow({ ctx, store, now, shift, canRemove, onSave, onRemove }) {
+  const { tr, lang } = ctx;
+  const today = scheduleOn(now, store, shift.id);
+  const tomorrow = scheduleOn(now + DAY, store, shift.id);
+  const n = tailorsOnShift(store, shift.id);
+  const span = (x) => `${hourLabel(x.startHour, lang)} – ${hourLabel(x.endHour, lang)}${x.endHour <= x.startHour ? ` ${tr('nextDay')}` : ''}`;
+  return (
+    <li className="ad-shift-row">
+      <div className="ad-shift-info">
+        <b>{shift.name}</b>
+        <span>{span(today)} · {tr('hoursN', { n: shiftHours(today) })} · {tr('tailorsN', { n })}</span>
+        {(tomorrow.startHour !== today.startHour || tomorrow.endHour !== today.endHour) && <small><b>{tr('shiftTomorrow', { from: hourLabel(tomorrow.startHour, lang), to: hourLabel(tomorrow.endHour, lang) })}</b></small>}
+      </div>
+      <ShiftForm ctx={ctx} init={{ name: shift.name, startHour: String(tomorrow.startHour), endHour: String(tomorrow.endHour) }} submitLabel={tr('saveShift')} onSave={onSave} compact />
+      {canRemove && <button className="tp-link ad-danger-link" onClick={onRemove}><X size={14} aria-hidden="true" /> {tr('removeShift')}</button>}
+    </li>
+  );
+}
+
+function ShiftForm({ ctx, init, submitLabel, onSave, onCancel = null, compact = false }) {
+  const { tr, lang } = ctx;
+  const [f, setF] = useState(init);
+  const errors = validateShift(f);
+  const hours = Array.from({ length: 24 }, (_, h) => h);
+  const err = (k) => errors[k] && f[k] !== '' && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
+  return (
+    <form className={`ad-form ad-shift${compact ? ' is-compact' : ''}`} noValidate onSubmit={(e) => { e.preventDefault(); if (!Object.keys(errors).length) onSave(f); }}>
+      <div className="ad-fields ad-fields3">
+        <label>{tr('shiftName')}<input value={f.name} maxLength={20} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={!!errors.name} />{err('name')}</label>
+        <label>{tr('shiftStart')}
+          <select value={f.startHour} onChange={(e) => setF({ ...f, startHour: e.target.value })} aria-invalid={!!errors.startHour}>
+            {hours.map((h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
+          </select>
+        </label>
+        <label>{tr('shiftEnd')}
+          <select value={f.endHour} onChange={(e) => setF({ ...f, endHour: e.target.value })} aria-invalid={!!errors.endHour}>
+            {hours.map((h) => <option key={h} value={h}>{hourLabel(h, lang)}{h <= Number(f.startHour) ? ` ${tr('nextDay')}` : ''}</option>)}
+          </select>
+          {err('endHour')}
+        </label>
+      </div>
+      {!compact && <p className="tp-muted sv-small">{tr('shiftHelp')}</p>}
+      <div className="sv-sheet-actions">
+        {onCancel && <button type="button" className="tp-outline" onClick={onCancel}>{tr('cancel')}</button>}
+        <button className="tp-primary" type="submit" disabled={!!Object.keys(errors).length}>{submitLabel}</button>
+      </div>
+    </form>
   );
 }
 
@@ -124,13 +173,15 @@ function PeoplePart({ ctx, store, run, now, by }) {
   const [offFor, setOffFor] = useState(null);
   const all = people(store).sort((a, b) => (a.active === b.active ? a.id.localeCompare(b.id) : a.active ? -1 : 1));
   const team = roster(store);
+  const shifts = shiftList(store);
+  const shiftName = (p) => shifts.find((x) => x.id === (p.shiftId ?? 'D'))?.name ?? '—';
   return (
     <section className="tp-section ad-set">
       <h2>{tr('set_people')}</h2>
       <p className="tp-muted sv-small">{tr('peopleHelp')}</p>
       <div className="ad-table-wrap">
         <table className="ad-table">
-          <thead><tr><th scope="col">{tr('name')}</th><th scope="col">{tr('role')}</th><th scope="col">{tr('phone')}</th><th scope="col">{tr('machineCol')}</th>
+          <thead><tr><th scope="col">{tr('name')}</th><th scope="col">{tr('role')}</th><th scope="col">{tr('phone')}</th><th scope="col">{tr('machineCol')}</th>{shifts.length > 1 && <th scope="col">{tr('shiftCol')}</th>}
             <th scope="col" className="num">{tr('salary')}</th><th scope="col">{tr('pinState')}</th><th scope="col"><span className="sr-only">{tr('edit')}</span></th></tr></thead>
           <tbody>
             {all.map((p) => (
@@ -139,6 +190,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
                 <td>{tr(`r_${p.role}`)}</td>
                 <td>{p.phone ?? '—'}</td>
                 <td>{p.role === 'tailor' ? (team.find((t) => t.id === p.id)?.machine ?? '—') : ''}</td>
+                {shifts.length > 1 && <td>{shiftName(p)}</td>}
                 <td className="num">{p.role !== 'tailor' && p.salaryPaise ? formatRupees(p.salaryPaise, lang) : '—'}</td>
                 <td>{p.pin ? tr('pinSet') : tr('pinNone')}</td>
                 <td className="ad-pactions">
@@ -153,7 +205,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
           </tbody>
         </table>
       </div>
-      {edit && <EditPerson ctx={ctx} p={edit} onClose={() => setEdit(null)} onSave={(f) => { run(() => updateUser(store, edit.id, f, now, by), tr('personSaved', { name: f.name.trim() })); setEdit(null); }} />}
+      {edit && <EditPerson ctx={ctx} p={edit} shifts={shifts} onClose={() => setEdit(null)} onSave={(f) => { run(() => updateUser(store, edit.id, f, now, by), tr('personSaved', { name: f.name.trim() })); setEdit(null); }} />}
       {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => { run(() => resetPin(store, pinFor.id, pin, now, by), tr('pinSaved', { name: pinFor.name })); setPinFor(null); }} />}
       {offFor && (
         <Sheet title={tr('deactivateTitle', { name: offFor.name })} onClose={() => setOffFor(null)} closeLabel={tr('close')}>
@@ -168,10 +220,10 @@ function PeoplePart({ ctx, store, run, now, by }) {
   );
 }
 
-function EditPerson({ ctx, p, onClose, onSave }) {
+function EditPerson({ ctx, p, shifts = [], onClose, onSave }) {
   const { tr } = ctx;
   const today = new Date().toISOString().slice(0, 10);
-  const [f, setF] = useState({ name: p.name, phone: p.phone ?? '', salary: p.salaryPaise ? String(p.salaryPaise / 100) : '', joinedOn: p.joinedOn ?? '', designation: p.designation ?? '', photo: p.photo ?? '', today });
+  const [f, setF] = useState({ name: p.name, phone: p.phone ?? '', salary: p.salaryPaise ? String(p.salaryPaise / 100) : '', joinedOn: p.joinedOn ?? '', designation: p.designation ?? '', photo: p.photo ?? '', shiftId: p.shiftId ?? 'D', today });
   const [errors, setErrors] = useState({});
   const submit = () => { const e = validateUserEdit(p, f); setErrors(e); if (!Object.keys(e).length) onSave(f); };
   const err = (k) => errors[k] && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
@@ -182,6 +234,14 @@ function EditPerson({ ctx, p, onClose, onSave }) {
         <label>{tr('name')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={!!errors.name} />{err('name')}</label>
         <label>{tr('designation')} <small>({tr('optional')})</small><input value={f.designation} maxLength={30} onChange={(e) => setF({ ...f, designation: e.target.value })} aria-invalid={!!errors.designation} />{err('designation')}</label>
         <label>{tr('joiningDate')}<input type="date" value={f.joinedOn} max={today} onChange={(e) => setF({ ...f, joinedOn: e.target.value })} aria-invalid={!!errors.joinedOn} />{err('joinedOn')}</label>
+        {shifts.length > 1 && (
+          <label>{tr('shiftCol')}
+            <select value={f.shiftId} onChange={(e) => setF({ ...f, shiftId: e.target.value })}>
+              {shifts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+            <small className="tp-muted">{tr('shiftPersonHelp')}</small>
+          </label>
+        )}
         <label>{tr('phone')} <small>({tr('optional')})</small><input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/[^\d+\s-]/g, '') })} aria-invalid={!!errors.phone} />{err('phone')}</label>
         {p.role !== 'tailor' && <label>{tr('salary')}<span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.salary} /></span>{err('salary')}</label>}
         <div className="sv-sheet-actions">

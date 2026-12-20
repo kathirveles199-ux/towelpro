@@ -1,26 +1,31 @@
 import { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { tailorTotals } from './floor.js';
-import { scheduleOn } from '../shared/settings.js';
-import { hourRange } from '../tailor/rules.js';
+import { shiftList, shiftAt, currentShift } from '../shared/settings.js';
+import { hourRange, HOUR_MS } from '../tailor/rules.js';
+import ShiftChips from './ShiftChips.jsx';
 
 // Production floor (S-04 to S-07): every machine with its pieces, and batch approval.
 export default function Floor({ ctx, floor, now, actions, readOnly = false, head = null }) {
   const { tr, lang } = ctx;
   const [hour, setHour] = useState(null);
   const [bill, setBill] = useState(''); // '' = all orders (several can be active since 20 Dec 2026)
-  const nowHour = new Date(now).getHours();
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
+  // Named shifts (20 Dec 2026): the floor shows one shift at a time, the running one unless chosen.
+  const shifts = shiftList();
+  const [sid, setSid] = useState(null);
+  const shiftId = sid && shifts.some((x) => x.id === sid) ? sid : currentShift(now).id;
+  const occ = shiftAt(now, shiftId);
   const hours = [];
-  const shift = scheduleOn(now);
-  for (let h = shift.startHour; h < shift.endHour; h++) hours.push(h);
+  for (let at = occ.start; at < occ.end; at += HOUR_MS) hours.push({ h: new Date(at).getHours(), at });
+  const onShift = (x) => shifts.length < 2 || (x.shiftId ?? 'D') === shiftId;
 
   // Orders on the floor today: those tailors are on now, and any they entered pieces for.
   const bills = [...new Set(floor.flatMap((x) => [x.billNo, ...x.slots.flatMap((sl) => sl.lines.map((l) => l.billNo))]).filter(Boolean))].sort();
   const showBill = bill && bills.includes(bill) ? bill : '';
   // With an order chosen: tailors on it or with pieces for it, counting only that order's pieces.
   const onlyBill = (x) => (showBill ? { ...x, slots: x.slots.map((sl) => ({ ...sl, lines: sl.lines.filter((l) => (l.billNo ?? x.billNo) === showBill) })) } : x);
-  const rows = floor.map((x0) => { const x = onlyBill(x0); return { x: x0, tot: tailorTotals(x, hour), all: tailorTotals(x) }; })
+  const rows = floor.filter(onShift).map((x0) => { const x = onlyBill(x0); return { x: x0, tot: tailorTotals(x, hour), all: tailorTotals(x) }; })
     .filter(({ x, all }) => !showBill || x.billNo === showBill || all.submitted > 0);
   const sum = rows.reduce((a, r) => ({
     submitted: a.submitted + r.tot.submitted, approved: a.approved + r.tot.approved, returned: a.returned + r.tot.returned,
@@ -30,10 +35,11 @@ export default function Floor({ ctx, floor, now, actions, readOnly = false, head
     <>
       <section className="tp-section sv-floor-head">
         {head}
+        <ShiftChips ctx={ctx} shifts={shifts} value={shiftId} onChange={(v) => { setSid(v); setHour(null); }} now={now} />
         <div className="sv-chips" role="group" aria-label={tr('piecesByHour')}>
           <button className={hour == null ? 'on' : ''} aria-pressed={hour == null} onClick={() => setHour(null)}>{tr('allDay')}</button>
-          {hours.map((h) => (
-            <button key={h} className={hour === h ? 'on' : ''} aria-pressed={hour === h} disabled={h > nowHour}
+          {hours.map(({ h, at }) => (
+            <button key={at} className={hour === h ? 'on' : ''} aria-pressed={hour === h} disabled={at > now}
               onClick={() => setHour(h)}>{hourRange(h)}</button>
           ))}
         </div>

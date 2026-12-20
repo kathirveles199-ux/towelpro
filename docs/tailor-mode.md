@@ -47,8 +47,8 @@ One panel style throughout: white panels with a thin border and the same 14px co
 
 The **My work** tab shows an amber number when hours are waiting to be entered.
 
-## Hour labels (20 Dec 2026)
-Every hour label carries am/pm (client's request): the hour boxes show "9 am" … "5 pm" (am/pm on a second line so all boxes match), and hour ranges read "9–10 am", "11 am–12 pm", "12–1 pm". The same labels are used on the supervisor's floor chips and pieces-by-hour chart.
+## Hour labels and shifts (20 Dec 2026)
+Every hour label carries am/pm (client's request). The hour boxes show the range with the hour's own am/pm on a second line ("9–10 / am", "11–12 / am", "9–10 / pm"); chips and pop-ups read "9–10 am", "11 am–12 pm". A tailor on the Night shift sees 9–10 pm … 5–6 am, and the header names the shift. Overtime can be added until 2 hours before the same shift starts again; after that the screen says the next shift starts soon.
 
 ## Sounds
 Each event has its own short tune (`src/shared/sounds.js`, no sound files). Notes ring on and fade slowly, in a high register that carries over machine noise:

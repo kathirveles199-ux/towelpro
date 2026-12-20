@@ -86,8 +86,10 @@ describe('people', () => {
 
 describe('shift timings', () => {
   it('validates and applies from the next day only', () => {
-    expect(validateShift({ startHour: 4, endHour: 26 })).toEqual({ startHour: 'startRange', endHour: 'endRange' });
+    expect(validateShift({ startHour: -1, endHour: 26 })).toEqual({ startHour: 'startRange', endHour: 'endRange' });
     expect(validateShift({ startHour: 12, endHour: 15 })).toEqual({ endHour: 'shiftLength' });
+    expect(validateShift({ startHour: 21, endHour: 6 })).toEqual({}); // night shift across midnight, 9 h
+    expect(validateShift({ startHour: 18, endHour: 10 })).toEqual({ endHour: 'shiftLength' }); // 16 h
     expect(validateShift({ startHour: 9, endHour: 13 })).toEqual({});
     const s = setShift(emptyStore(), { startHour: 8, endHour: 17 }, NOW, 'A01');
     expect(scheduleOn(NOW, s)).toEqual({ startHour: 9, endHour: 18 });
@@ -97,6 +99,55 @@ describe('shift timings', () => {
     const tomorrowNoon = atHour(NOW + DAY, 12);
     const t = buildFloor(tomorrowNoon, emptyOverlay(), null)[0];
     expect(new Date(t.startedAt).getHours()).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('named shifts and night shifts (client decisions 20 Dec 2026)', () => {
+  it('Day and Night by default; the owner edits, adds and removes shifts, timings from the next day', async () => {
+    const { shiftList, shiftAt, shiftOnDay } = await import('../shared/settings.js');
+    const { addShift, removeShift, updateUser } = await import('./settingsRules.js');
+    const st = emptyStore();
+    expect(shiftList(st).map((x) => `${x.name} ${x.startHour}-${x.endHour}`)).toEqual(['Day 9-18', 'Night 21-6']);
+    const s1 = setShift(st, { name: 'Night', startHour: 20, endHour: 5 }, NOW, 'A01', 'N');
+    expect(scheduleOn(NOW, s1, 'N')).toEqual({ startHour: 21, endHour: 6 }); // tonight unchanged
+    expect(scheduleOn(NOW + DAY, s1, 'N')).toEqual({ startHour: 20, endHour: 5 });
+    expect(scheduleOn(NOW + DAY, s1, 'D')).toEqual({ startHour: 9, endHour: 18 }); // Day untouched
+    const s2 = addShift(s1, { name: 'Evening', startHour: 14, endHour: 22 }, NOW, 'A01');
+    expect(shiftList(s2).map((x) => x.id)).toEqual(['D', 'N', 'S1']);
+    expect(() => removeShift(s2, 'D', NOW, 'A01')).toThrow(); // tailors on it
+    expect(shiftList(removeShift(s2, 'S1', NOW, 'A01')).map((x) => x.id)).toEqual(['D', 'N']);
+    // A tailor moved to Night: their shift runs into the next morning and belongs to its start date.
+    const s3 = updateUser(s2, 'T03', { name: 'Kavitha', phone: '', joinedOn: '2020-01-01', shiftId: 'N' }, NOW, 'A01');
+    const occ = shiftAt(atHour(NOW + DAY, 2), 'N', s3); // 2 am tomorrow
+    expect(new Date(occ.day).getDate()).toBe(new Date(NOW).getDate()); // tonight's shift, started today
+    expect(occ.end - occ.start).toBe(9 * 3600000);
+    expect(shiftOnDay(NOW, 'D', s3).otEnd).toBe(atHour(NOW + DAY, 7)); // overtime until 2 h before tomorrow's 9 am
+    setLiveStore(s3);
+    const night = buildFloor(atHour(NOW + DAY, 2), emptyOverlay(), null).find((t) => t.id === 'T03');
+    expect(night.shiftId).toBe('N');
+    expect(night.present).toBe(true);
+    expect(new Date(night.startedAt).getHours()).toBeGreaterThanOrEqual(20);
+    expect(night.slots.at(-1).startsAt).toBeGreaterThan(atHour(NOW + DAY, 0)); // past midnight
+    setLiveStore(emptyStore());
+  });
+  it('tailor slots run across midnight; overtime stops 2 h before the next start', async () => {
+    const { firstSlotWindow, nextStandardWindow } = await import('../tailor/rules.js');
+    const { reducer, initialState } = await import('../tailor/state.js');
+    const night = { startHour: 21, endHour: 6 };
+    const at = (d, h, m = 0) => atHour(NOW + d * DAY, h) + m * 60000;
+    expect(firstSlotWindow(at(0, 20, 30), night)).toEqual({ startsAt: at(0, 20, 30), endsAt: at(0, 22) }); // early start joins 9–10 pm
+    expect(nextStandardWindow(at(1, 0), night)).toEqual({ startsAt: at(1, 0), endsAt: at(1, 1) }); // 12–1 am
+    expect(nextStandardWindow(at(1, 6), night)).toBeNull(); // shift over at 6 am
+    expect(firstSlotWindow(at(1, 7), night)).toBeNull(); // after the shift: overtime only
+    let st = reducer({ ...initialState, tailorId: 'T03' }, { type: 'START_SHIFT', now: at(0, 21, 5), schedule: night, shiftId: 'N' });
+    expect(st.shift.date).toBe(new Date(at(0, 12)).toLocaleDateString('en-CA'));
+    st = reducer(st, { type: 'TICK', now: at(1, 6, 30) });
+    expect(st.shift.slots).toHaveLength(9); // 9:05–10 pm … 5–6 am
+    expect(st.shift.afterHours).toBe(true);
+    st = reducer(st, { type: 'ADD_OVERTIME', now: at(1, 18, 30) });
+    expect(st.shift.slots.at(-1)).toMatchObject({ overtime: true, endsAt: at(1, 19) }); // capped at 7 pm
+    const late = reducer({ ...st, shift: { ...st.shift, slots: st.shift.slots.map((x) => ({ ...x, status: 'submitted' })), afterHours: true } }, { type: 'ADD_OVERTIME', now: at(1, 19, 10) });
+    expect(late.shift.slots).toHaveLength(st.shift.slots.length); // no overtime within 2 h of tonight's start
   });
 });
 

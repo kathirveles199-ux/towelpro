@@ -1,5 +1,5 @@
 // Settings & Masters rules (A-15). Pure functions over the admin store; each change is logged (BR-13).
-import { DEFAULT_COLUMNS, DEFAULT_LISTS, LIST_KEYS, DEFAULT_SHIFT, people, roster, floorColumns, scheduleOn, validatePersonExtras } from '../shared/settings.js';
+import { DEFAULT_COLUMNS, DEFAULT_LISTS, LIST_KEYS, DEFAULT_SHIFT, DEFAULT_SHIFTS, people, roster, floorColumns, scheduleOn, shiftList, shiftHours, validatePersonExtras } from '../shared/settings.js';
 import { rupeesToPaise } from './rules.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -114,6 +114,7 @@ export function updateUser(store, id, form, now, by) {
     name: form.name.trim(), phone: phone || null, ...(p.role !== 'tailor' ? { salaryPaise: rupeesToPaise(form.salary, 200000).paise } : {}),
     ...(form.joinedOn ? { joinedOn: form.joinedOn } : {}), ...(form.designation !== undefined ? { designation: form.designation.trim() } : {}),
     ...(form.photo !== undefined ? { photo: form.photo || null } : {}),
+    ...(form.shiftId && shiftList(store).some((x) => x.id === form.shiftId) ? { shiftId: form.shiftId } : {}),
   },
     { at: now, by, action: 'editUser', id });
 }
@@ -132,23 +133,54 @@ export function setActive(store, id, active, now, by) {
   return next;
 }
 
-// ---------- Shift timings ----------
+// ---------- Shifts (client's decisions, 20 Dec 2026) ----------
+// Several named shifts (Day, Night, …). Any start and end hour; a shift may cross midnight (end before
+// start: 9 pm – 6 am). Length 4 to 14 hours. Its work belongs to the date it started.
 export function validateShift(f) {
   const e = {};
   const s = Number(f.startHour); const en = Number(f.endHour);
-  if (!Number.isInteger(s) || s < 5 || s > 12) e.startHour = 'startRange';
-  if (!Number.isInteger(en) || en < 13 || en > 23) e.endHour = 'endRange';
-  if (!e.startHour && !e.endHour && (en - s < 4 || en - s > 14)) e.endHour = 'shiftLength';
+  if (f.startHour === '' || f.startHour == null || !Number.isInteger(s) || s < 0 || s > 23) e.startHour = 'startRange';
+  if (f.endHour === '' || f.endHour == null || !Number.isInteger(en) || en < 0 || en > 23) e.endHour = 'endRange';
+  if (!e.startHour && !e.endHour) {
+    const len = shiftHours({ startHour: s, endHour: en });
+    if (len < 4 || len > 14) e.endHour = 'shiftLength';
+  }
+  if (f.name !== undefined) {
+    if (!f.name.trim()) e.name = 'required';
+    else if (f.name.trim().length > 20) e.name = 'tooLong';
+  }
   return e;
 }
-// A new shift applies from the next day, so a shift already running is never cut short.
-export function setShift(store, f, now, by) {
+// New timings apply from the next day, so a shift already running is never cut short.
+export function setShift(store, f, now, by, shiftId = 'D') {
   if (Object.keys(validateShift(f)).length) throw new Error('Invalid shift');
   const to = { startHour: Number(f.startHour), endHour: Number(f.endHour) };
   const from = dayKey(now + 24 * 3600000);
-  const cur = scheduleOn(now + 24 * 3600000, store);
-  if (cur.startHour === to.startHour && cur.endHour === to.endHour) return store;
-  const shifts = [...(S(store).shifts ?? []).filter((x) => x.from !== from), { from, ...to, at: now, by }];
-  return withSettings(store, { shifts }, { at: now, by, action: 'setShift', from, ...to });
+  let next = store;
+  const cur = scheduleOn(now + 24 * 3600000, store, shiftId);
+  if (cur.startHour !== to.startHour || cur.endHour !== to.endHour) {
+    const shifts = [...(S(store).shifts ?? []).filter((x) => !(x.from === from && (x.shiftId ?? 'D') === shiftId)), { from, shiftId, ...to, at: now, by }];
+    next = withSettings(next, { shifts }, { at: now, by, action: 'setShift', shiftId, from, ...to });
+  }
+  const name = f.name?.trim();
+  const old = shiftList(store).find((x) => x.id === shiftId);
+  if (name && old && name !== old.name) {
+    next = withSettings(next, { shiftNames: { ...(S(next).shiftNames ?? {}), [shiftId]: name } }, { at: now, by, action: 'renameShift', shiftId, name });
+  }
+  return next;
+}
+// A new shift: its timings apply from tomorrow (it starts with them as its defaults).
+export function addShift(store, f, now, by) {
+  if (Object.keys(validateShift({ ...f, name: f.name ?? '' })).length) throw new Error('Invalid shift');
+  const ids = new Set([...DEFAULT_SHIFTS, ...(S(store).shiftList ?? [])].map((x) => x.id));
+  let n = 1; while (ids.has(`S${n}`)) n++;
+  const sh = { id: `S${n}`, name: f.name.trim(), startHour: Number(f.startHour), endHour: Number(f.endHour) };
+  return withSettings(store, { shiftList: [...(S(store).shiftList ?? []), sh] }, { at: now, by, action: 'addShift', ...sh });
+}
+// A shift with nobody on it can be removed (at least one shift stays). Its history stays in the log.
+export const tailorsOnShift = (store, shiftId) => people(store).filter((p) => p.role === 'tailor' && p.active && (p.shiftId ?? 'D') === shiftId).length;
+export function removeShift(store, shiftId, now, by) {
+  if (tailorsOnShift(store, shiftId) > 0 || shiftList(store).length <= 1) throw new Error('Shift in use');
+  return withSettings(store, { shiftsRemoved: [...(S(store).shiftsRemoved ?? []), shiftId] }, { at: now, by, action: 'removeShift', shiftId });
 }
 export { DEFAULT_SHIFT };
