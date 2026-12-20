@@ -1,13 +1,12 @@
 import { Wrench, Scissors, Check, ArrowLeftRight } from 'lucide-react';
 import { floorStats, piecesByHour, jobProgress, tailorTotals } from './floor.js';
-import { formatTime } from '../tailor/rules.js';
+import { formatTime, hourShort } from '../tailor/rules.js';
 import { columns, floorPlace } from '../shared/floorLayout.js';
 
 // Machines sit in the grid where they stand on the factory floor.
 export const placeStyle = (m) => { const p = floorPlace(m); return p ? { gridColumn: p.col, gridRow: p.row } : undefined; };
 import { earlierEntered } from '../shared/adminData.js';
 
-const hour12 = (h) => ((h + 11) % 12) + 1;
 
 // Supervisor dashboard (S-01 to S-03): the floor at a glance, alerts first.
 // extra: anything the admin adds above the cards (today's cost).
@@ -97,7 +96,7 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [],
             <li key={h.hour} className={h.hour === nowHour ? 'is-now' : h.qty === 0 ? 'is-empty' : ''}>
               <span className="sv-bar-val">{h.qty || ''}</span>
               <span className="sv-bar" style={{ height: `${(h.qty / maxH) * 100}%` }} />
-              <small>{hour12(h.hour)}</small>
+              <small>{hourShort(h.hour).split(' ')[0]}<span>{hourShort(h.hour).split(' ')[1]}</span></small>
             </li>
           ))}
         </ol>

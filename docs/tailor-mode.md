@@ -41,10 +41,14 @@ One panel style throughout: white panels with a thin border and the same 14px co
 1. **Needs your attention:** hours still to enter (with an **Enter pieces** button), pieces returned today, and pieces waiting for approval; or "Nothing pending".
 2. **Job order:** the tailor's assigned order (bill, customer, due date, items with colours, rate for each stitch size), then "Also active" with the other active orders. Not yet assigned: a note to choose the order when entering pieces.
 3. **Today:** net pieces and hours, then each hour with a status tag (Missed, In progress, Waiting approval, Approved, N returned); tap for the read-only details.
+3a. **Logging thread, oil and needle (20 Dec):** each row shows today's count under its name: "Today: 0.75 kg (2 times)" for thread, "Today: 2 top-ups" for oil, "Today: 1 change" for needles.
 4. **Last month's earnings** (19 Dec, client's request): the last completed calendar month (on 19 Dec: November 2026), with total earnings in large type, days worked, approved and returned. Earnings = approved pieces × the rate on each entry.
 5. **Last 7 days** (19 Dec): a total (days worked, approved, returned, earnings), then each of the 7 days before today with working hours, bill, stitched, approved, returned and earnings; a day not worked shows "Not worked". The figures are the same as the supervisor's Team tab for those days (sample data until the backend).
 
 The **My work** tab shows an amber number when hours are waiting to be entered.
+
+## Hour labels (20 Dec 2026)
+Every hour label carries am/pm (client's request): the hour boxes show "9 am" … "5 pm" (am/pm on a second line so all boxes match), and hour ranges read "9–10 am", "11 am–12 pm", "12–1 pm". The same labels are used on the supervisor's floor chips and pieces-by-hour chart.
 
 ## Sounds
 Each event has its own short tune (`src/shared/sounds.js`, no sound files). Notes ring on and fade slowly, in a high register that carries over machine noise:

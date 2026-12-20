@@ -159,6 +159,27 @@ export function formatTime(t) {
   return new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
+// Hour labels with am/pm on every label (client's request, 20 Dec 2026): "9–10 am", "11 am–12 pm",
+// "12–1 pm", "5–6 pm". h = hour of day, 0–23.
+const h12 = (h) => ((h + 11) % 12) + 1;
+const ap = (h) => ((h % 24) < 12 ? 'am' : 'pm');
+export const hourShort = (h) => `${h12(h)} ${ap(h)}`;
+export function hourRange(h) {
+  return ap(h) === ap(h + 1) ? `${h12(h)}–${h12(h + 1)} ${ap(h)}` : `${hourShort(h)}–${hourShort(h + 1)}`;
+}
+
+// A tailor's thread, oil and needle logs for the shift (today), summed per kind.
+export function maintToday(shift) {
+  const out = { thread: { times: 0, amount: 0 }, oil: { times: 0, amount: 0 }, needle: { times: 0, amount: 0 } };
+  for (const sl of shift?.slots ?? []) for (const m of sl.maint ?? []) {
+    if (!out[m.kind]) continue;
+    out[m.kind].times += 1;
+    out[m.kind].amount += Number(m.amount) || 0;
+  }
+  out.thread.amount = Math.round(out.thread.amount * 100) / 100;
+  return out;
+}
+
 export function slotLabel(slot) {
   return `${formatTime(slot.startsAt)} – ${formatTime(slot.closedAt ?? slot.endsAt)}`;
 }

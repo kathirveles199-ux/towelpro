@@ -387,3 +387,9 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-assign small { font-weight: 400; font-size: 13px; }
 .sv-card-bill { margin: -6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .sv-bill-chips { margin-top: 8px; }
+/* Long Tamil labels on a live tailor's card: wrap inside the card instead of widening it */
+.sv-card > * { min-width: 0; }
+.sv-card-top { flex-wrap: wrap; row-gap: 6px; }
+.sv-name { flex-wrap: wrap; row-gap: 4px; }
+.sv-bars small { text-align: center; line-height: 1.15; }
+.sv-bars small span { display: block; font-size: 11px; }

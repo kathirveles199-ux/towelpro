@@ -280,3 +280,9 @@ button.tm-cell-in:active { transform: translateY(1px); }
 .tp-order-chips button { flex-direction: column; align-items: flex-start; text-align: left; }
 .tm-rates-bill { font-weight: 600; color: var(--muted); font-size: 0.8em; }
 .tm-also { margin-top: 10px; }
+
+/* Today's thread, oil and needle count beside each log (20 Dec 2026) */
+.tm-maint-label > span { display: grid; }
+.tm-maint-today { font-size: 13px; font-weight: 500; color: var(--muted); }
+.tm-hr { line-height: 1.1; }
+.tm-hr span { display: block; font-size: 0.85em; }

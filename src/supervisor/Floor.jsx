@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { tailorTotals } from './floor.js';
 import { scheduleOn } from '../shared/settings.js';
-
-const hour12 = (h) => ((h + 11) % 12) + 1;
+import { hourRange } from '../tailor/rules.js';
 
 // Production floor (S-04 to S-07): every machine with its pieces, and batch approval.
 export default function Floor({ ctx, floor, now, actions, readOnly = false, head = null }) {
@@ -35,7 +34,7 @@ export default function Floor({ ctx, floor, now, actions, readOnly = false, head
           <button className={hour == null ? 'on' : ''} aria-pressed={hour == null} onClick={() => setHour(null)}>{tr('allDay')}</button>
           {hours.map((h) => (
             <button key={h} className={hour === h ? 'on' : ''} aria-pressed={hour === h} disabled={h > nowHour}
-              onClick={() => setHour(h)}>{hour12(h)}–{hour12(h + 1)}</button>
+              onClick={() => setHour(h)}>{hourRange(h)}</button>
           ))}
         </div>
         {bills.length > 1 && (
