@@ -8,7 +8,7 @@ import { attendanceDay } from '../shared/attendance.js';
 import { AttendanceSheet } from './Attendance.jsx';
 import { useAdminData } from '../shared/adminData.js';
 import { stockPrices, partStock } from '../shared/stock.js';
-import { withStatus } from './stage2.js';
+import { withStatus, jobsOnDay } from './stage2.js';
 import { clockNow } from '../tailor/state.js';
 import { formatTime } from '../tailor/rules.js';
 import { TAILOR_KEY, SUPERVISOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
@@ -45,10 +45,13 @@ export default function App() {
   const [attOpen, setAttOpen] = useState(false);
   const [toast, setToast] = useState('');
   const ctx = useMemo(() => ({ lang: sv.lang, tr: (k, v) => t(sv.lang, k, v) }), [sv.lang]);
-  // Job orders, the active one and prices come from the admin and update live.
+  // Job orders and which are active come from the admin and update live. Several orders can be
+  // active at once (20 Dec 2026); each tailor works on the order assigned here.
   const admin = useAdminData();
-  const job = admin.activeJob;
-  const jobs = withStatus(admin.jobs, admin.activeBill).filter((j) => !j.cancelled);
+  const active = admin.activeJobs;
+  const activeKey = admin.activeBills.join();
+  const jobs = withStatus(admin.jobs, admin.activeBills).filter((j) => !j.cancelled);
+  const jobsOn = (n) => (n === 0 ? active : jobsOnDay(n, admin.jobs));
   const { tr } = ctx;
 
   useEffect(() => { writeJSON(SUPERVISOR_KEY, sv); }, [sv]);
@@ -69,14 +72,14 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [] };
+  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: sv.assignments ?? [] };
   // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
   const prices = stockPrices(liveStore(), overlay, now);
   const handover = sv.handover ?? emptyHandover();
-  const floor = useMemo(() => buildFloor(now, overlay, tailorState, job),
+  const floor = useMemo(() => buildFloor(now, overlay, tailorState, active),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, tailorState, job]);
+    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, sv.assignments, tailorState, activeKey, admin.jobs]);
   const alerts = openAlerts(floor);
   // Everyone present today (tailors by sign-in, helpers and supervisors as marked).
   const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [] }),
@@ -121,7 +124,7 @@ export default function App() {
         <Brand className="sv-brand" />
         <div className="tp-who">
           <strong>{tr('supervisor')}</strong>
-          <span>{tr('bill')} {job.billNo} · {formatTime(now)}</span>
+          <span>{active.length > 2 ? tr('nOrders', { n: active.length }) : active.length ? `${tr('bill')} ${active.map((j) => j.billNo).join(', ')}` : tr('noOrder')} · {formatTime(now)}</span>
         </div>
         <ShiftInfo tr={tr} lang={sv.lang} now={now} />
         <button className="tp-ghost sv-bell" onClick={() => setTab('dashboard')} aria-label={`${tr('alerts')}: ${alerts.length}`}>
@@ -136,7 +139,7 @@ export default function App() {
       </header>
 
       <main className="tp-main sv-main">
-        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setAttOpen(true) }} job={job} people={peopleNow} />}
+        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setAttOpen(true) }} jobs={active} people={peopleNow} />}
         {tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
         {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={prices} />}
         {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
@@ -167,6 +170,7 @@ export default function App() {
         <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode} jobs={admin.jobs}
           onApprove={(entries) => actions.approve(openTailor, entries)} onClose={() => setOpenId(null)}
           moves={movesFor(overlay, openTailor.id, now)} nameOf={nameOf}
+          activeJobs={active} onAssign={(b) => actions.assignOrder(openTailor, b)}
           onChangeMachine={brokenMachines.has(openTailor.machine) && openTailor.status === 'repair' ? () => setPickFor(openTailor.id) : null} />
       )}
       {pickTailor && (
@@ -174,7 +178,7 @@ export default function App() {
           onConfirm={(id, to) => { actions.changeMachine(id, to); setOpenId(null); }} onClose={() => setPickFor(null)} />
       )}
       {attOpen && (
-        <AttendanceSheet ctx={ctx} now={now} floor={floor} tailorState={tailorState} overlay={overlay} job={job} actions={actions} onClose={() => setAttOpen(false)} />
+        <AttendanceSheet ctx={ctx} now={now} floor={floor} tailorState={tailorState} overlay={overlay} jobsOn={jobsOn} actions={actions} onClose={() => setAttOpen(false)} />
       )}
       {fixFor && (
         <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(liveStore(), overlay, floor, now)} onReceive={actions.receiveStock}

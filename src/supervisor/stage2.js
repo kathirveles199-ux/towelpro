@@ -5,7 +5,8 @@ import { partsFor } from '../shared/parts.js';
 import { ROSTER, pastSampleDay, tailorTotals, emptyOverlay, dayKey } from './floor.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
-import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL, SAMPLE_PRICES, earlierEntered } from '../shared/adminData.js';
+import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS, SAMPLE_PRICES, earlierEntered } from '../shared/adminData.js';
+import { activeJobs, sampleBillsOnDay, lineBill } from '../shared/orders.js';
 
 const DAY_MS = 24 * HOUR_MS;
 
@@ -13,15 +14,18 @@ const DAY_MS = 24 * HOUR_MS;
 
 // Prices and job orders now come from the shared admin data. These names stay for tests and defaults.
 export { SAMPLE_PRICES };
-export const JOB_ORDERS = withStatus(SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILL);
+export const JOB_ORDERS = withStatus(SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS);
 
-// Mark each job order: active (the floor is on it), queued (waiting for "Make active"),
+// Mark each job order: active (being stitched; several at once), queued (waiting for "Make active"),
 // or done stitching (was active before; dispatch may continue).
-export function withStatus(jobs, activeBill) {
-  return jobs.map((j) => ({ ...j, active: j.billNo === activeBill, queued: j.billNo !== activeBill && !j.activatedAt, cancelled: !!j.cancelledAt }));
+export function withStatus(jobs, activeBills) {
+  const on = new Set(activeBills);
+  return jobs.map((j) => ({ ...j, active: on.has(j.billNo) && !j.cancelledAt, queued: !on.has(j.billNo) && !j.activatedAt, cancelled: !!j.cancelledAt }));
 }
-// Which job order the floor worked on, by how many days ago (the whole floor works one order at a time, BR-06).
-export function billForDaysAgo(n) { return n <= 4 ? '2481' : '2476'; }
+// SAMPLE: the orders active on an earlier day (days ago ≥ 1), as job objects.
+export function jobsOnDay(n, jobs = JOB_ORDERS) {
+  return activeJobs(jobs, sampleBillsOnDay(n));
+}
 
 // Earlier repairs (before today), per machine. Today's repairs come from live alerts.
 const PAST_REPAIRS = [
@@ -182,18 +186,18 @@ const workingMs = (t) => t.slots.filter((s) => s.closedAt).reduce((a, s) => a + 
 export function teamHistory(floor, now, { period = 'd7', billNo = '', company = '' } = {}, jobs = JOB_ORDERS) {
   const days = PERIODS[period] ?? 7;
   const jobOf = (b) => jobs.find((j) => j.billNo === b);
-  const okDay = (n) => {
-    const b = billForDaysAgo(n);
-    return (!billNo || b === billNo) && (!company || jobOf(b)?.company === company);
-  };
+  // Orders run in parallel, so the filters apply to each entry line, not to the whole day.
+  const okLine = (l) => { const b = lineBill(l, jobs); return (!billNo || b === billNo) && (!company || jobOf(b)?.company === company); };
   const rows = floor.map((t) => {
     const perDay = [];
     for (let n = 0; n < days; n++) {
-      if (!okDay(n)) continue;
-      const day = n === 0 ? t : pastSampleDay(ROSTER.find((r) => r.id === t.id) ?? t, atHour(now, 0) - n * DAY_MS);
-      if (!day.present) continue;
+      const whole = n === 0 ? t : pastSampleDay(ROSTER.find((r) => r.id === t.id) ?? t, atHour(now, 0) - n * DAY_MS, jobsOnDay(n, jobs));
+      if (!whole.present) continue;
+      const day = { ...whole, slots: whole.slots.map((sl) => ({ ...sl, lines: sl.lines.filter(okLine) })) };
       const tot = tailorTotals(day);
-      perDay.push({ daysAgo: n, date: atHour(now, 0) - n * DAY_MS, billNo: billForDaysAgo(n), ...tot, workingMs: workingMs(day) });
+      if ((billNo || company) && !tot.submitted) continue;
+      const bills = [...new Set(day.slots.flatMap((sl) => sl.lines).map((l) => lineBill(l, jobs)))];
+      perDay.push({ daysAgo: n, date: atHour(now, 0) - n * DAY_MS, bills, ...tot, workingMs: workingMs(whole) });
     }
     const sum = (k) => perDay.reduce((a, d) => a + d[k], 0);
     const submitted = sum('submitted'); const approved = sum('approved'); const returned = sum('returned');
@@ -211,17 +215,16 @@ export function teamHistory(floor, now, { period = 'd7', billNo = '', company = 
 // A tailor's own earlier days for "My work" (tailor mode): the `days` days before today, newest first.
 // Same sample days as the supervisor's Team tab, so both show the same figures. Earnings = approved pieces
 // × the rate saved on each entry (BR-01, BR-02). A day not worked is listed with present: false.
-export function tailorDays(tailorId, now, days = 7) {
+export function tailorDays(tailorId, now, days = 7, jobs = JOB_ORDERS) {
   const who = ROSTER.find((r) => r.id === tailorId);
   const out = [];
   for (let n = 1; n <= days; n++) {
     const date = atHour(now, 0) - n * DAY_MS;
-    const day = who ? pastSampleDay(who, date) : null;
-    // A day before the tailor's sample history (sample only) is simply not worked.
+    const day = who ? pastSampleDay(who, date, jobsOnDay(n, jobs)) : null;
     if (!day?.present) { out.push({ daysAgo: n, date, present: false }); continue; }
     const lines = day.slots.flatMap((sl) => sl.lines);
     out.push({
-      daysAgo: n, date, present: true, billNo: billForDaysAgo(n), ...tailorTotals(day), workingMs: workingMs(day),
+      daysAgo: n, date, present: true, bills: [...new Set(lines.map((l) => lineBill(l, jobs)))], ...tailorTotals(day), workingMs: workingMs(day),
       earningsPaise: lines.reduce((a, l) => a + (l.approved ?? 0) * l.ratePaise, 0),
     });
   }
@@ -251,6 +254,7 @@ export const companies = (jobs = JOB_ORDERS) => [...new Set(jobs.map((j) => j.co
 const EARLIER = {
   2481: { approved: { i1: 5080, i2: 1765, i3: 3330 }, ready: { i1: 4200, i2: 1500, i3: 3000 },
     dispatches: [{ id: 'DS-2481-1', daysAgo: 2, items: { i1: 2000, i2: 800, i3: 1500 }, receivedBy: 'Ravi (Sample Textiles)' }] },
+  2490: { approved: { q1: 4180, q2: 3400 }, ready: { q1: 2000, q2: 1500 }, dispatches: [] },
   2476: { approved: { p1: 8000, p2: 6000 }, ready: { p1: 8000, p2: 6000 },
     dispatches: [
       { id: 'DS-2476-1', daysAgo: 9, items: { p1: 4000, p2: 3000 }, receivedBy: 'Kumar (Sample Home Linen)' },
@@ -263,8 +267,10 @@ export const emptyHandover = () => ({ ready: [], dispatches: [] });
 // The flow for one job order, item by item: arrival → stitching → to complete → ready → dispatched.
 export function handoverFlow(job, floor, now, handover = emptyHandover()) {
   const early = EARLIER[job.billNo] ?? { approved: {}, ready: {}, dispatches: [] };
-  const today = (itemId, key) => (job.active ? floor.reduce((a, t) => a + t.slots.flatMap((s) => s.lines)
-    .filter((l) => l.itemId === itemId).reduce((x, l) => x + (key === 'qty' ? l.qty : l[key] ?? 0), 0), 0) : 0);
+  // Today's entry lines for this order's items (item ids are unique per order; lines also carry the bill).
+  // Counted for any order that is or was active (its stitching may have finished today).
+  const today = (itemId, key) => (!job.queued ? floor.reduce((a, t) => a + t.slots.flatMap((s) => s.lines)
+    .filter((l) => l.itemId === itemId && (!l.billNo || l.billNo === job.billNo)).reduce((x, l) => x + (key === 'qty' ? Number(l.qty) : l[key] ?? 0), 0), 0) : 0);
   const mine = (list) => list.filter((r) => r.billNo === job.billNo && r.at <= now);
   const dispatches = [
     ...early.dispatches.map((d) => ({ ...d, billNo: job.billNo, at: atHour(now, 0) - d.daysAgo * DAY_MS + 16 * HOUR_MS, sample: true })),
@@ -275,7 +281,7 @@ export function handoverFlow(job, floor, now, handover = emptyHandover()) {
   const damages = mine(handover.damages ?? []);
   const items = job.items.map((it) => {
     const stitched = job.active ? (earlierEntered(job)[it.id] ?? 0) + today(it.id, 'qty')
-      : job.queued ? 0 : (early.approved[it.id] ?? earlierEntered(job)[it.id] ?? 0);
+      : job.queued ? 0 : (early.approved[it.id] ?? earlierEntered(job)[it.id] ?? 0) + today(it.id, 'qty');
     const approved = (early.approved[it.id] ?? 0) + today(it.id, 'approved');
     const ready = (early.ready[it.id] ?? 0) + readyRecords.reduce((a, r) => a + (r.items[it.id] ?? 0), 0);
     const dispatched = dispatches.reduce((a, d) => a + (d.items[it.id] ?? 0), 0);

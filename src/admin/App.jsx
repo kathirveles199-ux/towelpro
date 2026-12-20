@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, emptyOverlay, movesFor } from '../supervisor/floor.js';
-import { withStatus, emptyHandover } from '../supervisor/stage2.js';
+import { withStatus, jobsOnDay, emptyHandover } from '../supervisor/stage2.js';
 import { clockNow } from '../tailor/state.js';
 import { formatTime } from '../tailor/rules.js';
 import { TAILOR_KEY, SUPERVISOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
@@ -107,14 +107,16 @@ export default function App() {
   };
 
   const admin = adminData(store);
-  const job = admin.activeJob;
-  const jobs = withStatus(admin.jobs, admin.activeBill);
+  // Several orders active at once (20 Dec 2026).
+  const active = admin.activeJobs;
+  const jobs = withStatus(admin.jobs, admin.activeBills);
+  const jobsOn = (n) => (n === 0 ? active : jobsOnDay(n, admin.jobs));
   const now = clockNow(tailorState?.clock ?? null, realNow);
   const overlay = { ...emptyOverlay(), ...sv };
   const handover = sv.handover ?? emptyHandover();
-  const floor = useMemo(() => buildFloor(now, overlay, tailorState, job),
+  const floor = useMemo(() => buildFloor(now, overlay, tailorState, active),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv, tailorState, job, store.settings]);
+    [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings]);
   const alerts = openAlerts(floor);
   const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [] }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,7 +173,7 @@ export default function App() {
         <Brand className="sv-brand ad-brand" />
         <div className="tp-who">
           <strong>{tr('admin')}</strong>
-          <span>{tr('bill')} {job.billNo} · {formatTime(now)}</span>
+          <span>{active.length > 2 ? tr('nOrders', { n: active.length }) : active.length ? `${tr('bill')} ${active.map((j) => j.billNo).join(', ')}` : '—'} · {formatTime(now)}</span>
         </div>
         <ShiftInfo tr={tr} lang={session.lang} now={now} />
         <button className="tp-ghost sv-bell" onClick={() => setTab('dashboard')} aria-label={`${tr('alerts')}: ${alerts.length}`}>
@@ -205,11 +207,11 @@ export default function App() {
           <h1 className="ad-title">{tr(`tab_${tab}`)}</h1>
           {tab === 'dashboard' && (
             <>
-              <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setTab('attendance') }} job={job} people={peopleNow}
+              <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setTab('attendance') }} jobs={active} people={peopleNow}
                 extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} />} />
             </>
           )}
-          {tab === 'floor' && <FloorHistory {...shared} job={job} />}
+          {tab === 'floor' && <FloorHistory {...shared} jobsOn={jobsOn} />}
           {tab === 'jobs' && <JobOrders {...shared} onToast={setToast} />}
           {tab === 'machines' && <AdminMachines {...shared} />}
           {tab === 'delivery' && <>
@@ -219,7 +221,7 @@ export default function App() {
           {tab === 'employees' && <Employees {...shared} />}
           {tab === 'inventory' && <AdminInventory ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
           {tab === 'settings' && <AdminSettings ctx={ctx} store={store} save={save} now={now} by={session.adminId} />}
-          {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} job={job} />}
+          {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} jobsOn={jobsOn} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}
           <SoundPicker lang={session.lang} />
           <p className="tp-muted sv-note">{tr('sampleNote')}</p>
@@ -230,6 +232,7 @@ export default function App() {
         <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode} jobs={admin.jobs}
           onApprove={(entries) => actions.approve(openTailor, entries)} onClose={() => setOpenId(null)}
           moves={movesFor(overlay, openTailor.id, now)} nameOf={nameOf}
+          activeJobs={active} onAssign={(b) => actions.assignOrder(openTailor, b)}
           onChangeMachine={brokenMachines.has(openTailor.machine) && openTailor.status === 'repair' ? () => setPickFor(openTailor.id) : null} />
       )}
       {pickTailor && (

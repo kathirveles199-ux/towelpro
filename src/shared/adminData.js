@@ -1,9 +1,9 @@
 // Data the ADMIN owns and every mode reads: job orders (with items and rates per stitch size),
-// which job order is active (the whole floor works one at a time, BR-06), consumable prices,
-// and the staff list. Demo: kept in this browser under ADMIN_KEY and shared live between pages;
+// which job orders are active (several at once since 20 Dec 2026, see orders.js) and the staff list. Demo: kept in this browser under ADMIN_KEY and shared live between pages;
 // in production it comes from the server.
 import { useEffect, useState } from 'react';
 import { readJSON, subscribe } from './bus.js';
+import { activeJobs } from './orders.js';
 
 export const ADMIN_KEY = 'towelpro.admin.demo.v1';
 
@@ -40,27 +40,37 @@ export const SAMPLE_JOB_ORDERS = [
       { id: 'q1', name: 'Item 1', towelType: 'Bath towel', dimensions: '30 × 60 in', quantity: 10000, colours: ['White', 'Beige'] },
       { id: 'q2', name: 'Item 2', towelType: 'Hand towel', dimensions: '16 × 24 in', quantity: 8000, colours: ['White', 'Beige'] },
     ],
-    createdAt: Date.parse('2026-12-16T16:20:00'),
+    createdAt: Date.parse('2026-12-16T16:20:00'), activatedAt: Date.parse('2026-12-18T09:00:00'),
+  },
+  {
+    billNo: '2493', company: 'Sample Hotel Supplies', received: '2026-12-19', receivedTime: '11:45', receivedBy: 'Owner',
+    deadline: '2027-01-08', stitchRates: [{ stitch: '1/4', ratePaise: 30 }, { stitch: '1/2', ratePaise: 80 }, { stitch: '3/4', ratePaise: 100 }],
+    items: [
+      { id: 'r1', name: 'Item 1', towelType: 'Bath towel', dimensions: '27 × 54 in', quantity: 5000, colours: ['White'] },
+      { id: 'r2', name: 'Item 2', towelType: 'Face towel', dimensions: '12 × 12 in', quantity: 7000, colours: ['White'] },
+    ],
+    createdAt: Date.parse('2026-12-19T12:00:00'),
   },
 ];
-export const SAMPLE_ACTIVE_BILL = '2481';
+// Several orders run at once (client's decision 20 Dec 2026). 2493 waits in the queue.
+export const SAMPLE_ACTIVE_BILLS = ['2481', '2490'];
 
 // Prices the admin sets (A-06), in paise.
 // Default consumable prices for calculations without stock data (tests); the apps use Inventory prices.
 export const SAMPLE_PRICES = { thread: 32000 /* per kg */, needle: 800 /* each */, oil: 1500 /* per top-up */ };
 
 // Pieces the floor stitched on earlier days, per item, for the sample orders (from the server in production).
-export const EARLIER_ENTERED = { 2481: { i1: 5200, i2: 1800, i3: 3400 } };
+export const EARLIER_ENTERED = { 2481: { i1: 5200, i2: 1800, i3: 3400 }, 2490: { q1: 4300, q2: 3500 } };
 
 // ---------- reading ----------
 export function adminData(raw = null) {
   const jobs = raw?.jobOrders?.length ? raw.jobOrders : SAMPLE_JOB_ORDERS;
-  const activeBill = raw?.activeBill ?? SAMPLE_ACTIVE_BILL;
-  const activeJob = jobs.find((j) => j.billNo === activeBill) ?? jobs[0];
+  // Saved before 20 Dec: one `activeBill`; now a list.
+  const activeBills = raw?.activeBills ?? (raw?.activeBill ? [raw.activeBill] : SAMPLE_ACTIVE_BILLS);
   return {
     jobs,
-    activeBill,
-    activeJob,
+    activeBills,
+    activeJobs: activeJobs(jobs, activeBills),
     employees: raw?.employees ?? [],
   };
 }

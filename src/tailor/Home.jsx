@@ -12,7 +12,8 @@ import SlotTimeline from './SlotTimeline.jsx';
 // 1. Production panel: hours to enter, the running hour with its timer, pause and repair, and today's hour timeline.
 // 2. Machine & alerts: open repair or needle requests, machine change, maintenance logging.
 // 3. Today's total with the rate per piece.
-export default function Home({ ctx, state, now, dispatch, job, onOpenSheet }) {
+// job = the order the supervisor put this tailor on (or null); jobs = all orders, to describe entries.
+export default function Home({ ctx, state, now, dispatch, job, jobs = [], onOpenSheet }) {
   const { tr } = ctx;
   const { shift, alerts } = state;
 
@@ -64,7 +65,7 @@ export default function Home({ ctx, state, now, dispatch, job, onOpenSheet }) {
             </div>
           </div>
         )}
-        <SlotTimeline ctx={ctx} shift={shift} now={now} job={job} />
+        <SlotTimeline ctx={ctx} shift={shift} now={now} jobs={jobs} />
       </section>
 
       <MachineAlerts ctx={ctx} state={state} running={!!slot} dispatch={dispatch} />
@@ -226,9 +227,10 @@ export function Totals({ ctx, totals }) {
 
 function Rates({ ctx, job, inline = false }) {
   const { tr, lang } = ctx;
+  if (!job) return <p className="tm-note">{tr('noOrderYet')}</p>;
   return (
     <div className={inline ? 'tm-rates is-inline' : 'tm-rates'}>
-      <h3 className={inline ? 'tm-sub' : 'tm-h'}>{tr('ratesTitle')}</h3>
+      <h3 className={inline ? 'tm-sub' : 'tm-h'}>{tr('ratesTitle')}{ctx.multiOrder && <small className="tm-rates-bill"> · {tr('bill')} {job.billNo}</small>}</h3>
       <ul>
         {job.stitchRates.map((r) => (
           <li key={r.stitch}><span>{stitchLabel(r.stitch, lang)}</span><b>{formatRate(r.ratePaise, lang)}</b></li>

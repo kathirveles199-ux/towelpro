@@ -66,7 +66,7 @@ export default function Team({ ctx, floor, now, jobs = JOB_ORDERS }) {
                       <tbody>
                         {r.perDay.map((d) => (
                           <tr key={d.daysAgo}>
-                            <td>{day(d.date)}</td><td>{d.billNo}</td><td>{fmt(d.submitted)}</td><td className="ok">{fmt(d.approved)}</td><td className={d.returned ? 'bad' : ''}>{fmt(d.returned)}</td>
+                            <td>{day(d.date)}</td><td>{d.bills.join(', ')}</td><td>{fmt(d.submitted)}</td><td className="ok">{fmt(d.approved)}</td><td className={d.returned ? 'bad' : ''}>{fmt(d.returned)}</td>
                           </tr>
                         ))}
                       </tbody>

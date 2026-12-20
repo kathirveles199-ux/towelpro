@@ -66,7 +66,8 @@ Across **different** phones and tablets this needs the backend (each mode will r
 
 
 ## Link with admin mode (demo only)
-- The active job order and all job orders come from the admin; consumable prices come from Inventory. When the admin presses **Make active**, the header, dashboard and handover switch to the new bill without a reload.
+- Job orders and which are active come from the admin; consumable prices come from Inventory. Several orders can be active at once (20 Dec 2026): the dashboard has a progress card per active order, and **Make active** or **Stitching finished** on the owner's side shows here without a reload.
+- **Assigning tailors to orders (20 Dec):** tap a tailor on the floor → **Job order** → choose an active order. It applies from now and is pre-selected on that tailor's entry screen. Floor cards show each tailor's bill; chips filter the floor by order (only that order's pieces are counted).
 - The handover list shows each order as Active, Queued, Stitching done or Complete.
 - The owner can do everything the supervisor can. Both pages write to the same floor record and take in each other's changes live; the history shows who did what (S01 or A01).
 - Cancelled orders are not listed. Material cost uses the Inventory price in force on each entry's day.
@@ -123,7 +124,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 | `src/shared/bus.js` | The demo link between the two modes (browser storage). Replaced by the API later. |
 
 ## How it was tested
-- `npm test`: 100 tests pass (tailor, supervisor, admin, machine change, sounds, stage 2, inventory, history periods, last month). Re-run after the Inventory–Machines link and the 15-day Team period (19 Dec); the walkthroughs below pass again.
+- `npm test`: 107 tests pass (tailor, supervisor, admin, machine change, sounds, stage 2, inventory, history periods, last month, parallel orders). Re-run after the Inventory–Machines link and the 15-day Team period (19 Dec); the walkthroughs below pass again.
 - 19 Dec, history periods at 390px English and 320px Tamil: Team shows Today / 7 / 15 days; Geetha (M07) 2,467 approved in 7 days and 5,734 in 15. Tailor T07's My work shows Last 7 days: 7 days worked, 2,869 approved, 82 returned, ₹2,052.10, each day matching Team; above it, November 2026 earnings ₹8,768.10 (30 days, 12,246 approved, 350 returned). No errors, no sideways scrolling.
 - Stage 2 walkthrough at 390px English, 320px Tamil and 1280px laptop: marked a repair fixed with ₹450.50 and a note (a 3-decimal amount was refused); the cost showed on the machine row; added 2 needles (25 was refused); corrected it to 3 and the correction showed who, when and the original 2; filtered the team by bill 2476 and opened a tailor's day-by-day table; marked 300 pieces ready (empty and too-many were refused); recorded a dispatch of 500 to Ravi (missing name was refused); the earlier bill showed complete; everything stayed after a page reload. No console errors, no sideways scrolling of the page (the item table scrolls inside its box on phones).
 - Two pages in one browser: the tailor entered pieces and raised a repair; the supervisor saw it live, approved 158 of 160 with 2 returned and marked the repair fixed; the tailor's screen updated and the repair pause ended. No console errors.

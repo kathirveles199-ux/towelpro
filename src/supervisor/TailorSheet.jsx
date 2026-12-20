@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { X, Minus, Plus, ArrowLeftRight } from 'lucide-react';
 import { pendingLines, tailorTotals, validateReturn } from './floor.js';
 import { findItem } from '../shared/adminData.js';
+import { lineBill } from '../shared/orders.js';
 import { slotLabel, stitchLabel, formatTime } from '../tailor/rules.js';
 
 // One tailor's day, and the batch-approval form (S-06, BR-08, BR-09).
 // The supervisor ticks the bundles they have physically counted and enters returns per line.
-export default function TailorSheet({ ctx, tailor, jobs = [], approveMode, onApprove, onClose, moves = [], nameOf = (id) => id, onChangeMachine = null, readOnly = false }) {
+// activeJobs / onAssign: the active orders and assigning this tailor to one (parallel orders, 20 Dec 2026).
+export default function TailorSheet({ ctx, tailor, jobs = [], approveMode, onApprove, onClose, moves = [], nameOf = (id) => id, onChangeMachine = null, readOnly = false, activeJobs = [], onAssign = null }) {
   const { tr, lang } = ctx;
   const pending = useMemo(() => pendingLines(tailor), [tailor]);
   const [mode, setMode] = useState(approveMode && pending.length ? 'approve' : 'day');
@@ -23,7 +25,8 @@ export default function TailorSheet({ ctx, tailor, jobs = [], approveMode, onApp
 
   const describe = (l) => {
     const item = findItem(jobs, l.itemId);
-    return `${item ? `${item.towelType} · ${item.dimensions}` : l.itemId} · ${stitchLabel(l.stitch, lang)} · ${l.colour}`;
+    const bill = lineBill(l, jobs);
+    return `${bill ? `${tr('bill')} ${bill} · ` : ''}${item ? `${item.towelType} · ${item.dimensions}` : l.itemId} · ${stitchLabel(l.stitch, lang)} · ${l.colour}`;
   };
   const selected = pending.filter((l) => rows[l.id]?.on);
   const approveCount = selected.reduce((a, l) => a + l.qty - (Number(rows[l.id].returned) || 0), 0);
@@ -53,6 +56,15 @@ export default function TailorSheet({ ctx, tailor, jobs = [], approveMode, onApp
         <p className="tp-muted">
           {tr(`status_${tailor.status}`)} · {tr('submitted')} {tot.submitted} · {tr('approved')} {tot.approved} · {tr('returned')} {tot.returned}
         </p>
+        {onAssign && !readOnly && activeJobs.length > 0 ? (
+          <label className="sv-assign">{tr('assignOrder')}
+            <select value={tailor.billNo ?? ''} onChange={(e) => e.target.value && onAssign(e.target.value)}>
+              {!tailor.billNo && <option value="">{tr('noOrder')}</option>}
+              {activeJobs.map((j) => <option key={j.billNo} value={j.billNo}>{tr('bill')} {j.billNo} · {j.company}</option>)}
+            </select>
+            <small className="tp-muted">{tr('assignHelp')}</small>
+          </label>
+        ) : tailor.billNo && <p className="tp-muted sv-small">{tr('onOrder', { b: tailor.billNo })}</p>}
         {onChangeMachine && (
           <button type="button" className="tp-outline sv-change" onClick={onChangeMachine}>
             <ArrowLeftRight size={18} aria-hidden="true" /> {tr('changeMachine')}

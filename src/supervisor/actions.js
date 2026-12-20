@@ -4,12 +4,13 @@ import { approveBatch, fixAlert, changeMachine, emptyOverlay } from './floor.js'
 import { addConsumable, editConsumable, recordReady, recordDispatch, recordCount, recordDamage, emptyHandover } from './stage2.js';
 import { addPartChanges } from '../shared/parts.js';
 import { addStockIn, stockItems } from '../shared/stock.js';
+import { assignOrder } from '../shared/orders.js';
 import { liveStore } from '../shared/settings.js';
 import { play } from '../shared/sounds.js';
 import { setAttendance } from '../shared/attendance.js';
 
 // The parts of the supervisor record that are shared floor data (not one person's settings).
-export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance', 'partChanges', 'stockIns'];
+export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance', 'partChanges', 'stockIns', 'assignments'];
 export const pickOverlay = (s) => Object.fromEntries(OVERLAY_KEYS.filter((k) => s?.[k] !== undefined).map((k) => [k, s[k]]));
 
 // update(fn): fn gets the current floor record and returns the parts that change.
@@ -38,6 +39,12 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       toast(tr('partsSaved', { m: machine }));
     },
     // "Received now": a part bought on the spot, recorded into stock before fitting it (client's decision 19 Dec).
+    // Parallel orders (20 Dec 2026): put a tailor on an active job order, from now.
+    assignOrder: (tailor, billNo) => {
+      update((s) => ({ assignments: assignOrder(s, tailor.id, billNo, now, by).assignments }));
+      play('saved');
+      toast(tr('assignedToast', { name: tailor.name, b: billNo }));
+    },
     receiveStock: (form, machine = null) => {
       update((s) => ({ stockIns: addStockIn(s, form, stockItems(liveStore()), now, by, machine).stockIns }));
       play('saved');

@@ -77,6 +77,11 @@
 
 /* Job order */
 .sv-job-head { margin: 0 0 10px; color: var(--muted); }
+.sv-job-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.sv-job-list > li + li { border-top: 1px solid var(--line); padding-top: 14px; }
+.sv-job-tailors { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--wash); color: var(--ink); font-size: 13px; font-weight: 600; }
+.sv-count-plain { background: var(--line); color: var(--ink); }
+@media (min-width: 1000px) { .sv-job-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } .sv-job-list > li + li { border-top: 0; padding-top: 0; } }
 .sv-job-head b { color: var(--ink); }
 .sv-progress { height: 12px; border-radius: 99px; background: var(--wash); overflow: hidden; }
 .sv-progress span { display: block; height: 100%; background: var(--indigo); }
@@ -375,3 +380,10 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-items td small { display: block; font-size: 11px; }
 .sv-checkedby { display: grid; gap: 5px; font-weight: 600; margin-top: 10px; }
 .sv-checkedby input { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; font-size: 16px; }
+
+/* Assign a tailor to a job order (parallel orders, 20 Dec 2026) */
+.sv-assign { display: grid; gap: 4px; margin: 4px 0 10px; font-weight: 600; font-size: 14px; }
+.sv-assign select { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); font-size: 16px; max-width: 100%; }
+.sv-assign small { font-weight: 400; font-size: 13px; }
+.sv-card-bill { margin: -6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sv-bill-chips { margin-top: 8px; }

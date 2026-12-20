@@ -10,6 +10,7 @@ import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand from '../shared/Brand.jsx';
 import { tailorById } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
+import { billAt } from '../shared/orders.js';
 import SignIn from './SignIn.jsx';
 import Home from './Home.jsx';
 import MyWork from './MyWork.jsx';
@@ -26,9 +27,15 @@ export default function App() {
   const now = clockNow(clock, realNow);
   const dispatch = (a) => rawDispatch({ now: clockNow(clock), ...a });
   const tailor = tailorById(state.tailorId);
-  // The active job order (bill, items, rates) comes from the admin and updates live.
-  const job = useAdminData().activeJob;
-  const ctx = useMemo(() => ({ lang, tr: (k, v) => t(lang, k, v) }), [lang]);
+  // Job orders come from the admin and update live. Several can be active at once (20 Dec 2026); the
+  // supervisor assigns this tailor to one (pre-selected on entry), and the tailor can pick another.
+  const admin = useAdminData();
+  const active = admin.activeJobs;
+  const [assignments, setAssignments] = useState(() => readJSON(SUPERVISOR_KEY)?.assignments ?? []);
+  const myBill = tailor ? billAt(tailor, now, assignments, active) : null;
+  const job = active.find((j) => j.billNo === myBill) ?? null;
+  const multi = active.length > 1;
+  const ctx = useMemo(() => ({ lang, tr: (k, v) => t(lang, k, v), multiOrder: multi }), [lang, multi]);
   const { tr } = ctx;
 
   useEffect(() => { saveState(state); }, [state]);
@@ -50,6 +57,7 @@ export default function App() {
       const home = tailorById(me?.tailorId);
       const machine = home ? machineAt(home.id, home.machine, todaysMoves(sup.moves, at), at) : null;
       rawDispatch({ type: 'APPLY_SUPERVISOR', overlay: sup, machine, homeMachine: home?.machine, now: at });
+      setAssignments(sup.assignments ?? []);
     };
     apply(readJSON(SUPERVISOR_KEY));
     return subscribe(SUPERVISOR_KEY, apply);
@@ -94,7 +102,7 @@ export default function App() {
           <Brand className="tm-brand" />
           <div className="tm-who">
             <strong>{tailor.name} <span className="tm-emp" aria-label={`${tr('idLabel')} ${tailor.id}`}>{tailor.id}</span></strong>
-            <span>{tr('machine')} <b>{state.machine ?? tailor.machine}</b> · {tr('bill')} <b>{job.billNo}</b></span>
+            <span>{tr('machine')} <b>{state.machine ?? tailor.machine}</b> · {tr('bill')} <b>{job ? job.billNo : '—'}</b></span>
           </div>
           <div className="tm-now">
             <b>{formatTime(now)}{clock && <i className="tm-demo" title={tr('demoTime')}>demo</i>}</b>
@@ -113,9 +121,9 @@ export default function App() {
 
       <main className="tp-main tm-main">
         {tab === 'home'
-          ? <Home ctx={ctx} state={state} now={now} dispatch={dispatch} job={job}
+          ? <Home ctx={ctx} state={state} now={now} dispatch={dispatch} job={job} jobs={admin.jobs}
               onOpenSheet={() => setSheetOpen(true)} />
-          : <MyWork ctx={ctx} state={state} now={now} job={job} onOpenSheet={() => setSheetOpen(true)} />}
+          : <MyWork ctx={ctx} state={state} now={now} job={job} active={active} jobs={admin.jobs} onOpenSheet={() => setSheetOpen(true)} />}
         <SoundPicker lang={lang} />
         <DemoPanel ctx={ctx} state={state} dispatch={rawDispatch} now={now} />
       </main>
@@ -130,7 +138,7 @@ export default function App() {
       </nav>
 
       {sheetOpen && oldestDue && (
-        <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} job={job} allSlots={shift.slots}
+        <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} jobs={active} myBill={myBill} allSlots={shift.slots}
           remaining={due.length - 1} ending={shift.ending}
           onSubmit={(lines) => { dispatch({ type: 'SUBMIT_SLOT', slotId: oldestDue.id, lines }); if (due.length <= 1) setSheetOpen(false); }}
           onClose={() => setSheetOpen(false)} />

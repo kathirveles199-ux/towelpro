@@ -1,3 +1,4 @@
+import { assignOrder } from '../shared/orders.js';
 import { describe, it, expect } from 'vitest';
 import {
   emptyStore, rupeesToPaise, blankJob, validateJobOrder, createJobOrder, makeActive, jobStatus,
@@ -52,28 +53,49 @@ describe('job orders', () => {
   it('a new order waits in the queue, with rates in paise and item ids', () => {
     const s = createJobOrder(store, goodJob(), NOW, 'A01');
     const j = s.jobOrders.at(-1);
-    expect(s.activeBill).toBe('2481');
-    expect(jobStatus(j, s.activeBill)).toBe('queued');
+    expect(s.activeBills).toEqual(['2481', '2490']);
+    expect(jobStatus(j, s.activeBills)).toBe('queued');
     expect(j.stitchRates).toEqual([{ stitch: '1/4', ratePaise: 30 }, { stitch: '1/2', ratePaise: 85 }, { stitch: '3/4', ratePaise: 110 }]);
     expect(j.items[0]).toMatchObject({ id: '2501-1', colours: ['White', 'Navy'], quantity: 4000 });
     expect(s.log.at(-1)).toMatchObject({ action: 'createJob', by: 'A01' });
     expect(() => createJobOrder(store, { ...goodJob(), company: '' }, NOW, 'A01')).toThrow();
   });
-  it('Make active switches the floor; the old order stops stitching but stays for dispatch', () => {
+  it('Make active adds the order alongside the others (parallel orders, 20 Dec 2026)', () => {
     const s = makeActive(createJobOrder(store, goodJob(), NOW, 'A01'), '2501', NOW + 1000, 'A01');
-    expect(s.activeBill).toBe('2501');
-    const old = s.jobOrders.find((j) => j.billNo === '2481');
-    expect(old.stitchingEndedAt).toBe(NOW + 1000);
-    expect(jobStatus(old, s.activeBill)).toBe('stitchingDone');
-    expect(jobStatus(old, s.activeBill, true)).toBe('complete');
+    expect(s.activeBills).toEqual(['2481', '2490', '2501']);
+    expect(s.jobOrders.find((j) => j.billNo === '2481').stitchingEndedAt).toBeUndefined(); // others carry on
+    expect(jobStatus(s.jobOrders.find((j) => j.billNo === '2501'), s.activeBills)).toBe('active');
     expect(() => makeActive(s, '2501', NOW, 'A01')).toThrow();
     expect(() => makeActive(s, 'nope', NOW, 'A01')).toThrow();
-    // Every mode reads the same store: the floor now uses the new order's items and rates.
+    // Every mode reads the same store: three orders on the floor. Nobody moves by itself: until the
+    // supervisor assigns tailors to 2501 there are no pieces on it; then that tailor's lines carry 2501.
     const shared = adminData(s);
-    const floor = buildFloor(NOW, emptyOverlay(), null, shared.activeJob);
-    const lines = floor.flatMap((t) => t.slots.flatMap((sl) => sl.lines));
-    expect(lines.length).toBeGreaterThan(0);
-    expect(lines.every((l) => l.itemId === '2501-1' && [30, 85, 110].includes(l.ratePaise))).toBe(true);
+    expect(shared.activeJobs.map((j) => j.billNo)).toEqual(['2481', '2490', '2501']);
+    const bills = (ov) => new Set(buildFloor(NOW, ov, null, shared.activeJobs).flatMap((t) => t.slots.flatMap((sl) => sl.lines)).map((l) => l.billNo));
+    expect(bills(emptyOverlay())).toEqual(new Set(['2481', '2490']));
+    const ov = assignOrder(emptyOverlay(), 'T05', '2501', NOW - 12 * 3600000, 'S01');
+    expect(bills(ov)).toEqual(new Set(['2481', '2490', '2501']));
+    const lines = buildFloor(NOW, ov, null, shared.activeJobs).flatMap((t) => t.slots.flatMap((sl) => sl.lines));
+    const l = lines.find((x) => x.billNo === '2501');
+    expect(l.itemId).toBe('2501-1');
+    expect([30, 85, 110]).toContain(l.ratePaise);
+  });
+  it('Finish stitching takes an order off the floor; it stays for dispatch and can be reopened', async () => {
+    const { finishStitching } = await import('./rules.js');
+    const s = finishStitching(store, '2481', NOW, 'A01');
+    expect(s.activeBills).toEqual(['2490']);
+    const old = s.jobOrders.find((j) => j.billNo === '2481');
+    expect(old.stitchingEndedAt).toBe(NOW);
+    expect(jobStatus(old, s.activeBills)).toBe('stitchingDone');
+    expect(jobStatus(old, s.activeBills, true)).toBe('complete');
+    expect(() => finishStitching(s, '2481', NOW, 'A01')).toThrow();
+    const r = makeActive(s, '2481', NOW + 1, 'A01'); // reopened
+    expect(r.activeBills).toEqual(['2490', '2481']);
+    expect(r.jobOrders.find((j) => j.billNo === '2481')).toMatchObject({ reopenedBy: 'A01', activatedAt: old.activatedAt });
+    expect(r.log.at(-1).action).toBe('reopenStitching');
+    // Saved before 20 Dec with one activeBill: still read correctly.
+    const legacy = { ...store, activeBill: '2481' }; delete legacy.activeBills;
+    expect(adminData(legacy).activeBills).toEqual(['2481']);
   });
 });
 
@@ -136,11 +158,11 @@ describe('editing a queued job order', () => {
   it('can change a queued order but not the active one', async () => {
     const { jobToDraft, updateQueuedJob } = await import('./rules.js');
     const s0 = emptyStore();
-    const queued = s0.jobOrders.find((j) => j.billNo === '2490');
+    const queued = s0.jobOrders.find((j) => j.billNo === '2493');
     const draft = jobToDraft(queued);
-    expect(validateJobOrder(draft, s0.jobOrders.filter((j) => j.billNo !== '2490'))).toEqual({});
-    const s = updateQueuedJob(s0, '2490', { ...draft, deadline: '2027-01-15', items: [...draft.items, { name: 'Hand towel', towelType: 'Terry', dimensions: '40 x 60 cm', colours: 'Grey', quantity: '900' }] }, NOW, 'A01');
-    const j = s.jobOrders.find((x) => x.billNo === '2490');
+    expect(validateJobOrder(draft, s0.jobOrders.filter((j) => j.billNo !== '2493'))).toEqual({});
+    const s = updateQueuedJob(s0, '2493', { ...draft, deadline: '2027-01-15', items: [...draft.items, { name: 'Hand towel', towelType: 'Terry', dimensions: '40 x 60 cm', colours: 'Grey', quantity: '900' }] }, NOW, 'A01');
+    const j = s.jobOrders.find((x) => x.billNo === '2493');
     expect(j.deadline).toBe('2027-01-15');
     expect(j.items).toHaveLength(draft.items.length + 1);
     expect(j.stitchRates.map((r) => r.ratePaise)).toEqual(queued.stitchRates.map((r) => r.ratePaise));
@@ -164,19 +186,18 @@ describe('earlier days', () => {
 });
 
 describe('made active by mistake (move back, cancel, restore)', () => {
-  it('moves the order back to the queue and makes the one it replaced active again', async () => {
+  it('moves an active order back to the queue; the others stay active', async () => {
     const { moveBackToQueue, canMoveBack } = await import('./rules.js');
     const s1 = makeActive(createJobOrder(emptyStore(), goodJob(), NOW, 'A01'), '2501', NOW + 1000, 'S01');
     expect(canMoveBack(s1, '2501')).toBe(true);
-    expect(canMoveBack(s1, '2481')).toBe(false);
+    expect(canMoveBack(s1, '2481')).toBe(true); // any active order made active by mistake
+    expect(canMoveBack(s1, '2493')).toBe(false); // queued
     const s2 = moveBackToQueue(s1, '2501', NOW + 5000, 'A01');
-    expect(s2.activeBill).toBe('2481');
+    expect(s2.activeBills).toEqual(['2481', '2490']); // the other active orders are not affected
     const back = s2.jobOrders.find((j) => j.billNo === '2501');
-    const prev = s2.jobOrders.find((j) => j.billNo === '2481');
-    expect(jobStatus(back, s2.activeBill)).toBe('queued');
+    expect(jobStatus(back, s2.activeBills)).toBe('queued');
     expect(back.activeSpells).toEqual([{ from: NOW + 1000, to: NOW + 5000, by: 'S01' }]);
-    expect(prev.stitchingEndedAt).toBeUndefined();
-    expect(s2.log.at(-1)).toMatchObject({ action: 'moveBack', billNo: '2501', activeAgain: '2481', by: 'A01' });
+    expect(s2.log.at(-1)).toMatchObject({ action: 'moveBack', billNo: '2501', by: 'A01' });
     expect(() => moveBackToQueue(s2, '2501', NOW, 'A01')).toThrow();
   });
   it('a moved-back order keeps its item ids when edited, and its items cannot be removed', async () => {
@@ -194,12 +215,12 @@ describe('made active by mistake (move back, cancel, restore)', () => {
     const { cancelJob, restoreJob } = await import('./rules.js');
     const s0 = emptyStore();
     expect(() => cancelJob(s0, '2481', '', NOW, 'A01')).toThrow(); // the active order cannot be cancelled
-    const s = cancelJob(s0, '2490', 'Customer withdrew', NOW, 'A01');
-    const j = s.jobOrders.find((x) => x.billNo === '2490');
-    expect(jobStatus(j, s.activeBill)).toBe('cancelled');
+    const s = cancelJob(s0, '2493', 'Customer withdrew', NOW, 'A01');
+    const j = s.jobOrders.find((x) => x.billNo === '2493');
+    expect(jobStatus(j, s.activeBills)).toBe('cancelled');
     expect(j).toMatchObject({ cancelledBy: 'A01', cancelReason: 'Customer withdrew' });
-    expect(() => makeActive(s, '2490', NOW, 'A01')).toThrow();
-    expect(jobStatus(restoreJob(s, '2490', NOW, 'A01').jobOrders.find((x) => x.billNo === '2490'), '2481')).toBe('queued');
+    expect(() => makeActive(s, '2493', NOW, 'A01')).toThrow();
+    expect(jobStatus(restoreJob(s, '2493', NOW, 'A01').jobOrders.find((x) => x.billNo === '2493'), ['2481', '2490'])).toBe('queued');
   });
 });
 

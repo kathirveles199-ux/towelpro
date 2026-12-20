@@ -36,14 +36,15 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 ### Job orders (A-03 to A-05)
 | Screen / behaviour | Rules |
 |---|---|
-| List of all job orders with status: **Active** (the floor is on it), **Queued** (waiting), **Stitching done** (was active; packing and dispatch carry on), **Complete** (all dispatched). Filter by status | A-05, BR-06, BR-11 |
+| List of all job orders with status: **Active** (being stitched; several can be active at once since 20 Dec), **Queued** (waiting), **Stitching done** (was active; packing and dispatch carry on), **Complete** (all dispatched). Filter by status | A-05, BR-06, BR-11 |
 | **Create job order**: bill number, company, date received, time received (optional), received by, deadline | A-03 |
 | **Rate per stitch size** (¼, ½, ¾ inch) on the order, in rupees with up to 2 decimals; used for every item in the order | A-04, BR-02, T-13 |
 | One or more **items**: item name or number (optional), towel type, dimensions, colours (comma separated), quantity | A-04 |
 | Checks: bill number required, unique (whatever the letter case), letters, numbers, `/` and `-` only; deadline on or after the date received; rates above zero and at most ₹10 a piece; quantities whole numbers; at least one item. Every problem is shown next to its field and the cursor goes to the first one | A-03, A-04 |
 | A new order **waits in the queue** (client's choice). It can still be edited while queued; the bill number stays fixed | BR-06 |
-| **Make active** (client's choice) asks for confirmation, then the whole floor switches to that order. The previous order becomes "Stitching done" | BR-06 |
-| **Move back to queue** (client's decision, for an order made active by mistake): the order returns to the queue and the order it replaced becomes active again. Pieces already entered on it stay recorded at their rates. The card shows when it was active. Its existing items cannot be removed when it is edited later, and their IDs never change, so entries still point to the right item | BR-06, BR-02 |
+| **Make active** asks for confirmation, then the order joins the floor **alongside** the orders already active (client's decision 20 Dec: orders run in parallel, no limit). Nobody moves by itself: the supervisor assigns tailors to it | Replaces BR-06's one order at a time |
+| **Stitching finished** (new, 20 Dec): an active order leaves the floor; tailors can no longer enter pieces on it and its tailors go back to their usual order until the supervisor assigns them. Packing and dispatch carry on. **Reopen stitching** brings it back if needed. Each active order shows how many tailors are on it now | Needed now that a new order no longer replaces the old one |
+| **Move back to queue** (client's decision, for an order made active by mistake): the order returns to the queue; the other active orders carry on. Pieces already entered on it stay recorded at their rates. The card shows when it was active. Its existing items cannot be removed when it is edited later, and their IDs never change, so entries still point to the right item | BR-06, BR-02 |
 | **Cancel order** (queued orders only), with an optional reason. It stays in the list marked **Cancelled**, so the record is kept; it cannot be made active and does not appear in the supervisor's lists. **Restore to queue** undoes a cancellation | BR-13 |
 | **Details**: the production flow arrival → stitched → completed (approved) → remaining → ready for delivery → dispatched, overall and per item, plus the rates | A-05, S-13 |
 
@@ -135,8 +136,9 @@ Effects in the other modes (demo, same browser):
 - Supervisors now have a monthly salary like helpers; Create employee asks for it.
 
 ## How "Make active" reaches the other screens
-The admin's data (job orders, active order, prices, new employees) is saved in one place that the tailor and supervisor screens read.
-- When the admin makes an order active, the supervisor's header, dashboard and handover switch to it straight away, and a tailor's entry form offers the new order's items and rates.
+The admin's data (job orders, which orders are active, new employees) is saved in one place that the tailor and supervisor screens read.
+- When the admin makes an order active, it appears straight away on the supervisor's header, dashboard (a progress card per active order) and handover, and in the tailor's entry form as one more order to choose.
+- When the supervisor assigns a tailor to an order, that tailor's header, rates and entry form switch to it.
 - When the owner records stock received, the supervisor's and owner's material cost use the new price from that day.
 - A part bought on the spot and entered at a machine (Received now) appears in the owner's Inventory straight away.
 - The admin's approvals, fixes, machine changes, consumables and dispatches go into the same floor record as the supervisor's. Each page takes in the other's changes live, so neither overwrites the other.
@@ -182,6 +184,25 @@ Changes to shared files:
 - `src/supervisor/Floor.jsx` and `TailorSheet.jsx` gained a read-only switch, used only for earlier days in the admin's floor history.
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
+
+## Parallel job orders (client's decisions, 20 Dec 2026)
+The owner is taking more customers, so stitching is no longer one order at a time.
+- **Several orders active at once, no limit.** Make active adds an order; Stitching finished takes one off the floor; Move back to queue undoes a mistaken Make active. Other active orders are never affected.
+- **The supervisor (or owner) assigns each tailor to an order**, from the tailor's pop-up on the floor ("Job order"). It applies from that moment: earlier hours keep their order. The assigned order is pre-selected on the tailor's entry screen, and the tailor can pick another active order if told to.
+- **One hour can mix orders.** Every entry line carries its bill number, its item and the rate of its own order.
+- **Tailor rates stay per job order**, saved on each line as before (BR-02).
+- **Where it shows:** the supervisor's dashboard has a progress card per active order (ordered, stitched so far, balance, tailors on it); the floor cards show each tailor's bill, with a filter by order; the Team tab's bill filter counts only that order's pieces; handover counts each order's pieces separately; the tailor's header, rates and My work show their order, with the other active orders listed.
+- **Sample data:** 2481 and 2490 are active (M01–M10 on 2481, M11–M20 on 2490); 2493 waits in the queue. Making 2493 active moves nobody: Tailors on it: 0 until the supervisor assigns someone.
+
+## How parallel orders were tested (20 Dec)
+- `npm test`: 107 tests pass. New: parallel orders (6 tests: active list, default split, assignments from the time they are made, the floor and progress per order, handover and team per order, lines saved before 20 Dec), Finish stitching and reopen, Make active alongside, Move back without touching the others. The old "Make active switches the floor" test was replaced.
+- Walkthrough at 1366px and 390px English and 320px Tamil, owner, supervisor and tailor pages open together, demo clock at 3:30 pm:
+  - owner: 2481 and 2490 active with 10 tailors each; 2493 made active ("joins the floor alongside … (2490, 2481)"); the dashboard showed three order cards, 2493 with 0 tailors;
+  - supervisor: header "3 orders active"; floor chips All orders / 2481 / 2490; Geetha (M07) assigned to 2493 from her pop-up ("Geetha is now on bill 2493"), her card then showed Bill 2493; filtering on 2490 showed its 10 tailors and only their pieces;
+  - tailor T07: header and rates showed Bill 2493; the hour sheet offered the three orders with 2493 pre-selected ("your order"); one hour saved with 30 pieces on 2493 and 12 on 2481; the hour pop-up listed both lines with their bills; My work showed 2493 and "Also active: 2481, 2490";
+  - supervisor: Count & approve listed "Bill 2493 · …" and "Bill 2481 · …"; Team filtered to 2493 showed Geetha with 30; the 2493 card showed 1 tailor and 30 stitched;
+  - owner: Stitching finished on 2493 → "Reopen stitching" offered; Geetha went back to 2481;
+  - no errors, no sideways scrolling at any size.
 
 ## How the Inventory–Machines link was tested (19 Dec)
 - `npm test`: 97 tests pass. The two tests for the old price table were removed with it; four new ones cover inventory prices by day, the stock check (including two lines of the same part and a part never received), Received now, and the parts/labour split.
@@ -265,11 +286,19 @@ Changes to shared files:
 - A damaged piece does not change the tailor's earnings; a deduction rule is the owner's decision.
 - Photos are kept in the browser in the demo; on the server they will be stored with the employee record.
 - In the demo the PIN is kept in the browser. In the finished app the server will store it scrambled (hashed) so nobody, including the admin, can read it.
-- After **Make active**, the sample tailors show the new order's items for the whole day, including hours before the switch. Real entries keep the order they were made on.
+- Sample history: earlier days use a fixed pattern (2476 until 5 days ago, then 2481, with 2490 alongside for the last 2 days), not the real activation dates. Real entries keep the order they were made on.
+- Assignments are kept in the shared floor record of this browser; with the backend they are server records with who and when.
+- A tailor's order changes from the moment of the assignment; an hour already running keeps the order the tailor chooses on entry.
 - Helpers' and supervisors' present days are sample figures until the supervisor's attendance marking (S-16) and the Attendance tab (stage 2) exist.
 - Employees cannot be edited or deactivated yet. An active order cannot be edited directly; move it back to the queue first. Job orders are never deleted, only cancelled, so the record is kept.
 - In the demo, sample tailors' pieces follow whichever order is active, so moving an order back also moves the sample pieces. Real entries keep the order they were made on.
 - The employee period filter is Today, 7 or 30 days. A full calendar picker comes with the Attendance tab (A-11).
+
+## Client decisions (20 Dec 2026, parallel job orders)
+1. Several job orders can be active at the same time; no limit.
+2. The supervisor assigns each tailor to an order; the tailor can switch to another active order when entering pieces.
+3. One hour slot can mix orders; each line carries its order.
+4. Tailor rates stay per job order.
 
 ## Client decisions (19 Dec 2026, Inventory and Machines)
 1. A part fitted to a machine is costed from the Inventory price; it can be changed if that purchase cost differently.
