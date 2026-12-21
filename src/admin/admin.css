@@ -1,6 +1,6 @@
 /* Admin (owner) mode. Built on the tailor and supervisor styles; only admin additions live here.
-   Mostly used on the office PC, so the 10 sections sit in a side menu on wide screens
-   and become a scrolling strip under the header on phones and tablets. */
+   The 10 sections sit in a side menu: always shown on wide screens (1024px and up); on phones and
+   tablets it slides in from the left when the Menu button is pressed (client's request 21 Dec 2026). */
 
 .ad-app { padding-bottom: 0; }
 .ad-app .tp-top { padding: 10px 16px; }
@@ -306,3 +306,21 @@
 @media (max-width: 560px) { .ad-fields3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ad-fields3 > label:first-child { grid-column: 1 / -1; } }
 .ad-shift.is-compact .sv-sheet-actions { justify-content: flex-start; }
 .ad-shift-row > .tp-link { justify-self: start; }
+
+/* ---------- Side menu on phones and tablets (below 1024px) ---------- */
+.ad-menu-btn { display: none; }
+.ad-nav-head { display: none; }
+@media (max-width: 1023.98px) {
+  .ad-menu-btn { display: inline-flex; color: #fff; margin-right: 2px; flex: none; }
+  .ad-nav { position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; width: min(300px, 86vw); height: 100dvh; border-bottom: 0; border-right: 1px solid var(--line);
+    background: var(--paper); overflow-y: auto; transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; box-shadow: 0 0 40px rgba(16, 39, 71, .25); }
+  .ad-nav.is-open { transform: none; visibility: visible; transition: transform .22s ease; }
+  .ad-nav-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 4px 18px; font-weight: 700; font-size: 17px; }
+  .ad-nav ul { flex-direction: column; overflow: visible; padding: 6px 10px 20px; gap: 2px; }
+  .ad-nav li:nth-child(5) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .ad-nav button { width: 100%; min-height: 48px; }
+  .ad-nav button.on::after { left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; }
+  .ad-nav small { margin-left: auto; }
+  .ad-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(16, 39, 71, .45); }
+}
+@media (prefers-reduced-motion: reduce) { .ad-nav { transition: none !important; } }

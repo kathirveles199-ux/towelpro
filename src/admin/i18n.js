@@ -6,7 +6,9 @@ const A = {
   signInTitle: ['Owner / admin sign-in', 'உரிமையாளர் / நிர்வாகி உள்நுழைவு'],
   demoHint: ['Demo account: A01 / 2580', 'டெமோ கணக்கு: A01 / 2580'],
   admin: ['Admin', 'நிர்வாகி'],
-  menu: ['Admin sections', 'நிர்வாகப் பிரிவுகள்'],
+  menu: ['Menu', 'பட்டியல்'],
+  openMenu: ['Open menu', 'பட்டியலைத் திற'],
+  closeMenu: ['Close menu', 'பட்டியலை மூடு'],
   stage2: ['Stage 2', 'நிலை 2'],
   pendingTag: ['Waiting', 'காத்திருக்கிறது'],
 

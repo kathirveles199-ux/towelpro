@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutDashboard, Factory, ClipboardList, Cog, Package, Truck, Users, CalendarClock, BarChart3, Settings,
   LogOut, Languages, Bell, Clock,
+  Menu as MenuIcon, X as CloseIcon,
 } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, emptyOverlay, movesFor } from '../supervisor/floor.js';
@@ -56,6 +57,16 @@ export default function App() {
   const [sv, setSv] = useState(() => readJSON(SUPERVISOR_KEY, {}));
   const [tailorState, setTailorState] = useState(() => readJSON(TAILOR_KEY));
   const [realNow, setRealNow] = useState(Date.now());
+  // Phones and tablets: the sections open as a side menu from the Menu button (client's request 21 Dec 2026).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuWasOpen = useRef(false);
+  useEffect(() => {
+    // Focus moves into the menu when it opens and back to the Menu button when it closes; the page behind does not scroll.
+    if (menuOpen) document.querySelector('.ad-nav button.on, .ad-nav li button')?.focus();
+    else if (menuWasOpen.current) document.querySelector('.ad-menu-btn')?.focus();
+    menuWasOpen.current = menuOpen;
+    document.body.style.overflow = menuOpen ? 'hidden' : '';
+  }, [menuOpen]);
   const [tab, setTab] = useState(() => (location.hash.slice(1) && TABS.some((x) => x.id === location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard'));
   const [openId, setOpenId] = useState(null);
   const [approveMode, setApproveMode] = useState(false);
@@ -167,6 +178,9 @@ export default function App() {
   return (
     <div className="tp-app sv-app ad-app">
       <header className="tp-top ad-top" ref={topRef}>
+        <button className="tp-ghost tp-icon ad-menu-btn" onClick={() => setMenuOpen(true)} aria-label={tr('openMenu')} aria-expanded={menuOpen} aria-controls="ad-nav">
+          <MenuIcon size={22} aria-hidden="true" />
+        </button>
         <Brand className="sv-brand ad-brand" />
         <div className="tp-who">
           <strong>{tr('admin')}</strong>
@@ -185,11 +199,17 @@ export default function App() {
       </header>
 
       <div className="ad-body">
-        <nav className="ad-nav" aria-label={tr('menu')}>
+        {menuOpen && <div className="ad-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+        <nav id="ad-nav" className={`ad-nav${menuOpen ? ' is-open' : ''}`} aria-label={tr('menu')}
+          onKeyDown={(e) => { if (e.key === 'Escape') setMenuOpen(false); }}>
+          <div className="ad-nav-head">
+            <span>{tr('menu')}</span>
+            <button className="tp-ghost tp-icon" onClick={() => setMenuOpen(false)} aria-label={tr('closeMenu')}><CloseIcon size={20} aria-hidden="true" /></button>
+          </div>
           <ul>
             {TABS.map(({ id, Icon, later }) => (
               <li key={id}>
-                <button className={`${tab === id ? 'on' : ''}${later ? ' is-later' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+                <button className={`${tab === id ? 'on' : ''}${later ? ' is-later' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); setMenuOpen(false); }}>
                   <Icon size={19} aria-hidden="true" />
                   <span>{tr(`tab_${id}`)}</span>
                   {later && <small>{later === 'wait' ? tr('pendingTag') : tr('stage2')}</small>}
