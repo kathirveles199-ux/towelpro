@@ -13,7 +13,7 @@ export default function AdminAttendance({ ctx, now, floor, overlay, tailorState,
   const [month, setMonth] = useState(() => { const d = new Date(now); return { y: d.getFullYear(), m: d.getMonth() }; });
   const [picked, setPicked] = useState(today);
   const corrections = overlay.attendance ?? {};
-  const rowsFor = (day) => attendanceDay(day, { now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections, moves: overlay.moves ?? [] });
+  const rowsFor = (day) => attendanceDay(day, { now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections, moves: overlay.moves ?? [], staffShifts: overlay.staffShifts ?? {} });
 
   // Present count for every day of the month up to today.
   const days = useMemo(() => {
@@ -26,10 +26,10 @@ export default function AdminAttendance({ ctx, now, floor, overlay, tailorState,
       return { t, present: rows.filter((r) => r.present).length, total: rows.length, unmarked: rows.filter((r) => r.unmarked).length };
     }).map((d, i) => ({ ...d, col: i === 0 ? ((first.getDay() + 6) % 7) + 1 : undefined }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month.y, month.m, today, floor, corrections]);
+  }, [month.y, month.m, today, floor, corrections, overlay.staffShifts]);
   const rows = useMemo(() => rowsFor(picked),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [picked, floor, corrections, tailorState]);
+    [picked, floor, corrections, tailorState, overlay.staffShifts]);
 
   const monthName = new Date(month.y, month.m, 1).toLocaleDateString(loc, { month: 'long', year: 'numeric' });
   const isThisMonth = month.y === new Date(now).getFullYear() && month.m === new Date(now).getMonth();

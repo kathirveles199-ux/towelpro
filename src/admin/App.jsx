@@ -143,9 +143,9 @@ export default function App() {
   const bellCount = alerts.length + pinReqs.length;
   // Owner recovery code (21 Dec 2026): remind until a working one is in the safe.
   const recState = recoveryState(readJSON(OWNER_KEY, {}), session.adminId);
-  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [] }),
+  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {} }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [floor, sv.attendance]);
+    [floor, sv.attendance, sv.staffShifts]);
   const peopleNow = { present: todayAtt.filter((r) => r.present).length, total: todayAtt.length };
   const lowStock = useMemo(() => stockSummary(store, overlay, floor, now).filter((r) => r.low).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps

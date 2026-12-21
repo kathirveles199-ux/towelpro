@@ -10,7 +10,7 @@ import { play } from '../shared/sounds.js';
 import { setAttendance } from '../shared/attendance.js';
 
 // The parts of the supervisor record that are shared floor data (not one person's settings).
-export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance', 'partChanges', 'stockIns', 'assignments'];
+export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance', 'partChanges', 'stockIns', 'assignments', 'staffShifts'];
 export const pickOverlay = (s) => Object.fromEntries(OVERLAY_KEYS.filter((k) => s?.[k] !== undefined).map((k) => [k, s[k]]));
 
 // update(fn): fn gets the current floor record and returns the parts that change.

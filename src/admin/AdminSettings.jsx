@@ -7,6 +7,8 @@ import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn, shiftList, shiftHours } from '../shared/settings.js';
 import { formatRupees } from '../tailor/rules.js';
 import { pinProblem } from '../shared/pin.js';
+import { payOf } from './rules.js';
+import { payText } from './Employees.jsx';
 import { afterPinReset } from '../shared/session.js';
 import {
   addListValue, removeListValue, validateListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn,
@@ -187,7 +189,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
       <div className="ad-table-wrap">
         <table className="ad-table">
           <thead><tr><th scope="col">{tr('name')}</th><th scope="col">{tr('role')}</th><th scope="col">{tr('phone')}</th><th scope="col">{tr('machineCol')}</th>{shifts.length > 1 && <th scope="col">{tr('shiftCol')}</th>}
-            <th scope="col" className="num">{tr('salary')}</th><th scope="col">{tr('pinState')}</th><th scope="col"><span className="sr-only">{tr('edit')}</span></th></tr></thead>
+            <th scope="col" className="num">{tr('payCol')}</th><th scope="col">{tr('pinState')}</th><th scope="col"><span className="sr-only">{tr('edit')}</span></th></tr></thead>
           <tbody>
             {all.map((p) => (
               <tr key={p.id} className={p.active ? '' : 'is-off'}>
@@ -196,7 +198,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
                 <td>{p.phone ?? '—'}</td>
                 <td>{p.role === 'tailor' ? (team.find((t) => t.id === p.id)?.machine ?? '—') : ''}</td>
                 {shifts.length > 1 && <td>{shiftName(p)}</td>}
-                <td className="num">{p.role !== 'tailor' && p.salaryPaise ? formatRupees(p.salaryPaise, lang) : '—'}</td>
+                <td className="num">{p.role === 'tailor' ? '—' : payText(tr, (x) => formatRupees(x, lang), payOf(p))}</td>
                 <td>{p.pin ? tr('pinSet') : tr('pinNone')}</td>
                 <td className="ad-pactions">
                   <button className="tp-link" onClick={() => setEdit(p)} aria-label={`${tr('edit')}: ${p.name}`}><Pencil size={14} aria-hidden="true" /> {tr('edit')}</button>
@@ -228,7 +230,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
 function EditPerson({ ctx, p, shifts = [], onClose, onSave }) {
   const { tr } = ctx;
   const today = new Date().toISOString().slice(0, 10);
-  const [f, setF] = useState({ name: p.name, phone: p.phone ?? '', salary: p.salaryPaise ? String(p.salaryPaise / 100) : '', joinedOn: p.joinedOn ?? '', designation: p.designation ?? '', photo: p.photo ?? '', shiftId: p.shiftId ?? 'D', today });
+  const [f, setF] = useState({ name: p.name, phone: p.phone ?? '', salary: payOf(p)?.paise ? String(payOf(p).paise / 100) : '', joinedOn: p.joinedOn ?? '', designation: p.designation ?? '', photo: p.photo ?? '', shiftId: p.shiftId ?? 'D', today });
   const [errors, setErrors] = useState({});
   const submit = () => { const e = validateUserEdit(p, f); setErrors(e); if (!Object.keys(e).length) onSave(f); };
   const err = (k) => errors[k] && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
@@ -248,7 +250,7 @@ function EditPerson({ ctx, p, shifts = [], onClose, onSave }) {
           </label>
         )}
         <label>{tr('phone')} <small>({tr('optional')})</small><input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/[^\d+\s-]/g, '') })} aria-invalid={!!errors.phone} />{err('phone')}</label>
-        {p.role !== 'tailor' && <label>{tr('salary')}<span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.salary} /></span>{err('salary')}</label>}
+        {p.role !== 'tailor' && <label>{tr(p.role === 'helper' ? 'payDaily' : 'payMonthly')}<span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.salary} /></span>{err('salary')}</label>}
         <div className="sv-sheet-actions">
           <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
           <button type="submit" className="tp-primary">{tr('saveChanges')}</button>
