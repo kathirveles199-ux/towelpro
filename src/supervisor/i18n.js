@@ -47,7 +47,7 @@ const T = {
   ordered: ['Ordered', 'ஆர்டர்'],
   stitchedSoFar: ['Stitched so far', 'இதுவரை தைத்தவை'],
   balance: ['Balance', 'மீதம்'],
-  allDay: ['All day', 'முழு நாள்'],
+  allDay: ['Whole shift', 'முழு ஷிப்ட்'],
   status_working: ['Working', 'வேலையில்'],
   status_break: ['On break', 'இடைவேளை'],
   status_repair: ['Repair', 'பழுது'],

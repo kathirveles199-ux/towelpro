@@ -192,6 +192,7 @@ Work may run at night or as long overtime, so the day is no longer fixed at 9 am
 - **A shift can cross midnight.** Its pieces, attendance and earnings belong to **the date it started**: a 9 pm Monday – 6 am Tuesday shift is Monday's.
 - **Overtime** is added hour by hour after the shift, as before, and is possible until **2 hours before the same shift starts again** (about 22 hours after the start). A tailor may also start up to 2 hours early; they join the first hour.
 - **Hour labels** read "9–10 am", "11–12 am", "9–10 pm", "11–12 pm" (the hour's own am/pm) in the tailor's hour boxes and under the chart; chips read "11 am–12 pm".
+- **Owner's Production floor** (today and earlier days) has the same shift chips; on an earlier day it opens on the first shift (Day) with every hour selectable, and Night shows the night that started on that date. The first hour chip reads "Whole shift".
 - **Supervisor:** the floor and the pieces-by-hour chart get **shift chips** (Day / Night …), showing the running shift unless another is chosen; the hour chips follow that shift (9–10 pm … 5–6 am). The header names the running shift.
 - **Attendance:** each person's in/out, total and overtime follow their own shift; a correction for a night shift accepts an out time the next morning (e.g. in 21:00, out 06:00).
 

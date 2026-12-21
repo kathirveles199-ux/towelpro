@@ -50,7 +50,7 @@ export default function FloorHistory({ ctx, floor, now, actions, jobs, jobsOn, a
   // key: reset the hour filter when the day changes.
   return (
     <>
-      <Floor key={back} ctx={ctx} floor={shown} now={back === 0 ? now : dayStart + 21 * HOUR_MS} actions={dayActions} readOnly={back > 0} head={head} />
+      <Floor key={back} ctx={ctx} floor={shown} now={now} day={back > 0 ? dayStart : null} actions={dayActions} readOnly={back > 0} head={head} />
       {back > 0 && open && (
         <TailorSheet ctx={ctx} tailor={open} approveMode={false} readOnly jobs={admin.jobs} onApprove={() => {}} onClose={() => setOpenId(null)}
           moves={[]} nameOf={(id) => shown.find((x) => x.id === id)?.name ?? id} onChangeMachine={null} />

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { tailorTotals } from './floor.js';
-import { shiftList, shiftAt, currentShift } from '../shared/settings.js';
+import { shiftList, shiftAt, shiftOnDay, currentShift } from '../shared/settings.js';
 import { hourRange, HOUR_MS } from '../tailor/rules.js';
 import ShiftChips from './ShiftChips.jsx';
 
 // Production floor (S-04 to S-07): every machine with its pieces, and batch approval.
-export default function Floor({ ctx, floor, now, actions, readOnly = false, head = null }) {
+export default function Floor({ ctx, floor, now, actions, readOnly = false, head = null, day = null }) {
   const { tr, lang } = ctx;
   const [hour, setHour] = useState(null);
   const [bill, setBill] = useState(''); // '' = all orders (several can be active since 20 Dec 2026)
@@ -14,8 +14,9 @@ export default function Floor({ ctx, floor, now, actions, readOnly = false, head
   // Named shifts (20 Dec 2026): the floor shows one shift at a time, the running one unless chosen.
   const shifts = shiftList();
   const [sid, setSid] = useState(null);
-  const shiftId = sid && shifts.some((x) => x.id === sid) ? sid : currentShift(now).id;
-  const occ = shiftAt(now, shiftId);
+  // `day` (owner's earlier days): the shift that started on that date, every hour selectable.
+  const shiftId = sid && shifts.some((x) => x.id === sid) ? sid : day != null ? shifts[0].id : currentShift(now).id;
+  const occ = day != null ? shiftOnDay(day, shiftId) : shiftAt(now, shiftId);
   const hours = [];
   for (let at = occ.start; at < occ.end; at += HOUR_MS) hours.push({ h: new Date(at).getHours(), at });
   const onShift = (x) => shifts.length < 2 || (x.shiftId ?? 'D') === shiftId;
@@ -39,7 +40,7 @@ export default function Floor({ ctx, floor, now, actions, readOnly = false, head
         <div className="sv-chips" role="group" aria-label={tr('piecesByHour')}>
           <button className={hour == null ? 'on' : ''} aria-pressed={hour == null} onClick={() => setHour(null)}>{tr('allDay')}</button>
           {hours.map(({ h, at }) => (
-            <button key={at} className={hour === h ? 'on' : ''} aria-pressed={hour === h} disabled={at > now}
+            <button key={at} className={hour === h ? 'on' : ''} aria-pressed={hour === h} disabled={day == null && at > now}
               onClick={() => setHour(h)}>{hourRange(h)}</button>
           ))}
         </div>
