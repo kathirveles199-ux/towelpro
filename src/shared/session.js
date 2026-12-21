@@ -4,6 +4,7 @@
 import { readJSON, writeJSON, TAILOR_KEY, SUPERVISOR_KEY } from './bus.js';
 import { signInCheck, people } from './settings.js';
 import { SIGNIN_TRIES_KEY, PIN_REQUESTS_KEY, lockOf, withFail, withoutTries, withRequest, withDecision } from './pin.js';
+import { OWNER_KEY, useRecovery } from './ownerRecovery.js';
 
 export const ADMIN_SESSION_KEY = 'towelpro.admin.session.v1';
 export const START_LANG_KEY = 'towelpro.lang.v1';
@@ -18,7 +19,9 @@ export const MODE_PAGE = { admin: 'admin.html', supervisor: 'supervisor.html', t
 export function signInAny(rawId, pin) {
   const id = String(rawId ?? '').trim().toUpperCase();
   if (!id || !pin) return { error: 'wrongPin' };
-  const a = ADMINS.find((x) => x.id === id && x.pin === pin);
+  // The owner's PIN: the one set with the recovery code, else the sample one.
+  const ownerPins = readJSON(OWNER_KEY, {})?.pins ?? {};
+  const a = ADMINS.find((x) => x.id === id && (ownerPins[x.id] ?? x.pin) === pin);
   if (a) return { role: 'admin', id: a.id, name: a.name };
   for (const role of ['supervisor', 'tailor']) {
     const r = signInCheck(role, id, pin);
@@ -57,6 +60,29 @@ export function askPinReset(rawId, now = Date.now()) {
     writeJSON(PIN_REQUESTS_KEY, withRequest(readJSON(PIN_REQUESTS_KEY, []), id, now));
   }
   return 'sent';
+}
+
+// The owner forgot the PIN: the one-time recovery code from the office safe sets a new one.
+// Wrong codes count separately from wrong PINs ('<ID>:code'), 5 wrong → 15-minute lock.
+// Returns 'done' or { error: 'locked', until } / { error: 'mismatch' | 'pinFormat' | 'pinWeak' | 'noCode' | 'wrongCode' }.
+export async function recoverOwner(rawId, code, newPin, againPin, now = Date.now()) {
+  const id = String(rawId ?? '').trim().toUpperCase();
+  const key = `${id}:code`;
+  const tries = readJSON(SIGNIN_TRIES_KEY, {});
+  const lock = lockOf(tries, key, now);
+  if (lock.locked) return { error: 'locked', until: lock.until };
+  if (newPin !== againPin) return { error: 'mismatch' };
+  const r = await useRecovery(readJSON(OWNER_KEY, {}), id, code, newPin, now);
+  if (r.error === 'wrongCode' || r.error === 'noCode') {
+    const next = withFail(tries, key, now);
+    writeJSON(SIGNIN_TRIES_KEY, next);
+    const after = lockOf(next, key, now);
+    return after.locked ? { error: 'locked', until: after.until } : { error: r.error };
+  }
+  if (r.error) return r;
+  writeJSON(OWNER_KEY, r.owner);
+  writeJSON(SIGNIN_TRIES_KEY, withoutTries(withoutTries(tries, key), id));
+  return 'done';
 }
 
 // After the owner gives a new PIN: close the request and lift any lock on that ID.

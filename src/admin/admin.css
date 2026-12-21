@@ -332,3 +332,24 @@
 .ad-pinreq li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .ad-pinreq li > span:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .ad-pinreq-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Owner recovery code (21 Dec 2026). */
+.ad-rec-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px;
+  background: #FFF6E5; border: 2px solid var(--tp-amber, #B7791F); font-weight: 600; }
+.ad-rec-remind > span { flex: 1 1 220px; min-width: 0; }
+.ad-rec-state { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; margin: 12px 0; }
+.ad-rec-state svg { flex: none; margin-top: 2px; }
+.ad-rec-state.is-ready { color: var(--tp-ok); }
+.ad-rec-state.is-none, .ad-rec-state.is-used { color: #8A5A00; }
+.ad-rec-code { font: 700 clamp(22px, 7vw, 32px)/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em; text-align: center;
+  padding: 14px 8px; margin: 4px 0 10px; border: 2px dashed var(--line, #ccd); border-radius: 12px; overflow-wrap: anywhere; }
+.tp-print-only { display: none; }
+@media print {
+  body * { visibility: hidden !important; }
+  .tp-print-only, .tp-print-only * { visibility: visible !important; }
+  .tp-print-only { display: block; position: fixed; inset: 0; padding: 24mm 18mm; background: #fff; color: #000; font-size: 13pt; }
+  .tp-print-only h1 { font-size: 18pt; margin: 0 0 4pt; }
+  .tp-print-only h2 { font-size: 14pt; margin: 0 0 16pt; }
+  .tp-print-only .ad-rec-code { font-size: 28pt; border-color: #000; margin: 0 0 14pt; }
+  .tp-print-only ol { padding-left: 18pt; line-height: 1.5; }
+}

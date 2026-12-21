@@ -32,6 +32,7 @@ import AdminAttendance from './AdminAttendance.jsx';
 import AdminSettings, { PinSheet } from './AdminSettings.jsx';
 import { resetPin } from './settingsRules.js';
 import { PIN_REQUESTS_KEY, openRequests } from '../shared/pin.js';
+import { OWNER_KEY, recoveryState } from '../shared/ownerRecovery.js';
 import { afterPinReset, declinePinReset } from '../shared/session.js';
 import { people as allPeople } from '../shared/settings.js';
 import AdminInventory from './AdminInventory.jsx';
@@ -81,6 +82,7 @@ export default function App() {
   // Forgot-PIN requests from the sign-in page (21 Dec 2026): the owner decides.
   const [, setPinTick] = useState(0);
   const [pinFor, setPinFor] = useState(null);
+  const [settingsPart, setSettingsPart] = useState('shift');
   const ctx = useMemo(() => ({ lang: session.lang, tr: (k, v) => t(session.lang, k, v) }), [session.lang]);
   const { tr } = ctx;
   const topRef = useRef(null);
@@ -139,6 +141,8 @@ export default function App() {
   const alerts = openAlerts(floor);
   const pinReqs = openRequests(readJSON(PIN_REQUESTS_KEY, [])).map((r) => ({ ...r, person: allPeople(store).find((p) => p.id === r.id) })).filter((r) => r.person);
   const bellCount = alerts.length + pinReqs.length;
+  // Owner recovery code (21 Dec 2026): remind until a working one is in the safe.
+  const recState = recoveryState(readJSON(OWNER_KEY, {}), session.adminId);
   const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [] }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [floor, sv.attendance]);
@@ -220,7 +224,7 @@ export default function App() {
           <ul>
             {TABS.map(({ id, Icon, later }) => (
               <li key={id}>
-                <button className={`${tab === id ? 'on' : ''}${later ? ' is-later' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); setMenuOpen(false); }}>
+                <button className={`${tab === id ? 'on' : ''}${later ? ' is-later' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); setMenuOpen(false); if (id === 'settings') setSettingsPart('shift'); }}>
                   <Icon size={19} aria-hidden="true" />
                   <span>{tr(`tab_${id}`)}</span>
                   {later && <small>{later === 'wait' ? tr('pendingTag') : tr('stage2')}</small>}
@@ -235,6 +239,12 @@ export default function App() {
           <h1 className="ad-title">{tr(`tab_${tab}`)}</h1>
           {tab === 'dashboard' && (
             <>
+              {recState !== 'ready' && (
+                <p className="ad-rec-remind" role="status">
+                  <KeyRound size={18} aria-hidden="true" /><span>{tr('recRemind')}</span>
+                  <button className="tp-outline" onClick={() => { setSettingsPart('recovery'); setTab('settings'); }}>{tr('recRemindGo')}</button>
+                </p>
+              )}
               {pinReqs.length > 0 && (
                 <section className="tp-section ad-pinreq" aria-labelledby="pinreq-h">
                   <h2 id="pinreq-h"><KeyRound size={18} aria-hidden="true" /> {tr('pinReqTitle')} <span className="sv-badge">{pinReqs.length}</span></h2>
@@ -265,7 +275,7 @@ export default function App() {
           </>}
           {tab === 'employees' && <Employees {...shared} />}
           {tab === 'inventory' && <AdminInventory ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
-          {tab === 'settings' && <AdminSettings ctx={ctx} store={store} save={save} now={now} by={session.adminId} />}
+          {tab === 'settings' && <AdminSettings key={settingsPart} ctx={ctx} store={store} save={save} now={now} by={session.adminId} initialPart={settingsPart} onRecoveryChange={() => setPinTick((n) => n + 1)} />}
           {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} jobsOn={jobsOn} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}
           <SoundPicker lang={session.lang} />
