@@ -100,7 +100,7 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [],
         <ShiftChips ctx={ctx} shifts={shifts} value={shiftId} onChange={setSid} now={now} />
         <ol className="sv-bars" style={{ '--n': hours.length }}>
           {hours.map((h) => (
-            <li key={h.at} className={now >= h.at && now < h.at + 3600000 ? 'is-now' : h.qty === 0 ? 'is-empty' : ''}>
+            <li key={h.at} className={[now >= h.at && now < h.at + 3600000 ? 'is-now' : h.qty === 0 ? 'is-empty' : '', h.ot ? 'is-ot' : ''].join(' ')} title={h.ot ? tr('overtime') : undefined}>
               <span className="sv-bar-val">{h.qty || ''}</span>
               <span className="sv-bar" style={{ height: `${(h.qty / maxH) * 100}%` }} />
               <small>{rangeLines(h.hour)[0]}<span>{rangeLines(h.hour)[1]}</span></small>

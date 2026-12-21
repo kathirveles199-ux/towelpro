@@ -4,7 +4,7 @@ import {
   pendingLines, validateReturn, approveBatch, fixAlert, emptyOverlay, changeMachine, movesFor,
 } from './floor.js';
 import { reducer, initialState } from '../tailor/state.js';
-import { rateFor } from '../tailor/rules.js';
+import { rateFor, atHour } from '../tailor/rules.js';
 import { ACTIVE_JOB_ORDER as job } from '../tailor/sampleData.js';
 
 const at = (h, m = 0) => new Date(2026, 11, 15, h, m).getTime();
@@ -173,5 +173,18 @@ describe('machine change during a repair (swap)', () => {
     const after = buildFloor(at(10, 55), overlay);
     expect(byId(after, 'T09').status).not.toBe('repair');
     expect(byId(after, 'T09').machine).toBe('M04');
+  });
+});
+
+describe('overtime after 6 pm (client decision 21 Dec 2026: no night shift)', () => {
+  it('the chart and hour filter count overtime hours, also past midnight', () => {
+    const d = at(12, 0);
+    const slot = (h, qty, overtime = true) => ({ overtime, startsAt: atHour(d, h), endsAt: atHour(d, h + 1), lines: [{ qty }] });
+    const t = { shiftId: 'D', slots: [slot(17, 50, false), slot(19, 40), slot(24, 25)] }; // 5–6 pm, 7–8 pm, 12–1 am
+    const hours = piecesByHour([t], atHour(d, 26), 'D');
+    expect(hours.filter((h) => !h.ot)).toHaveLength(9);
+    expect(hours.filter((h) => h.ot).map((h) => [h.hour, h.qty])).toEqual([[19, 40], [0, 25]]);
+    expect(tailorTotals(t, { at: atHour(d, 24) }).submitted).toBe(25);
+    expect(tailorTotals(t, 17).submitted).toBe(50);
   });
 });

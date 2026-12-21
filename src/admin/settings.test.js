@@ -102,33 +102,30 @@ describe('shift timings', () => {
   });
 });
 
-describe('named shifts and night shifts (client decisions 20 Dec 2026)', () => {
-  it('Day and Night by default; the owner edits, adds and removes shifts, timings from the next day', async () => {
+describe('shifts (client decisions 20–21 Dec 2026)', () => {
+  it('one Day shift by default (no night shift); the owner can edit it and add one that crosses midnight', async () => {
     const { shiftList, shiftAt, shiftOnDay } = await import('../shared/settings.js');
     const { addShift, removeShift, updateUser } = await import('./settingsRules.js');
     const st = emptyStore();
-    expect(shiftList(st).map((x) => `${x.name} ${x.startHour}-${x.endHour}`)).toEqual(['Day 9-18', 'Night 21-6']);
-    const s1 = setShift(st, { name: 'Night', startHour: 20, endHour: 5 }, NOW, 'A01', 'N');
-    expect(scheduleOn(NOW, s1, 'N')).toEqual({ startHour: 21, endHour: 6 }); // tonight unchanged
-    expect(scheduleOn(NOW + DAY, s1, 'N')).toEqual({ startHour: 20, endHour: 5 });
-    expect(scheduleOn(NOW + DAY, s1, 'D')).toEqual({ startHour: 9, endHour: 18 }); // Day untouched
-    const s2 = addShift(s1, { name: 'Evening', startHour: 14, endHour: 22 }, NOW, 'A01');
-    expect(shiftList(s2).map((x) => x.id)).toEqual(['D', 'N', 'S1']);
-    expect(() => removeShift(s2, 'D', NOW, 'A01')).toThrow(); // tailors on it
-    expect(shiftList(removeShift(s2, 'S1', NOW, 'A01')).map((x) => x.id)).toEqual(['D', 'N']);
-    // A tailor moved to Night: their shift runs into the next morning and belongs to its start date.
-    const s3 = updateUser(s2, 'T03', { name: 'Kavitha', phone: '', joinedOn: '2020-01-01', shiftId: 'N' }, NOW, 'A01');
-    const occ = shiftAt(atHour(NOW + DAY, 2), 'N', s3); // 2 am tomorrow
-    expect(new Date(occ.day).getDate()).toBe(new Date(NOW).getDate()); // tonight's shift, started today
+    expect(shiftList(st).map((x) => `${x.name} ${x.startHour}-${x.endHour}`)).toEqual(['Day 9-18']);
+    expect(shiftOnDay(NOW, 'D', st).otEnd).toBe(atHour(NOW + DAY, 7)); // overtime after 6 pm until 7 am
+    const s0 = setShift(st, { name: 'Day', startHour: 8, endHour: 17 }, NOW, 'A01', 'D');
+    expect(scheduleOn(NOW, s0, 'D')).toEqual({ startHour: 9, endHour: 18 }); // today unchanged
+    expect(scheduleOn(NOW + DAY, s0, 'D')).toEqual({ startHour: 8, endHour: 17 });
+    // If the factory ever runs a second shift, the owner can add one, also across midnight.
+    const s1 = addShift(st, { name: 'Late', startHour: 21, endHour: 6 }, NOW, 'A01');
+    expect(shiftList(s1).map((x) => x.id)).toEqual(['D', 'S1']);
+    expect(() => removeShift(s1, 'D', NOW, 'A01')).toThrow(); // tailors on it
+    const s3 = updateUser(s1, 'T03', { name: 'Kavitha', phone: '', joinedOn: '2020-01-01', shiftId: 'S1' }, NOW, 'A01');
+    const occ = shiftAt(atHour(NOW + DAY, 2), 'S1', s3); // 2 am tomorrow
+    expect(new Date(occ.day).getDate()).toBe(new Date(NOW).getDate()); // started today
     expect(occ.end - occ.start).toBe(9 * 3600000);
-    expect(shiftOnDay(NOW, 'D', s3).otEnd).toBe(atHour(NOW + DAY, 7)); // overtime until 2 h before tomorrow's 9 am
     setLiveStore(s3);
-    const night = buildFloor(atHour(NOW + DAY, 2), emptyOverlay(), null).find((t) => t.id === 'T03');
-    expect(night.shiftId).toBe('N');
-    expect(night.present).toBe(true);
-    expect(new Date(night.startedAt).getHours()).toBeGreaterThanOrEqual(20);
-    expect(night.slots.at(-1).startsAt).toBeGreaterThan(atHour(NOW + DAY, 0)); // past midnight
+    const late = buildFloor(atHour(NOW + DAY, 2), emptyOverlay(), null).find((t) => t.id === 'T03');
+    expect(late.shiftId).toBe('S1');
+    expect(late.slots.at(-1).startsAt).toBeGreaterThan(atHour(NOW + DAY, 0)); // past midnight
     setLiveStore(emptyStore());
+    expect(shiftList(removeShift(s1, 'S1', NOW, 'A01')).map((x) => x.id)).toEqual(['D']);
   });
   it('tailor slots run across midnight; overtime stops 2 h before the next start', async () => {
     const { firstSlotWindow, nextStandardWindow } = await import('../tailor/rules.js');
