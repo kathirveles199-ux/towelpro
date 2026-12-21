@@ -11,6 +11,7 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
   const { tr } = ctx;
   const [open, setOpen] = useState(null);
   const rowRef = useRef(null);
+  const otRef = useRef(null);
   const cells = [];
   const occ = shift.shiftStart != null ? { start: shift.shiftStart, end: shift.shiftEnd } : occurrenceFor(shift.startedAt, shift.schedule ?? scheduleOn(shift.startedAt));
   for (let at = occ.start; at < occ.end; at += HOUR_MS) {
@@ -25,11 +26,11 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
   const selected = cells.find((c) => c.key === open);
   const currentKey = cells.find((c) => c.state === 'current' || c.state === 'paused')?.key;
 
-  // Keep the current hour in view when the strip scrolls sideways (overtime makes it longer).
+  // Keep the current hour in view when a row scrolls sideways (a long overtime row).
   useEffect(() => {
-    const el = rowRef.current?.querySelector('.is-current, .is-paused');
-    if (el && rowRef.current.scrollWidth > rowRef.current.clientWidth) {
-      rowRef.current.scrollLeft = el.offsetLeft - rowRef.current.clientWidth / 2 + el.clientWidth / 2;
+    for (const row of [rowRef.current, otRef.current]) {
+      const el = row?.querySelector('.is-current, .is-paused');
+      if (el && row.scrollWidth > row.clientWidth) row.scrollLeft = el.offsetLeft - row.clientWidth / 2 + el.clientWidth / 2;
     }
   }, [currentKey, cells.length]);
 
@@ -37,11 +38,9 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
   const present = new Set(cells.map((c) => c.state));
   const anyRepair = cells.some((c) => repairHit(c.slot, shift, now));
 
-  return (
-    <div className="tm-tl">
-      <div className="tm-tl-head"><h3 className="tm-sub">{tr('todaysHours')}</h3><small>{tr('tapHour')}</small></div>
-      <ol className="tm-hours-row" ref={rowRef} style={{ '--n': cells.length }}>
-        {cells.map((c) => {
+  const std = cells.filter((c) => !c.ot);
+  const ot = cells.filter((c) => c.ot);
+  const renderCell = (c) => {
           const pieces = c.slot ? c.slot.lines.reduce((s, l) => s + l.qty, 0) : 0;
           const hit = repairHit(c.slot, shift, now);
           const fill = (c.state === 'current' || c.state === 'paused') && c.slot
@@ -49,7 +48,7 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
           const name = `${c.label}${c.ot ? ` (${tr('overtime')})` : ''}: ${stateText[c.state]}${c.state === 'done' ? `, ${pieces} ${tr('pieces')}` : ''}${hit ? `, ${tr('st_repair')}` : ''}`;
           const body = (
             <>
-              <small className="tm-hr">{c.ot ? '+' : ''}{rangeLines(c.hour)[0]}<span>{rangeLines(c.hour)[1]}</span></small>
+              <small className="tm-hr">{rangeLines(c.hour)[0]}<span>{rangeLines(c.hour)[1]}</span></small>
               <span className="tm-hv">
                 {c.state === 'done' && pieces}
                 {c.state === 'missed' && <AlertTriangle size={16} aria-hidden="true" />}
@@ -66,8 +65,23 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
                 : <button className="tm-cell-in" onClick={() => setOpen(c.key)} aria-haspopup="dialog" aria-label={name}>{body}</button>}
             </li>
           );
-        })}
+  };
+
+  return (
+    <div className="tm-tl">
+      <div className="tm-tl-head"><h3 className="tm-sub">{tr('todaysHours')}</h3><small>{tr('tapHour')}</small></div>
+      <ol className="tm-hours-row" ref={rowRef} style={{ '--n': std.length }}>
+        {std.map((c) => renderCell(c))}
       </ol>
+      {/* Overtime after the shift (client's request 21 Dec 2026): its own row below the shift's hours. */}
+      {ot.length > 0 && (
+        <div className="tm-ot">
+          <h4 className="tm-ot-title">{tr('overtime')}</h4>
+          <ol className="tm-hours-row tm-ot-row" ref={otRef} style={{ '--n': std.length }}>
+            {ot.map((c) => renderCell(c))}
+          </ol>
+        </div>
+      )}
       <ul className="tm-legend" aria-hidden="true">
         {['done', 'current', 'paused', 'missed', 'upcoming'].filter((k) => present.has(k) || k === 'done' || k === 'upcoming').map((k) => (
           <li key={k} className={`is-${k}`}><i />{stateText[k]}</li>

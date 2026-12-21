@@ -188,7 +188,7 @@ Changes to shared files:
 ## No night shift: overtime after 6 pm (client's decision, 21 Dec 2026)
 The factory does not run a night shift. Work after the shift is **overtime**, any time until the next morning.
 - There is one shift, **Day 9 am – 6 pm**. "Night" is removed everywhere. The owner can still edit the Day timings (from tomorrow), and could add a second shift later; the shift buttons only appear when there is more than one.
-- Tailors add overtime hour by hour after 6 pm, until 7 am (2 hours before the next 9 am start).
+- Tailors add overtime hour by hour after 6 pm, until 7 am (2 hours before the next 9 am start). On the tailor's screen, overtime hours sit on their own **Overtime** row below the 9–10 am … 5–6 pm boxes, the same box size.
 - Supervisor and owner floor: after the 9–10 am … 5–6 pm buttons, an **Overtime** row lists the hours someone worked (6–7 pm, 7–8 pm, … even past midnight); choosing one shows only that hour's pieces. The first button reads **All hours** (all standard and overtime hours).
 - Pieces-by-hour chart: overtime hours appear after 5–6 pm as **amber bars**.
 - Tested 21 Dec: `npm test` 112 passed (new: overtime hours on the chart and filter, also past midnight; Day-only default). Walkthrough at 1366px, 390px and 320px Tamil: Geetha worked 6–7 pm (20) and 7–8 pm (35) as overtime; the chart showed two amber bars, the floor's Overtime row 6–7 pm and 7–8 pm, and 7–8 pm alone showed 35 submitted. No errors, no sideways scrolling.
