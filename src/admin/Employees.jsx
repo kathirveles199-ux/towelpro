@@ -140,7 +140,7 @@ function EmpCard({ ctx, c, fmt, money, onDetails }) {
         ) : '—'}</dd></div>
         <div className="is-later"><dt>{tr('bonus')}</dt><dd>{tr('laterPhase')}</dd></div>
         <div><dt>{tr('helperSalary')}</dt><dd>{payText(tr, money, c.pay)}</dd></div>
-        <div className="is-strong"><dt>{tr('earnings')}</dt><dd>{earnedText(tr, money, c)}</dd></div>
+        <div className="is-strong"><dt>{tr('earnings')}</dt><dd>{earnedText(tr, money, c)}{c.role === 'helper' && c.wageEarnedPaise != null && <small>{tr('wageNote')}</small>}</dd></div>
         <div><dt>{tr('machinesWorked')}</dt><dd>{c.machines.join(', ') || '—'}</dd></div>
         <div><dt>{tr('repairsInfo')}</dt><dd>{c.repairs.length ? tr('repairsN', { n: c.repairs.length, c: money(repairCost) }) : tr('noRepairs')}</dd></div>
       </dl>

@@ -189,7 +189,9 @@ Changes to shared files:
 - **Supervisors start and end their own shift.** After signing in they see a clock screen with **Start**; Start is their in time and **End shift** their out time, like tailors. Their attendance now comes from this, not from marking.
 - **Nobody corrects their own attendance.** Only the owner corrects a supervisor's record; a supervisor still marks helpers and the other supervisor. *This rule was proposed by the developer; tell us if the client wants supervisors to correct each other too, or not.*
 - **Helpers are paid a daily wage, attendance only.** Create employee and Settings → People ask helpers for a **Daily wage (₹)** (up to ₹5,000) and supervisors for a **Monthly salary (₹)**. The Employees card shows "₹500 / day" and **Earnings = present days × daily wage** (for example "₹2,000 for 4 days"). The supervisor or owner still marks helpers present.
-- Not decided yet: half days, late arrival and overtime pay for helpers. Today a present day earns one full day's wage.
+- **No payroll module in this release** (21 Dec 2026). The card's helper figure is only present days × daily wage, labelled "Overtime and payroll come later".
+- **Helpers are paid for overtime** (client's answer, 21 Dec 2026). The overtime hours are already recorded in Attendance (Overtime column, from the out time the supervisor or owner marks); paying them belongs to the later payroll module.
+- Half days and late arrival: to be decided after the first release. Today a present day counts as one full day.
 - Tested: 7 automatic tests (Start once, End, Start again; attendance in, out and overtime; automatic out time; own attendance refused, owner allowed; wage per role, a month's pay typed as a day's wage refused; earnings = days × wage). Walked through at 1366px, 390px (Tamil) and 320px: Start screen with no tabs, Start, End with confirmation, Start again; the supervisor's own row locked; the owner sees and can correct it; Pavithra's card shows ₹500 / day and ₹2,000 for 4 days.
 
 ## PINs and "Forgot PIN" (client's decisions, 21 Dec 2026)

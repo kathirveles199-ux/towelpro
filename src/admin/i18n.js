@@ -201,6 +201,7 @@ const A = {
   payCol: ['Pay', 'ஊதியம்'],
   perDay: ['{a} / day', '{a} / நாள்'],
   wageEarned: ['{a} for {n} days', '{n} நாட்களுக்கு {a}'],
+  wageNote: ['Days × daily wage only. Overtime and payroll come later.', 'நாட்கள் × தினக்கூலி மட்டும். கூடுதல் நேரம், ஊதியப் பட்டியல் பின்னர்.'],
   wageNotSet: ['Not set', 'அமைக்கப்படவில்லை'],
   notHelper: ['Paid per piece', 'துண்டுக்கு கூலி'],
   earnings: ['Earnings', 'வருமானம்'],
