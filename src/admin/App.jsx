@@ -34,8 +34,7 @@ import { setLiveStore } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
 
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
-const ADMINS = [{ id: 'A01', pin: '2580', name: 'Owner' }];
-const SESSION_KEY = 'towelpro.admin.session.v1';
+import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.js';
 
 // The 10 tabs agreed in the requirements. Stage 1 builds 1–4 and 7.
 const TABS = [
@@ -142,10 +141,8 @@ export default function App() {
     seenAlerts.current = new Set([...(seenAlerts.current ?? []), ...alerts.map((a) => a.id)]);
   }, [alerts.map((a) => a.id).join(), session.adminId]);
 
-  if (!session.adminId) {
-    return <SignIn tr={tr} lang={session.lang} onLang={(lang) => setSession({ ...session, lang })}
-      onSignIn={(adminId) => setSession({ ...session, adminId })} />;
-  }
+  // One sign-in page for everyone (21 Dec 2026): without a session, go back to it.
+  if (!session.adminId) { goToSignIn(); return null; }
 
   // The owner can do everything the supervisor can (client's decision, 18 Dec 2026).
   // Changes go into the shared floor record, signed with the admin's ID.
@@ -263,38 +260,3 @@ function Later({ ctx, tab, kind, Icon }) {
   );
 }
 
-function SignIn({ tr, lang, onLang, onSignIn }) {
-  const [id, setId] = useState('');
-  const [pin, setPin] = useState('');
-  const [error, setError] = useState('');
-  function submit(e) {
-    e.preventDefault();
-    const a = ADMINS.find((x) => x.id === id.trim().toUpperCase() && x.pin === pin);
-    if (!a) { setError(tr('wrongPin')); return; }
-    onSignIn(a.id);
-  }
-  return (
-    <div className="tp-signin">
-      <div className="tp-brand">
-        <BrandMark size={64} onDark={false} />
-        <h1 aria-label="TOWEL PRO"><Wordmark height={22} color="var(--tp-navy)" /></h1>
-        <p>{tr('signInTitle')}</p>
-      </div>
-      <form onSubmit={submit} className="tp-form" noValidate>
-        <label>{tr('employeeId')}
-          <input value={id} onChange={(e) => { setId(e.target.value); setError(''); }} autoCapitalize="characters" autoComplete="username" placeholder="A01" />
-        </label>
-        <label>{tr('pin')}
-          <input value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
-            type="password" inputMode="numeric" autoComplete="current-password" placeholder="••••" />
-        </label>
-        {error && <p className="tp-error" role="alert">{error}</p>}
-        <button className="tp-primary tp-wide" type="submit">{tr('signIn')}</button>
-        <p className="tp-hint">{tr('demoHint')}</p>
-      </form>
-      <button className="tp-link" onClick={() => onLang(lang === 'en' ? 'ta' : 'en')}>
-        {lang === 'en' ? 'தமிழில் காட்டு' : 'Show in English'}
-      </button>
-    </div>
-  );
-}
