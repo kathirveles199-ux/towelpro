@@ -67,6 +67,7 @@ Across **different** phones and tablets this needs the backend (each mode will r
 
 ## Link with admin mode (demo only)
 - Job orders and which are active come from the admin; consumable prices come from Inventory. Several orders can be active at once (20 Dec 2026): the dashboard has a progress card per active order, and **Make active** or **Stitching finished** on the owner's side shows here without a reload.
+- **Shifts (20 Dec):** with more than one shift, the floor and the pieces-by-hour chart have shift chips (Day / Night …). They show the running shift unless another is chosen; the hour chips and bars follow that shift (a night shift 9–10 pm … 5–6 am). The header names the running shift.
 - **Assigning tailors to orders (20 Dec):** tap a tailor on the floor → **Job order** → choose an active order. It applies from now and is pre-selected on that tailor's entry screen. Floor cards show each tailor's bill; chips filter the floor by order (only that order's pieces are counted).
 - The handover list shows each order as Active, Queued, Stitching done or Complete.
 - The owner can do everything the supervisor can. Both pages write to the same floor record and take in each other's changes live; the history shows who did what (S01 or A01).

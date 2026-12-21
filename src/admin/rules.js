@@ -260,7 +260,8 @@ export function costSummary(floor, now, overlay, prices) {
 
 // Admin's view of an earlier day on the floor (A-02, full history): read-only.
 // `jobs` = the orders active that day.
-export const floorOnDay = (dayStart, jobs) => buildFloor(dayStart + 21 * HOUR_MS, pastDayOverlay(dayStart), null, jobs);
+// `now` keeps a night shift that is still running from showing hours that have not happened yet.
+export const floorOnDay = (dayStart, jobs, now = dayStart + 36 * HOUR_MS) => buildFloor(now, pastDayOverlay(dayStart), null, jobs, dayStart);
 
 // A queued order can still be corrected (nothing has been stitched on it yet).
 // The bill number stays the same once saved; item ids are rebuilt from it.

@@ -180,3 +180,22 @@ describe('timeline hour states', () => {
     expect(repairHit(slot('running', 11, 12), shift({ since: t(11, 5), reason: 'repair' }), t(11, 10))).toBe(true);
   });
 });
+
+describe('hour labels and daily maintenance counts (20 Dec 2026)', () => {
+  it('every hour label carries am/pm', async () => {
+    const { hourRange, hourShort } = await import('./rules.js');
+    expect([9, 11, 12, 13, 17].map(hourRange)).toEqual(['9–10 am', '11 am–12 pm', '12–1 pm', '1–2 pm', '5–6 pm']);
+    expect([9, 12, 13, 0].map(hourShort)).toEqual(['9 am', '12 pm', '1 pm', '12 am']);
+    const { rangeLines } = await import('./rules.js');
+    expect([9, 11, 23, 0, 21].map(rangeLines)).toEqual([['9–10', 'am'], ['11–12', 'am'], ['11–12', 'pm'], ['12–1', 'am'], ['9–10', 'pm']]);
+  });
+  it("today's thread, oil and needle logs are added up per kind", async () => {
+    const { maintToday } = await import('./rules.js');
+    const shift = { slots: [
+      { maint: [{ kind: 'thread', amount: 0.25 }, { kind: 'oil', amount: 1 }] },
+      { maint: [{ kind: 'thread', amount: 0.5 }, { kind: 'needle', amount: 1 }, { kind: 'oil', amount: 2 }] },
+    ] };
+    expect(maintToday(shift)).toEqual({ thread: { times: 2, amount: 0.75 }, oil: { times: 2, amount: 3 }, needle: { times: 1, amount: 1 } });
+    expect(maintToday(null).thread).toEqual({ times: 0, amount: 0 });
+  });
+});

@@ -35,6 +35,7 @@ const T = {
   tailorsOn: ['Tailors on it: {n}', 'தையல்காரர்கள்: {n}'],
   order: ['Order', 'ஆர்டர்'],
   allOrders: ['All orders', 'எல்லா ஆர்டர்களும்'],
+  shiftFilter: ['Shift', 'ஷிப்ட்'],
   nOrders: ['{n} orders active', '{n} ஆர்டர்கள் நடப்பில்'],
   onOrder: ['On bill {b}', 'பில் {b}-இல்'],
   noOrder: ['No order', 'ஆர்டர் இல்லை'],

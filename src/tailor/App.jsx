@@ -8,7 +8,7 @@ import { play, tailorEventSounds } from '../shared/sounds.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand from '../shared/Brand.jsx';
-import { tailorById } from '../shared/settings.js';
+import { tailorById, shiftAt, shiftList } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
 import { billAt } from '../shared/orders.js';
 import SignIn from './SignIn.jsx';
@@ -25,7 +25,14 @@ export default function App() {
   const seenDue = useRef(new Set());
   const { lang, shift, clock } = state;
   const now = clockNow(clock, realNow);
-  const dispatch = (a) => rawDispatch({ now: clockNow(clock), ...a });
+  // Starting a shift takes this tailor's own shift (Day, Night …) with the timings in force that day.
+  const dispatch = (a) => {
+    const at = clockNow(clock);
+    if (a.type !== 'START_SHIFT') return rawDispatch({ now: at, ...a });
+    const sid = tailorById(state.tailorId)?.shiftId ?? 'D';
+    const occ = shiftAt(at, sid);
+    return rawDispatch({ now: at, schedule: { startHour: occ.startHour, endHour: occ.endHour }, shiftId: sid, ...a });
+  };
   const tailor = tailorById(state.tailorId);
   // Job orders come from the admin and update live. Several can be active at once (20 Dec 2026); the
   // supervisor assigns this tailor to one (pre-selected on entry), and the tailor can pick another.
@@ -92,6 +99,10 @@ export default function App() {
 
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const hourTxt = (h) => new Date(atHour(now, h)).toLocaleTimeString(loc, { hour: 'numeric', hour12: true });
+  // This tailor's shift (named shifts since 20 Dec 2026): the one started, or the one coming up.
+  const mySid = state.shift?.shiftId ?? tailor?.shiftId ?? 'D';
+  const myShift = shiftList().length > 1 ? shiftList().find((x) => x.id === mySid) : null;
+  const myOcc = state.shift?.schedule && !state.shift.endedAt ? state.shift.schedule : shiftAt(now, mySid);
   const dateTxt = new Date(now).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
 
   return (
@@ -106,7 +117,7 @@ export default function App() {
           </div>
           <div className="tm-now">
             <b>{formatTime(now)}{clock && <i className="tm-demo" title={tr('demoTime')}>demo</i>}</b>
-            <span>{dateTxt} · {tr('shift', { from: hourTxt(scheduleOn(now).startHour), to: hourTxt(scheduleOn(now).endHour) })}</span>
+            <span>{dateTxt} · {myShift ? `${myShift.name} · ` : ''}{tr('shift', { from: hourTxt(myOcc.startHour), to: hourTxt(myOcc.endHour) })}</span>
           </div>
           <div className="tm-top-btns">
             <button className="tm-top-btn" onClick={() => dispatch({ type: 'SET_LANG', lang: lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">

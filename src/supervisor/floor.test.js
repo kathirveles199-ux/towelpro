@@ -56,7 +56,7 @@ describe('sample floor', () => {
 
   it('pieces by hour add up to the floor total', () => {
     const floor = buildFloor(at(16, 30));
-    const byHour = piecesByHour(floor).reduce((a, h) => a + h.qty, 0);
+    const byHour = piecesByHour(floor, at(16, 30)).reduce((a, h) => a + h.qty, 0);
     expect(byHour).toBe(floorStats(floor).submitted);
   });
 });

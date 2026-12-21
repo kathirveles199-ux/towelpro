@@ -18,7 +18,7 @@ export default function FloorHistory({ ctx, floor, now, actions, jobs, jobsOn, a
   const today0 = atHour(now, 0);
   const dayStart = today0 - back * DAY_MS;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shown = useMemo(() => (back === 0 ? floor : floorOnDay(dayStart, jobsOn(back))), [back, floor, dayStart]);
+  const shown = useMemo(() => (back === 0 ? floor : floorOnDay(dayStart, jobsOn(back), now)), [back, floor, dayStart]);
   const label = back === 0 ? tr('today')
     : new Date(dayStart).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 

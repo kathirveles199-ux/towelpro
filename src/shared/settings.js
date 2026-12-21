@@ -12,6 +12,15 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `M${pad(a + 
 
 // ---------- Defaults (today's factory, confirmed Dec 2026) ----------
 export const DEFAULT_SHIFT = { startHour: 9, endHour: 18 };
+// Named shifts (client's decisions, 20 Dec 2026): a day and a night shift; the owner edits their timings
+// and can add more. A shift may cross midnight (end before start): its work belongs to the date it started.
+export const DEFAULT_SHIFTS = [
+  { id: 'D', name: 'Day', startHour: 9, endHour: 18 },
+  { id: 'N', name: 'Night', startHour: 21, endHour: 6 },
+];
+// How early a tailor may start before the shift (they join its first hour), and so where overtime on the
+// previous occurrence stops: overtime runs until 2 hours before the next start (about 22 hours after start).
+export const EARLY_START_H = 2;
 export const DEFAULT_COLUMNS = [range(1, 7), range(8, 14), range(15, 20)];
 
 // SAMPLE PEOPLE ONLY: invented names. PINs exist only for the demo accounts.
@@ -63,14 +72,59 @@ const settingsOf = (s) => s?.settings ?? {};
 // ---------- Shift timings ----------
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 // Shift changes take effect from a date (the admin's change applies from the next day),
-// so a shift already running is never cut short.
-export function scheduleOn(t, s = store()) {
+// so a shift already running is never cut short. Changes saved before 20 Dec have no shiftId: Day.
+export function scheduleOn(t, s = store(), shiftId = 'D') {
   const day = dayKey(t);
-  let cur = DEFAULT_SHIFT;
-  for (const ch of [...(settingsOf(s).shifts ?? [])].sort((a, b) => a.from.localeCompare(b.from) || a.at - b.at)) {
+  const base = shiftList(s).find((x) => x.id === shiftId) ?? DEFAULT_SHIFTS[0];
+  let cur = { startHour: base.startHour, endHour: base.endHour };
+  for (const ch of [...(settingsOf(s).shifts ?? [])].filter((c) => (c.shiftId ?? 'D') === shiftId).sort((a, b) => a.from.localeCompare(b.from) || a.at - b.at)) {
     if (ch.from <= day) cur = { startHour: ch.startHour, endHour: ch.endHour };
   }
   return cur;
+}
+
+// The shifts the owner has: defaults (with renames) plus added ones, without removed ones.
+// startHour/endHour here are the defaults; the timings for a date come from scheduleOn.
+export function shiftList(s = store()) {
+  const st = settingsOf(s);
+  const names = st.shiftNames ?? {};
+  const removed = new Set(st.shiftsRemoved ?? []);
+  return [...DEFAULT_SHIFTS, ...(st.shiftList ?? [])].filter((x) => !removed.has(x.id)).map((x) => ({ ...x, name: names[x.id] ?? x.name }));
+}
+
+export const shiftHours = (sch) => (((sch.endHour - sch.startHour) % 24) + 24) % 24 || 24;
+const H = 3600000;
+const midnight = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
+
+// The occurrence of a shift that time t belongs to: the latest one starting at or before t + 2 hours.
+// { day: midnight of its start date, start, end, otEnd (overtime stops 2 h before the next start), startHour, endHour }.
+// `schedFor(dayStart)` gives the timings in force on a start date (fixed timings in tests).
+export function occurrenceOf(t, schedFor) {
+  const d0 = midnight(t);
+  for (const n of [1, 0, -1, -2]) {
+    const day = addDays(d0, n);
+    const sch = schedFor(day);
+    const start = day + sch.startHour * H;
+    if (start - EARLY_START_H * H <= t) {
+      const next = addDays(day, 1);
+      const nextStart = next + schedFor(next).startHour * H;
+      return { day, start, end: start + shiftHours(sch) * H, otEnd: nextStart - EARLY_START_H * H, ...sch };
+    }
+  }
+  return null;
+}
+export const shiftAt = (t, shiftId = 'D', s = store()) => occurrenceOf(t, (day) => scheduleOn(day, s, shiftId));
+// The occurrence that starts on a given date (attendance and history by the shift's start date).
+export function shiftOnDay(dayStart, shiftId = 'D', s = store()) {
+  const sch = scheduleOn(dayStart, s, shiftId);
+  const start = midnight(dayStart) + sch.startHour * H;
+  const nextStart = addDays(midnight(dayStart), 1) + scheduleOn(addDays(dayStart, 1), s, shiftId).startHour * H;
+  return { day: midnight(dayStart), start, end: start + shiftHours(sch) * H, otEnd: nextStart - EARLY_START_H * H, ...sch };
+}
+// The shift running (or most recently started) at time t, for screens that show one shift at a time.
+export function currentShift(t, s = store()) {
+  return shiftList(s).map((x) => ({ ...x, occ: shiftAt(t, x.id, s) })).sort((a, b) => b.occ.start - a.occ.start)[0];
 }
 
 // ---------- Floor layout ----------
@@ -92,7 +146,7 @@ export function roster(s = store()) {
   const onFloor = new Set(allMachines(s));
   return people(s)
     .filter((p) => p.role === 'tailor' && p.active)
-    .map((p) => ({ id: p.id, name: p.name, machine: assign[p.id] !== undefined ? assign[p.id] : (p.machine ?? null), sample: p.sample }))
+    .map((p) => ({ id: p.id, name: p.name, machine: assign[p.id] !== undefined ? assign[p.id] : (p.machine ?? null), sample: p.sample, shiftId: p.shiftId ?? 'D' }))
     .filter((t) => t.machine && onFloor.has(t.machine));
 }
 

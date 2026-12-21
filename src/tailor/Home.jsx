@@ -4,8 +4,7 @@ import {
 } from 'lucide-react';
 import {
   todaysTotals, earningsPaise, shiftHours, formatClock, formatRate, formatRupees, formatDuration,
-  dueSlots, runningSlot, slotLabel, formatTime, stitchLabel,
-} from './rules.js';
+  dueSlots, runningSlot, slotLabel, formatTime, stitchLabel, maintToday } from './rules.js';
 import SlotTimeline from './SlotTimeline.jsx';
 
 // Home (tailor mode). Sections, top to bottom:
@@ -57,9 +56,10 @@ export default function Home({ ctx, state, now, dispatch, job, jobs = [], onOpen
             <div className="tm-run-head"><span><Moon size={18} aria-hidden="true" /> {formatTime(now)}</span></div>
             <div className="tm-run-body">
               <p className="tm-after-title">{tr('hoursOver')}</p>
-              <p className="tm-after-text">{tr('overtimeAsk')}</p>
+              {/* Overtime is possible until 2 hours before this shift starts again (client's decision 20 Dec 2026). */}
+              <p className="tm-after-text">{!shift.otEnd || now < shift.otEnd ? tr('overtimeAsk') : tr('overtimeClosed')}</p>
               <div className="tm-actions">
-                <button className="tm-act tm-act-main" onClick={() => dispatch({ type: 'ADD_OVERTIME' })}>{tr('addOvertime')}</button>
+                {(!shift.otEnd || now < shift.otEnd) && <button className="tm-act tm-act-main" onClick={() => dispatch({ type: 'ADD_OVERTIME' })}>{tr('addOvertime')}</button>}
                 <button className="tm-act" onClick={() => dispatch({ type: 'END_SHIFT' })}><Flag size={20} aria-hidden="true" /> {tr('endShift')}</button>
               </div>
             </div>
@@ -163,13 +163,17 @@ function MachineAlerts({ ctx, state, running, dispatch }) {
           <li className="is-ok"><CircleCheck size={20} aria-hidden="true" /><span>{tr('noIssues')}</span></li>
         )}
       </ul>
-      {running && <Maintenance ctx={ctx} needleOpen={!!needle} dispatch={dispatch} />}
+      {running && <Maintenance ctx={ctx} needleOpen={!!needle} dispatch={dispatch} shift={state.shift} />}
     </section>
   );
 }
 
-function Maintenance({ ctx, needleOpen, dispatch }) {
-  const { tr } = ctx;
+// Thread, oil and needle logging, with today's count beside each (client's request, 20 Dec 2026).
+function Maintenance({ ctx, needleOpen, dispatch, shift }) {
+  const { tr, lang } = ctx;
+  const today = maintToday(shift);
+  const num = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 });
+  const Today = ({ text }) => <small className="tm-maint-today">{tr('todayCount', { t: text })}</small>;
   const [thread, setThread] = useState('');
   const [oil, setOil] = useState('');
   const [flash, setFlash] = useState('');
@@ -187,21 +191,21 @@ function Maintenance({ ctx, needleOpen, dispatch }) {
     <div className="tm-maint">
       <h3 className="tm-sub">{tr('logMaint')}</h3>
       <div className="tm-maint-row">
-        <span className="tm-maint-label"><Scissors size={18} aria-hidden="true" /> {tr('needleChange')}</span>
+        <span className="tm-maint-label"><Scissors size={18} aria-hidden="true" /> <span>{tr('needleChange')}<Today text={tr(today.needle.times === 1 ? 'oneChange' : 'nChanges', { n: num(today.needle.times) })} /></span></span>
         <button className="tm-small-btn" disabled={needleOpen}
           onClick={() => { dispatch({ type: 'RAISE_ALERT', kind: 'needle' }); dispatch({ type: 'LOG_MAINT', kind: 'needle', amount: 1 }); }}>
           {needleOpen ? <><Check size={16} aria-hidden="true" /> {tr('alertSent')}</> : tr('sendAlert')}
         </button>
       </div>
       <div className="tm-maint-row">
-        <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> {tr('threadChange')}</label>
+        <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> <span>{tr('threadChange')}<Today text={tr(today.thread.times === 1 ? 'kgOnce' : 'kgTimes', { kg: num(today.thread.amount), n: num(today.thread.times) })} /></span></label>
         <div className="tm-inline">
           <input id="thread" inputMode="decimal" value={thread} onChange={(e) => setThread(e.target.value.replace(/[^\d.]/g, ''))} placeholder={tr('kg')} />
           <button className="tm-small-btn" onClick={() => log('thread', thread, setThread)}>{flash === 'thread' ? tr('logged') : tr('log')}</button>
         </div>
       </div>
       <div className="tm-maint-row">
-        <label className="tm-maint-label" htmlFor="oil"><Droplet size={18} aria-hidden="true" /> {tr('oilChange')}</label>
+        <label className="tm-maint-label" htmlFor="oil"><Droplet size={18} aria-hidden="true" /> <span>{tr('oilChange')}<Today text={tr(today.oil.amount === 1 ? 'oneTopup' : 'nTopups', { n: num(today.oil.amount) })} /></span></label>
         <div className="tm-inline">
           <input id="oil" inputMode="numeric" value={oil} onChange={(e) => setOil(e.target.value.replace(/\D/g, ''))} placeholder={tr('count')} />
           <button className="tm-small-btn" onClick={() => log('oil', oil, setOil)}>{flash === 'oil' ? tr('logged') : tr('log')}</button>

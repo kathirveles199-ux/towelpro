@@ -1,25 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Pause, AlertTriangle } from 'lucide-react';
-import { scheduleOn, atHour, slotLabel, stitchLabel, hourState, repairHit } from './rules.js';
+import { scheduleOn, slotLabel, stitchLabel, hourState, repairHit, hourRange, rangeLines, occurrenceFor, HOUR_MS } from './rules.js';
 import { findItem, readAdmin } from '../shared/adminData.js';
 
-// Today's hours as one compact strip (T-05, T-07, T-20): 9–10 … 5–6, plus overtime hours.
+// The shift's hours as one compact strip (T-05, T-07, T-20): 9–10 am … 5–6 pm (a night shift 9–10 pm … 5–6 am),
+// plus overtime hours.
 // States: entered · now · paused · missed (finished, pieces not entered) · later · no work.
 // A red strip along the bottom marks an hour in which a machine repair stopped work. Tap any past hour for its details.
 export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
   const { tr } = ctx;
   const [open, setOpen] = useState(null);
   const rowRef = useRef(null);
-  const day = shift.startedAt;
-  const hour12 = (h) => ((h + 11) % 12) + 1;
   const cells = [];
-  const sched = scheduleOn(day);
-  for (let h = sched.startHour; h < sched.endHour; h++) {
-    const end = atHour(day, h + 1);
+  const occ = shift.shiftStart != null ? { start: shift.shiftStart, end: shift.shiftEnd } : occurrenceFor(shift.startedAt, shift.schedule ?? scheduleOn(shift.startedAt));
+  for (let at = occ.start; at < occ.end; at += HOUR_MS) {
+    const h = new Date(at).getHours();
+    const end = at + HOUR_MS;
     const slot = shift.slots.find((s) => !s.overtime && s.endsAt === end);
     let state = hourState(slot, shift, now);
     if (!state) state = end <= Math.max(shift.startedAt, Math.min(now, shift.endedAt ?? now)) || shift.endedAt ? 'none' : 'upcoming';
-    cells.push({ key: `h${h}`, hour: h, slot, state, label: slot ? slotLabel(slot) : `${hour12(h)}–${hour12(h + 1)}` });
+    cells.push({ key: `h${at}`, hour: h, slot, state, label: slot ? slotLabel(slot) : hourRange(h) });
   }
   shift.slots.filter((s) => s.overtime).forEach((s) => cells.push({ key: s.id, hour: new Date(s.startsAt).getHours(), slot: s, state: hourState(s, shift, now), ot: true, label: slotLabel(s) }));
   const selected = cells.find((c) => c.key === open);
@@ -49,7 +49,7 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
           const name = `${c.label}${c.ot ? ` (${tr('overtime')})` : ''}: ${stateText[c.state]}${c.state === 'done' ? `, ${pieces} ${tr('pieces')}` : ''}${hit ? `, ${tr('st_repair')}` : ''}`;
           const body = (
             <>
-              <small className="tm-hr">{c.ot ? '+' : ''}{hour12(c.hour)}</small>
+              <small className="tm-hr">{c.ot ? '+' : ''}{rangeLines(c.hour)[0]}<span>{rangeLines(c.hour)[1]}</span></small>
               <span className="tm-hv">
                 {c.state === 'done' && pieces}
                 {c.state === 'missed' && <AlertTriangle size={16} aria-hidden="true" />}

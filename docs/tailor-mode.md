@@ -41,10 +41,14 @@ One panel style throughout: white panels with a thin border and the same 14px co
 1. **Needs your attention:** hours still to enter (with an **Enter pieces** button), pieces returned today, and pieces waiting for approval; or "Nothing pending".
 2. **Job order:** the tailor's assigned order (bill, customer, due date, items with colours, rate for each stitch size), then "Also active" with the other active orders. Not yet assigned: a note to choose the order when entering pieces.
 3. **Today:** net pieces and hours, then each hour with a status tag (Missed, In progress, Waiting approval, Approved, N returned); tap for the read-only details.
+3a. **Logging thread, oil and needle (20 Dec):** each row shows today's count under its name: "Today: 0.75 kg (2 times)" for thread, "Today: 2 top-ups" for oil, "Today: 1 change" for needles.
 4. **Last month's earnings** (19 Dec, client's request): the last completed calendar month (on 19 Dec: November 2026), with total earnings in large type, days worked, approved and returned. Earnings = approved pieces × the rate on each entry.
 5. **Last 7 days** (19 Dec): a total (days worked, approved, returned, earnings), then each of the 7 days before today with working hours, bill, stitched, approved, returned and earnings; a day not worked shows "Not worked". The figures are the same as the supervisor's Team tab for those days (sample data until the backend).
 
 The **My work** tab shows an amber number when hours are waiting to be entered.
+
+## Hour labels and shifts (20 Dec 2026)
+Every hour label carries am/pm (client's request). The hour boxes show the range with the hour's own am/pm on a second line ("9–10 / am", "11–12 / am", "9–10 / pm"); chips and pop-ups read "9–10 am", "11 am–12 pm". A tailor on the Night shift sees 9–10 pm … 5–6 am, and the header names the shift. Overtime can be added until 2 hours before the same shift starts again; after that the screen says the next shift starts soon.
 
 ## Sounds
 Each event has its own short tune (`src/shared/sounds.js`, no sound files). Notes ring on and fade slowly, in a high register that carries over machine noise:

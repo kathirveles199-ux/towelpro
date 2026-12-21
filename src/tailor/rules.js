@@ -4,7 +4,7 @@
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.1).
 // All times are milliseconds on the factory's local clock.
 
-import { DEFAULT_SHIFT, scheduleOn } from '../shared/settings.js';
+import { DEFAULT_SHIFT, scheduleOn, occurrenceOf } from '../shared/settings.js';
 
 export const HOUR_MS = 60 * 60 * 1000;
 
@@ -27,21 +27,23 @@ export function nextClockHour(t) {
   return d.getTime() + HOUR_MS;
 }
 
+// The shift occurrence for time t with fixed timings (a night shift ends the next morning).
+export const occurrenceFor = (t, schedule) => occurrenceOf(t, () => schedule);
+
 // T-05: the slot a tailor enters when pressing Start at time t.
-// Slots follow the clock (9–10, 10–11 … 5–6). A late start gets a short first slot
-// (9:40 → 9:40–10:00). An early start joins the 9–10 slot. After the last
+// Slots follow the clock (9–10, 10–11 … 5–6; a night shift 9–10 pm … 5–6 am). A late start gets a short
+// first slot (9:40 → 9:40–10:00). An early start (up to 2 hours) joins the first hour. After the last
 // standard hour there is no slot: only overtime (T-20).
 export function firstSlotWindow(t, schedule = scheduleOn(t)) {
-  const dayStart = atHour(t, schedule.startHour);
-  const dayEnd = atHour(t, schedule.endHour);
-  if (t >= dayEnd) return null;
-  if (t < dayStart) return { startsAt: t, endsAt: dayStart + HOUR_MS };
+  const occ = occurrenceFor(t, schedule);
+  if (t >= occ.end) return null;
+  if (t < occ.start) return { startsAt: t, endsAt: occ.start + HOUR_MS };
   return { startsAt: t, endsAt: nextClockHour(t) };
 }
 
 // The standard slot that follows one ending at `endsAt`, or null after the last hour.
 export function nextStandardWindow(endsAt, schedule = scheduleOn(endsAt)) {
-  if (endsAt >= atHour(endsAt, schedule.endHour)) return null;
+  if (endsAt >= occurrenceFor(endsAt - 1, schedule).end) return null;
   return { startsAt: endsAt, endsAt: endsAt + HOUR_MS };
 }
 
@@ -157,6 +159,32 @@ export function stitchLabel(stitch, lang = 'en') {
 
 export function formatTime(t) {
   return new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+// Hour labels with am/pm on every label (client's request, 20 Dec 2026): "9–10 am", "11 am–12 pm",
+// "12–1 pm", "5–6 pm". h = hour of day, 0–23.
+const h12 = (h) => ((h + 11) % 12) + 1;
+const ap = (h) => ((h % 24) < 12 ? 'am' : 'pm');
+export const hourShort = (h) => `${h12(h)} ${ap(h)}`;
+// The same range on two lines for narrow boxes and the chart, marked with the hour's own am/pm:
+// ['9–10', 'am'], ['11–12', 'am'] (11 am to noon), ['11–12', 'pm'] (11 pm to midnight).
+export function rangeLines(h) {
+  return [`${h12(h)}–${h12(h + 1)}`, ap(h)];
+}
+export function hourRange(h) {
+  return ap(h) === ap(h + 1) ? `${h12(h)}–${h12(h + 1)} ${ap(h)}` : `${hourShort(h)}–${hourShort(h + 1)}`;
+}
+
+// A tailor's thread, oil and needle logs for the shift (today), summed per kind.
+export function maintToday(shift) {
+  const out = { thread: { times: 0, amount: 0 }, oil: { times: 0, amount: 0 }, needle: { times: 0, amount: 0 } };
+  for (const sl of shift?.slots ?? []) for (const m of sl.maint ?? []) {
+    if (!out[m.kind]) continue;
+    out[m.kind].times += 1;
+    out[m.kind].amount += Number(m.amount) || 0;
+  }
+  out.thread.amount = Math.round(out.thread.amount * 100) / 100;
+  return out;
 }
 
 export function slotLabel(slot) {
