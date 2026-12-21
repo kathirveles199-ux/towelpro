@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Plus, X, Archive, Pencil, KeyRound, UserX, UserCheck } from 'lucide-react';
+import { readJSON, writeJSON } from '../shared/bus.js';
+import { OWNER_KEY, newRecoveryCode, withNewRecovery, recoveryState, recoveryOf } from '../shared/ownerRecovery.js';
+import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Plus, X, Archive, Pencil, KeyRound, UserX, UserCheck, Printer, ShieldCheck } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn, shiftList, shiftHours } from '../shared/settings.js';
 import { formatRupees } from '../tailor/rules.js';
+import { pinProblem } from '../shared/pin.js';
+import { afterPinReset } from '../shared/session.js';
 import {
   addListValue, removeListValue, validateListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn,
   assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift, addShift, removeShift, tailorsOnShift,
 } from './settingsRules.js';
 
-const PARTS = ['shift', 'floor', 'people', 'lists'];
+const PARTS = ['shift', 'floor', 'people', 'lists', 'recovery'];
 const DAY = 24 * 3600000;
 
 // A-15: Settings & Masters. Every change applies to all three modes and is logged (BR-13).
-export default function AdminSettings({ ctx, store, save, now, by }) {
+export default function AdminSettings({ ctx, store, save, now, by, initialPart = 'shift', onRecoveryChange }) {
   const { tr } = ctx;
-  const [part, setPart] = useState('shift');
+  const [part, setPart] = useState(initialPart);
   const run = (fn, msg) => { try { save(fn(), msg); } catch (e) { save(store, tr(e.message === 'Assign the tailor to another machine first' ? 'retireBlocked' : 'notSaved'), null); } };
   return (
     <>
@@ -26,6 +30,7 @@ export default function AdminSettings({ ctx, store, save, now, by }) {
       {part === 'floor' && <FloorPart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'people' && <PeoplePart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'lists' && <ListsPart ctx={ctx} store={store} run={run} now={now} by={by} />}
+      {part === 'recovery' && <RecoveryPart ctx={ctx} by={by} onChange={onRecoveryChange} />}
     </>
   );
 }
@@ -206,7 +211,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
         </table>
       </div>
       {edit && <EditPerson ctx={ctx} p={edit} shifts={shifts} onClose={() => setEdit(null)} onSave={(f) => { run(() => updateUser(store, edit.id, f, now, by), tr('personSaved', { name: f.name.trim() })); setEdit(null); }} />}
-      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => { run(() => resetPin(store, pinFor.id, pin, now, by), tr('pinSaved', { name: pinFor.name })); setPinFor(null); }} />}
+      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => { run(() => resetPin(store, pinFor.id, pin, now, by), tr('pinSaved', { name: pinFor.name })); afterPinReset(pinFor.id, now, by); setPinFor(null); }} />}
       {offFor && (
         <Sheet title={tr('deactivateTitle', { name: offFor.name })} onClose={() => setOffFor(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr(offFor.role === 'tailor' ? 'deactivateBodyTailor' : 'deactivateBody')}</p>
@@ -253,16 +258,16 @@ function EditPerson({ ctx, p, shifts = [], onClose, onSave }) {
   );
 }
 
-function PinSheet({ ctx, p, onClose, onSave }) {
+export function PinSheet({ ctx, p, onClose, onSave }) {
   const { tr } = ctx;
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   return (
     <Sheet title={`${tr('resetPin')} · ${p.name}`} sub={p.id} onClose={onClose} closeLabel={tr('close')}
-      onSubmit={() => (/^\d{4}$/.test(pin) ? onSave(pin) : setErr(tr('e_pinFormat')))}>
+      onSubmit={() => { const bad = pinProblem(pin); if (bad) setErr(tr(`e_${bad}`)); else onSave(pin); }}>
       <div className="ad-form">
         <label>{tr('pinLabel')}
-          <input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} aria-invalid={!!err} />
+          <input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 6)); setErr(''); }} aria-invalid={!!err} />
           {err && <span className="tp-error">{err}</span>}
         </label>
         <p className="tp-muted sv-small">{tr('pinHelp')}</p>
@@ -306,5 +311,68 @@ function ListsPart({ ctx, store, run, now, by }) {
       ))}
       <p className="tp-muted sv-small">{tr('listsHelp')}</p>
     </div>
+  );
+}
+
+// Owner recovery code (client's decision 21 Dec 2026): made here, shown once to print, kept in the office
+// safe. It lets the owner set a new PIN from "Forgot PIN?" on the sign-in page. Works once.
+const fmtDay = (t, lang) => new Date(t).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+function RecoveryPart({ ctx, by, onChange }) {
+  const { tr, lang } = ctx;
+  const [owner, setOwner] = useState(() => readJSON(OWNER_KEY, {}));
+  const [confirmNew, setConfirmNew] = useState(false);
+  const [shown, setShown] = useState(null); // the new code, shown once
+  const state = recoveryState(owner, by);
+  const r = recoveryOf(owner, by);
+  async function create() {
+    const code = newRecoveryCode();
+    const next = await withNewRecovery(readJSON(OWNER_KEY, {}), by, code, Date.now());
+    writeJSON(OWNER_KEY, next);
+    setOwner(next); setConfirmNew(false); setShown({ code, at: Date.now() });
+    onChange?.();
+  }
+  return (
+    <section className="tp-section ad-set ad-recovery">
+      <h2>{tr('set_recovery')}</h2>
+      <p className="tp-muted sv-small">{tr('recHelp')}</p>
+      <p className={`ad-rec-state is-${state}`}>
+        <ShieldCheck size={18} aria-hidden="true" />
+        <span>{state === 'none' ? tr('recNone') : state === 'used' ? tr('recUsed', { at: fmtDay(r.usedAt, lang) }) : tr('recReady', { at: fmtDay(r.createdAt, lang), by: r.createdBy })}</span>
+      </p>
+      <button className={state === 'ready' ? 'tp-outline' : 'tp-primary'} onClick={() => (state === 'ready' ? setConfirmNew(true) : create())}>
+        <KeyRound size={16} aria-hidden="true" /> {tr(state === 'ready' ? 'recMakeNew' : 'recCreate')}
+      </button>
+      {confirmNew && (
+        <Sheet title={tr('recMakeNew')} onClose={() => setConfirmNew(false)} closeLabel={tr('close')}>
+          <p className="ad-confirm">{tr('recReplaceBody')}</p>
+          <div className="sv-sheet-actions">
+            <button className="tp-outline" onClick={() => setConfirmNew(false)}>{tr('cancel')}</button>
+            <button className="tp-primary" onClick={create}>{tr('recMakeNew')}</button>
+          </div>
+        </Sheet>
+      )}
+      {shown && (
+        <Sheet title={tr('recShownTitle')} onClose={() => setShown(null)} closeLabel={tr('close')}>
+          <p className="ad-rec-code" aria-label={shown.code.split('').join(' ')}>{shown.code}</p>
+          <p className="tp-muted sv-small">{tr('recShownHelp')}</p>
+          <div className="sv-sheet-actions">
+            <button className="tp-outline" onClick={() => window.print()}><Printer size={16} aria-hidden="true" /> {tr('recPrint')}</button>
+            <button className="tp-primary" onClick={() => setShown(null)}>{tr('recDone')}</button>
+          </div>
+          <div className="tp-print-only" aria-hidden="true">
+            <h1>TOWEL PRO</h1>
+            <h2>{tr('recSheetTitle')}</h2>
+            <p className="ad-rec-code">{shown.code}</p>
+            <p>{tr('recSheetFor', { id: by, at: fmtDay(shown.at, lang) })}</p>
+            <ol>
+              <li>{tr('recStep1')}</li>
+              <li>{tr('recStep2', { id: by })}</li>
+              <li>{tr('recStep3')}</li>
+            </ol>
+            <p><b>{tr('recSheetWarn')}</b></p>
+          </div>
+        </Sheet>
+      )}
+    </section>
   );
 }

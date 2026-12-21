@@ -2,7 +2,7 @@
 
 **Status:** working front end for client review. **Not** connected to a server or database yet.
 Open `admin.html` (in development: `npm run dev`, then `/admin.html`).
-Demo sign-in: `A01` / `2580` (sample account only).
+Demo sign-in: `A01` / `258036` (sample account only).
 
 **Stage 1:** Dashboard, Production floor, Job orders, Machines, Employees.
 **Stage 2a:** Attendance & Hours, Settings & Masters.
@@ -184,6 +184,23 @@ Changes to shared files:
 - `src/supervisor/Floor.jsx` and `TailorSheet.jsx` gained a read-only switch, used only for earlier days in the admin's floor history.
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
+
+## PINs and "Forgot PIN" (client's decisions, 21 Dec 2026)
+- **Everyone signs in with a 6-digit PIN**: owner, supervisor and tailors. PINs that are easy to guess (like 111111, 123456 or 654321) are refused.
+- **Only the owner sets or resets PINs**, in Employees (new person) or Settings → People → Reset PIN.
+- **Forgot PIN:** on the sign-in page, "Forgot PIN?" lets the person send a request to the owner with their employee ID. The owner sees it at the top of the Dashboard and in the bell count, and decides: **Reset PIN** (give the new PIN in person) or **Not now**. Each decision is kept with the time and who decided.
+  - The page answers "Request sent" for any ID, so a stranger cannot find out which IDs are real. Only requests for real, active people reach the owner.
+  - The owner's own PIN is not a request (nobody is above the owner): the owner uses the **recovery code** below.
+- **Owner recovery code** (client's decision, 21 Dec 2026). Settings → Owner recovery code → Create recovery code. The code (12 letters and digits, like `3F72-5XUH-MDJB`) is shown **once**: print it and keep the sheet in the office safe.
+  - If the owner forgets the PIN: sign-in page → Forgot PIN? → enter the owner ID → type the code and a new 6-digit PIN twice. The code then stops working; print a new one.
+  - Making a new code stops the old one. Only a scrambled form (hash) of the code is kept, never the code itself.
+  - 5 wrong codes lock recovery for 15 minutes.
+  - Until a working code is in the safe, the owner's Dashboard shows a reminder with a "Set it up" button.
+  - At go-live (31 Dec) the owner creates and prints the first code with you present.
+  - Tested: 4 automatic tests (code format, only the hash is kept, works once, a new code replaces the old, owner PIN changes, 5 wrong codes lock). Walked through at 1366px, 390px (Tamil) and 320px: reminder → Settings, create, print preview, wrong code refused, right code (typed in small letters with spaces) sets the new PIN, old PIN refused, reminder back.
+- **5 wrong PINs lock that ID for 15 minutes**, so nobody can guess a PIN by trying many. A reset by the owner lifts the lock at once. Other IDs are not affected.
+- Demo only: the PINs, wrong tries and requests are kept in this browser. With the backend the server keeps them and stores PINs scrambled (hashed); nobody, including the owner, can read a PIN back.
+- Tested: 8 new automatic tests (6 digits, easy PINs refused, lock after 5 tries and after 15 minutes, request once per person, owner's decision recorded, reset lifts the lock). Walked through at 1366px, 390px (Tamil) and 320px: 5 wrong tries lock T07, "Forgot PIN?" sends the request, A01 is told to contact support, the owner sees both requests, 123456 is refused, a new PIN works for T07, and "Not now" closes T12's request.
 
 ## Side menu on every screen size (client's request, 21 Dec 2026)
 The owner's 10 sections are always in a side menu. On a PC (1024px wide and up) it stays open on the left. On tablets and phones a **Menu** button (☰) at the top left slides it in from the left; choosing a section, tapping outside, the ✕ or Esc closes it. Before, smaller screens had a strip of sections under the header that had to be scrolled sideways.

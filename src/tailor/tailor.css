@@ -273,3 +273,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.2; }
 .tp-continue button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; min-height: 56px; }
 .tp-continue small { display: block; font-weight: 500; opacity: 0.75; }
 .tp-continue .tp-hint { text-align: center; margin-top: 4px; }
+
+/* Forgot PIN (21 Dec 2026): a link under Sign in, and the request form that replaces the sign-in form. */
+.tp-form > .tp-link { align-self: center; justify-self: center; }
+.tp-forgot-title { font-size: 18px; margin: 0; }
+.tp-ok { color: var(--tp-ok); background: var(--tp-ok-050); border-radius: 10px; padding: 10px 12px; margin: 0; font-weight: 600; }

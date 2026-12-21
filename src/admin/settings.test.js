@@ -64,20 +64,20 @@ describe('people', () => {
     expect(people(emptyStore()).find((p) => p.id === 'T01')).toMatchObject({ joinedOn: expect.stringMatching(/^20\d\d-\d\d-\d\d$/), designation: 'Senior tailor' });
     s = updateUser(s, 'S02', { name: 'Bhuvana R', phone: '+91 98765 11111', salary: '21000' }, NOW, 'A01');
     expect(people(s).find((p) => p.id === 'S02')).toMatchObject({ name: 'Bhuvana R', phone: '9876511111', salaryPaise: 2100000 });
-    s = resetPin(s, 'T05', '2468', NOW, 'A01');
-    expect(signInCheck('tailor', 't05', '2468', s)).toMatchObject({ id: 'T05', machine: 'M05' });
-    expect(signInCheck('supervisor', 'S01', '5678', s)).toMatchObject({ id: 'S01' });
+    s = resetPin(s, 'T05', '246813', NOW, 'A01');
+    expect(signInCheck('tailor', 't05', '246813', s)).toMatchObject({ id: 'T05', machine: 'M05' });
+    expect(signInCheck('supervisor', 'S01', '567809', s)).toMatchObject({ id: 'S01' });
     s = setActive(s, 'T05', false, NOW, 'A01');
-    expect(signInCheck('tailor', 'T05', '2468', s)).toBeNull();
+    expect(signInCheck('tailor', 'T05', '246813', s)).toBeNull();
     expect(roster(s).some((t) => t.id === 'T05')).toBe(false);
     setLiveStore(s);
     expect(buildFloor(NOW, emptyOverlay(), null)).toHaveLength(19);
   });
   it('a new tailor needs a machine before signing in, and shows no sample work', () => {
-    const s0 = { ...emptyStore(), employees: [{ id: 'T21', name: 'Priya', role: 'tailor', pin: '1357', phone: '9876543210' }] };
-    expect(signInCheck('tailor', 'T21', '1357', s0)).toEqual({ error: 'noMachine' });
+    const s0 = { ...emptyStore(), employees: [{ id: 'T21', name: 'Priya', role: 'tailor', pin: '135792', phone: '9876543210' }] };
+    expect(signInCheck('tailor', 'T21', '135792', s0)).toEqual({ error: 'noMachine' });
     const s = assignMachine(addMachine(s0, 2, NOW, 'A01'), 'T21', 'M21', NOW, 'A01');
-    expect(signInCheck('tailor', 'T21', '1357', s)).toMatchObject({ machine: 'M21' });
+    expect(signInCheck('tailor', 'T21', '135792', s)).toMatchObject({ machine: 'M21' });
     setLiveStore(s);
     const t21 = buildFloor(NOW, emptyOverlay(), null).find((t) => t.id === 'T21');
     expect(t21).toMatchObject({ machine: 'M21', present: false, slots: [] });

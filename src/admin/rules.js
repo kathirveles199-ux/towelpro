@@ -6,6 +6,7 @@ import { machineTable, repairsFor, PERIODS, periodStart, jobsOnDay } from '../su
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { people, validatePersonExtras } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
+import { pinProblem } from '../shared/pin.js';
 import { machineTimeline, todaysMoves } from '../shared/machines.js';
 
 const DAY_MS = 24 * HOUR_MS;
@@ -185,7 +186,7 @@ export function validateEmployee(d, staff) {
   if (!id) e.id = 'required';
   else if (!new RegExp(`^${ROLE_PREFIX[d.role] ?? '[THS]'}\\d{2,3}$`).test(id)) e.id = 'idFormat';
   else if (staff.some((s) => s.id === id)) e.id = 'idTaken';
-  if (!/^\d{4}$/.test(d.pin)) e.pin = 'pinFormat';
+  { const bad = pinProblem(d.pin); if (bad) e.pin = bad; } // 6 digits, not easy to guess (21 Dec 2026)
   const phone = d.phone.replace(/[\s-]/g, '').replace(/^\+?91/, '');
   if (!phone) e.phone = 'required';
   else if (!/^[6-9]\d{9}$/.test(phone)) e.phone = 'phoneFormat';

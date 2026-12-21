@@ -6,7 +6,7 @@ const T = {
   signIn: ['Sign in', 'உள்நுழை'],
   signOut: ['Sign out', 'வெளியேறு'],
   wrongPin: ['Employee ID or PIN is wrong. Check and try again.', 'பணியாளர் எண் அல்லது PIN தவறு. சரிபார்த்து மீண்டும் முயலவும்.'],
-  demoHint: ['Demo account: S01 / 5678', 'டெமோ கணக்கு: S01 / 5678'],
+  demoHint: ['Demo account: S01 / 567809', 'டெமோ கணக்கு: S01 / 567809'],
   supervisor: ['Supervisor', 'மேற்பார்வையாளர்'],
   dashboard: ['Dashboard', 'டாஷ்போர்டு'],
   floor: ['Production floor', 'உற்பத்தித் தளம்'],

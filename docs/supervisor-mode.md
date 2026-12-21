@@ -2,7 +2,7 @@
 
 **Status:** working front end for client review. **Not** connected to a server or database yet.
 Open `supervisor.html` (in development: `npm run dev`, then `/supervisor.html`).
-Demo sign-in: `S01` / `5678` (sample account only).
+Demo sign-in: `S01` / `567809` (sample account only).
 
 **Stage 1:** Dashboard and Production Floor, with batch approval and alerts.
 **Stage 2 (done):** Machine Management, Employee Development, Production Handover. All 5 supervisor tabs now exist.
