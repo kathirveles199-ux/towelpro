@@ -324,3 +324,11 @@
   .ad-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(16, 39, 71, .45); }
 }
 @media (prefers-reduced-motion: reduce) { .ad-nav { transition: none !important; } }
+
+/* Forgot-PIN requests on the owner's dashboard (21 Dec 2026). */
+.ad-pinreq { border: 2px solid var(--tp-amber, #B7791F); margin-bottom: 16px; }
+.ad-pinreq h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.ad-pinreq ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.ad-pinreq li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.ad-pinreq li > span:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.ad-pinreq-actions { display: flex; flex-wrap: wrap; gap: 8px; }

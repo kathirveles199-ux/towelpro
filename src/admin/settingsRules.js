@@ -1,6 +1,7 @@
 // Settings & Masters rules (A-15). Pure functions over the admin store; each change is logged (BR-13).
 import { DEFAULT_COLUMNS, DEFAULT_LISTS, LIST_KEYS, DEFAULT_SHIFT, DEFAULT_SHIFTS, people, roster, floorColumns, scheduleOn, shiftList, shiftHours, validatePersonExtras } from '../shared/settings.js';
 import { rupeesToPaise } from './rules.js';
+import { pinProblem } from '../shared/pin.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -118,9 +119,10 @@ export function updateUser(store, id, form, now, by) {
   },
     { at: now, by, action: 'editUser', id });
 }
+// Only the owner resets PINs (client's decision 21 Dec 2026). 6 digits, not easy to guess.
 // Demo: the PIN is kept in the browser. In production the server stores it scrambled (hashed).
 export function resetPin(store, id, pin, now, by) {
-  if (!/^\d{4}$/.test(pin)) throw new Error('PIN must be 4 digits');
+  if (pinProblem(pin)) throw new Error('PIN must be 6 digits and not easy to guess');
   if (!people(store).some((p) => p.id === id)) throw new Error('No such person');
   return patchUser(store, id, { pin }, { at: now, by, action: 'resetPin', id });
 }

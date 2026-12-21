@@ -4,6 +4,8 @@ import Sheet from '../supervisor/Sheet.jsx';
 import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn, shiftList, shiftHours } from '../shared/settings.js';
 import { formatRupees } from '../tailor/rules.js';
+import { pinProblem } from '../shared/pin.js';
+import { afterPinReset } from '../shared/session.js';
 import {
   addListValue, removeListValue, validateListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn,
   assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift, addShift, removeShift, tailorsOnShift,
@@ -206,7 +208,7 @@ function PeoplePart({ ctx, store, run, now, by }) {
         </table>
       </div>
       {edit && <EditPerson ctx={ctx} p={edit} shifts={shifts} onClose={() => setEdit(null)} onSave={(f) => { run(() => updateUser(store, edit.id, f, now, by), tr('personSaved', { name: f.name.trim() })); setEdit(null); }} />}
-      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => { run(() => resetPin(store, pinFor.id, pin, now, by), tr('pinSaved', { name: pinFor.name })); setPinFor(null); }} />}
+      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => { run(() => resetPin(store, pinFor.id, pin, now, by), tr('pinSaved', { name: pinFor.name })); afterPinReset(pinFor.id, now, by); setPinFor(null); }} />}
       {offFor && (
         <Sheet title={tr('deactivateTitle', { name: offFor.name })} onClose={() => setOffFor(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr(offFor.role === 'tailor' ? 'deactivateBodyTailor' : 'deactivateBody')}</p>
@@ -253,16 +255,16 @@ function EditPerson({ ctx, p, shifts = [], onClose, onSave }) {
   );
 }
 
-function PinSheet({ ctx, p, onClose, onSave }) {
+export function PinSheet({ ctx, p, onClose, onSave }) {
   const { tr } = ctx;
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   return (
     <Sheet title={`${tr('resetPin')} · ${p.name}`} sub={p.id} onClose={onClose} closeLabel={tr('close')}
-      onSubmit={() => (/^\d{4}$/.test(pin) ? onSave(pin) : setErr(tr('e_pinFormat')))}>
+      onSubmit={() => { const bad = pinProblem(pin); if (bad) setErr(tr(`e_${bad}`)); else onSave(pin); }}>
       <div className="ad-form">
         <label>{tr('pinLabel')}
-          <input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} aria-invalid={!!err} />
+          <input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 6)); setErr(''); }} aria-invalid={!!err} />
           {err && <span className="tp-error">{err}</span>}
         </label>
         <p className="tp-muted sv-small">{tr('pinHelp')}</p>

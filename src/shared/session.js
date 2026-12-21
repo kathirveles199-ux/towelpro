@@ -2,13 +2,14 @@
 // the right mode. Demo only: accounts are the owner's settings in this browser. With the backend the
 // server checks the PIN (stored hashed), limits wrong attempts and gives the browser a session.
 import { readJSON, writeJSON, TAILOR_KEY, SUPERVISOR_KEY } from './bus.js';
-import { signInCheck } from './settings.js';
+import { signInCheck, people } from './settings.js';
+import { SIGNIN_TRIES_KEY, PIN_REQUESTS_KEY, lockOf, withFail, withoutTries, withRequest, withDecision } from './pin.js';
 
 export const ADMIN_SESSION_KEY = 'towelpro.admin.session.v1';
 export const START_LANG_KEY = 'towelpro.lang.v1';
 
 // Sample owner account (demo). Real accounts come from the server.
-export const ADMINS = [{ id: 'A01', pin: '2580', name: 'Owner' }];
+export const ADMINS = [{ id: 'A01', pin: '258036', name: 'Owner' }];
 
 export const MODE_PAGE = { admin: 'admin.html', supervisor: 'supervisor.html', tailor: 'tailor.html' };
 
@@ -25,6 +26,46 @@ export function signInAny(rawId, pin) {
     if (r) return { role, id: r.id, name: r.name };
   }
   return { error: 'wrongPin' };
+}
+
+// Sign-in with the wrong-try limit: 5 wrong PINs lock that ID for 15 minutes. A right PIN clears the count.
+// Returns what signInAny returns, or { error: 'locked', until } / { error: 'wrongPin', left }.
+export function signInLimited(rawId, pin, now = Date.now()) {
+  const id = String(rawId ?? '').trim().toUpperCase();
+  const tries = readJSON(SIGNIN_TRIES_KEY, {});
+  const lock = lockOf(tries, id, now);
+  if (lock.locked) return { error: 'locked', until: lock.until };
+  const r = signInAny(id, pin);
+  if (r.error === 'wrongPin') {
+    const next = withFail(tries, id, now);
+    writeJSON(SIGNIN_TRIES_KEY, next);
+    const after = lockOf(next, id, now);
+    return after.locked ? { error: 'locked', until: after.until } : { error: 'wrongPin', left: after.left };
+  }
+  if (!r.error) writeJSON(SIGNIN_TRIES_KEY, withoutTries(tries, id));
+  return r;
+}
+
+// "Forgot PIN": the request goes to the owner, who decides. The answer is the same whether or not the ID
+// exists, so the page does not tell a stranger which IDs are real. The owner's own PIN cannot be asked
+// for here (nobody is above the owner): see the 'owner' answer.
+export function askPinReset(rawId, now = Date.now()) {
+  const id = String(rawId ?? '').trim().toUpperCase();
+  if (!id) return 'needId';
+  if (ADMINS.some((a) => a.id === id)) return 'owner';
+  if (people().some((p) => p.id === id && p.active && p.role !== 'helper')) {
+    writeJSON(PIN_REQUESTS_KEY, withRequest(readJSON(PIN_REQUESTS_KEY, []), id, now));
+  }
+  return 'sent';
+}
+
+// After the owner gives a new PIN: close the request and lift any lock on that ID.
+export function afterPinReset(id, now, by) {
+  writeJSON(PIN_REQUESTS_KEY, withDecision(readJSON(PIN_REQUESTS_KEY, []), id, 'reset', now, by));
+  writeJSON(SIGNIN_TRIES_KEY, withoutTries(readJSON(SIGNIN_TRIES_KEY, {}), id));
+}
+export function declinePinReset(id, now, by) {
+  writeJSON(PIN_REQUESTS_KEY, withDecision(readJSON(PIN_REQUESTS_KEY, []), id, 'notNow', now, by));
 }
 
 // Record the sign-in where that mode looks for it, in the chosen language.

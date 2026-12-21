@@ -26,7 +26,7 @@ export const DEFAULT_COLUMNS = [range(1, 7), range(8, 14), range(15, 20)];
 // SAMPLE PEOPLE ONLY: invented names. PINs exist only for the demo accounts.
 const TAILOR_NAMES = ['Lakshmi', 'Selvi', 'Kavitha', 'Ramesh', 'Saranya', 'Muthu', 'Geetha', 'Vijaya', 'Anitha', 'Prakash',
   'Revathi', 'Murugan', 'Jaya', 'Senthil', 'Malar', 'Bharathi', 'Kumar', 'Deepa', 'Sathya', 'Mani'];
-const DEMO_PINS = { T07: '1234', T12: '4321', S01: '5678' };
+const DEMO_PINS = { T07: '124680', T12: '432197', S01: '567809' };
 export const SAMPLE_PEOPLE = [
   ...TAILOR_NAMES.map((name, i) => ({ id: `T${pad(i + 1)}`, name, role: 'tailor', machine: `M${pad(i + 1)}` })),
   { id: 'S01', name: 'Selvam', role: 'supervisor', salaryPaise: 2200000 },

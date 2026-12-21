@@ -244,7 +244,7 @@ function CreateEmployee({ ctx, staff, onClose, onSave }) {
             {err('phone')}
           </label>
           <label>{tr('pinLabel')}
-            <input type="password" inputMode="numeric" value={d.pin} onChange={(e) => set({ pin: e.target.value.replace(/\D/g, '').slice(0, 4) })} autoComplete="new-password" {...inv('pin')} />
+            <input type="password" inputMode="numeric" value={d.pin} onChange={(e) => set({ pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} autoComplete="new-password" {...inv('pin')} />
             {err('pin')}
           </label>
           {d.role !== 'tailor' && (

@@ -10,9 +10,9 @@ beforeEach(() => {
 
 describe('one sign-in for owner, supervisor and tailor (21 Dec 2026)', () => {
   it('the ID + PIN decide which mode opens', () => {
-    expect(signInAny('a01', '2580')).toMatchObject({ role: 'admin', id: 'A01' });
-    expect(signInAny(' s01 ', '5678')).toMatchObject({ role: 'supervisor', id: 'S01' });
-    expect(signInAny('T07', '1234')).toMatchObject({ role: 'tailor', id: 'T07', name: 'Geetha' });
+    expect(signInAny('a01', '258036')).toMatchObject({ role: 'admin', id: 'A01' });
+    expect(signInAny(' s01 ', '567809')).toMatchObject({ role: 'supervisor', id: 'S01' });
+    expect(signInAny('T07', '124680')).toMatchObject({ role: 'tailor', id: 'T07', name: 'Geetha' });
     expect(signInAny('T07', '9999')).toEqual({ error: 'wrongPin' });
     expect(signInAny('H01', '1111')).toEqual({ error: 'wrongPin' }); // helpers do not sign in
     expect(signInAny('', '')).toEqual({ error: 'wrongPin' });

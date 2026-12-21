@@ -101,7 +101,7 @@ describe('job orders', () => {
 
 describe('employees', () => {
   const staff = staffList(emptyStore());
-  const good = { name: 'Priya', role: 'tailor', id: 'T21', pin: '2468', phone: '98765 43210', salary: '', joinedOn: '2026-12-01', designation: 'Tailor' };
+  const good = { name: 'Priya', role: 'tailor', id: 'T21', pin: '246813', phone: '98765 43210', salary: '', joinedOn: '2026-12-01', designation: 'Tailor' };
   it('suggests the next free id for the role', () => {
     expect(nextId(staff, 'tailor')).toBe('T21');
     expect(nextId(staff, 'helper')).toBe('H05');

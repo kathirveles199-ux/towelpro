@@ -2,7 +2,7 @@
 
 **Status:** working front end for client review. **Not** connected to a server or database yet.
 Open `tailor.html` (in development: `npm run dev`, then `/tailor.html`).
-Demo sign-in: `T07` / `1234` or `T12` / `4321` (sample accounts only).
+Demo sign-in: `T07` / `124680` or `T12` / `432197` (sample accounts only).
 
 ## What it does (rule IDs from "TOWEL PRO – Requirements & Workflow" v1.0)
 

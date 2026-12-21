@@ -3,6 +3,7 @@ import {
   LayoutDashboard, Factory, ClipboardList, Cog, Package, Truck, Users, CalendarClock, BarChart3, Settings,
   LogOut, Languages, Bell, Clock,
   Menu as MenuIcon, X as CloseIcon,
+  KeyRound,
 } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, emptyOverlay, movesFor } from '../supervisor/floor.js';
@@ -28,7 +29,11 @@ import JobOrders from './JobOrders.jsx';
 import AdminMachines from './AdminMachines.jsx';
 import Employees from './Employees.jsx';
 import AdminAttendance from './AdminAttendance.jsx';
-import AdminSettings from './AdminSettings.jsx';
+import AdminSettings, { PinSheet } from './AdminSettings.jsx';
+import { resetPin } from './settingsRules.js';
+import { PIN_REQUESTS_KEY, openRequests } from '../shared/pin.js';
+import { afterPinReset, declinePinReset } from '../shared/session.js';
+import { people as allPeople } from '../shared/settings.js';
 import AdminInventory from './AdminInventory.jsx';
 import { stockSummary, stockPrices, partStock } from '../shared/stock.js';
 import { setLiveStore } from '../shared/settings.js';
@@ -73,6 +78,9 @@ export default function App() {
   const [pickFor, setPickFor] = useState(null);
   const [fixFor, setFixFor] = useState(null);
   const [toast, setToast] = useState('');
+  // Forgot-PIN requests from the sign-in page (21 Dec 2026): the owner decides.
+  const [, setPinTick] = useState(0);
+  const [pinFor, setPinFor] = useState(null);
   const ctx = useMemo(() => ({ lang: session.lang, tr: (k, v) => t(session.lang, k, v) }), [session.lang]);
   const { tr } = ctx;
   const topRef = useRef(null);
@@ -89,6 +97,7 @@ export default function App() {
   useEffect(() => { writeJSON(SESSION_KEY, session); }, [session]);
   useEffect(() => { document.documentElement.lang = session.lang; }, [session.lang]);
   useEffect(() => subscribe(TAILOR_KEY, setTailorState), []);
+  useEffect(() => subscribe(PIN_REQUESTS_KEY, () => setPinTick((n) => n + 1)), []);
   useEffect(() => subscribe(SUPERVISOR_KEY, (v) => setSv(v ?? {})), []);
   // Another admin tab changed the data: take it.
   useEffect(() => subscribe(ADMIN_KEY, (v) => setStore({ ...emptyStore(), ...(v ?? {}) })), []);
@@ -128,6 +137,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings]);
   const alerts = openAlerts(floor);
+  const pinReqs = openRequests(readJSON(PIN_REQUESTS_KEY, [])).map((r) => ({ ...r, person: allPeople(store).find((p) => p.id === r.id) })).filter((r) => r.person);
+  const bellCount = alerts.length + pinReqs.length;
   const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [] }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [floor, sv.attendance]);
@@ -187,8 +198,8 @@ export default function App() {
           <span>{active.length > 2 ? tr('nOrders', { n: active.length }) : active.length ? `${tr('bill')} ${active.map((j) => j.billNo).join(', ')}` : '—'} · {formatTime(now)}</span>
         </div>
         <ShiftInfo tr={tr} lang={session.lang} now={now} />
-        <button className="tp-ghost sv-bell" onClick={() => setTab('dashboard')} aria-label={`${tr('alerts')}: ${alerts.length}`}>
-          <Bell size={20} aria-hidden="true" />{alerts.length > 0 && <span className="sv-badge">{alerts.length}</span>}
+        <button className="tp-ghost sv-bell" onClick={() => setTab('dashboard')} aria-label={`${tr('alerts')}: ${bellCount}`}>
+          <Bell size={20} aria-hidden="true" />{bellCount > 0 && <span className="sv-badge">{bellCount}</span>}
         </button>
         <button className="tp-ghost" onClick={() => setSession({ ...session, lang: session.lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
           <Languages size={18} aria-hidden="true" /> {session.lang === 'en' ? 'தமிழ்' : 'EN'}
@@ -224,6 +235,23 @@ export default function App() {
           <h1 className="ad-title">{tr(`tab_${tab}`)}</h1>
           {tab === 'dashboard' && (
             <>
+              {pinReqs.length > 0 && (
+                <section className="tp-section ad-pinreq" aria-labelledby="pinreq-h">
+                  <h2 id="pinreq-h"><KeyRound size={18} aria-hidden="true" /> {tr('pinReqTitle')} <span className="sv-badge">{pinReqs.length}</span></h2>
+                  <p className="tp-muted sv-small">{tr('pinReqHelp')}</p>
+                  <ul>
+                    {pinReqs.map((r) => (
+                      <li key={r.id}>
+                        <span>{tr('pinReqLine', { name: r.person.name, id: r.id, time: formatTime(r.at) })}</span>
+                        <span className="ad-pinreq-actions">
+                          <button className="tp-primary" onClick={() => setPinFor(r.person)}>{tr('resetPin')}</button>
+                          <button className="tp-outline" onClick={() => { declinePinReset(r.id, Date.now(), session.adminId); setPinTick((n) => n + 1); setToast(tr('pinReqClosed', { name: r.person.name })); }}>{tr('pinReqNotNow')}</button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setTab('attendance') }} jobs={active} people={peopleNow}
                 extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} />} />
             </>
@@ -260,6 +288,10 @@ export default function App() {
         <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(store, overlay, floor, now)} onReceive={actions.receiveStock}
           onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
+      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => {
+        try { save(resetPin(store, pinFor.id, pin, Date.now(), session.adminId), tr('pinSaved', { name: pinFor.name })); afterPinReset(pinFor.id, Date.now(), session.adminId); } catch { setToast(tr('notSaved')); }
+        setPinFor(null); setPinTick((n) => n + 1);
+      }} />}
       {toast && <div className="sv-toast" role="status">{toast}</div>}
     </div>
   );

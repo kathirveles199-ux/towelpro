@@ -2,8 +2,8 @@
 // In production this comes from the server (job orders are created by the admin).
 
 export const SAMPLE_TAILORS = [
-  { id: 'T07', pin: '1234', name: 'Geetha', machine: 'M07' },
-  { id: 'T12', pin: '4321', name: 'Murugan', machine: 'M12' },
+  { id: 'T07', pin: '124680', name: 'Geetha', machine: 'M07' },
+  { id: 'T12', pin: '432197', name: 'Murugan', machine: 'M12' },
 ];
 
 // Job orders now live in the shared admin data (src/shared/adminData.js). These names remain for

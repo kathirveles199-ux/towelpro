@@ -4,7 +4,7 @@ import { t as svT } from '../supervisor/i18n.js';
 
 const A = {
   signInTitle: ['Owner / admin sign-in', 'உரிமையாளர் / நிர்வாகி உள்நுழைவு'],
-  demoHint: ['Demo account: A01 / 2580', 'டெமோ கணக்கு: A01 / 2580'],
+  demoHint: ['Demo account: A01 / 258036', 'டெமோ கணக்கு: A01 / 258036'],
   admin: ['Admin', 'நிர்வாகி'],
   menu: ['Menu', 'பட்டியல்'],
   openMenu: ['Open menu', 'பட்டியலைத் திற'],
@@ -145,7 +145,8 @@ const A = {
   e_tooLong: ['Too long (40 letters at most)', 'மிக நீளம் (அதிகபட்சம் 40 எழுத்துகள்)'],
   e_idFormat: ['Starts with {p}, then 2–3 digits', '{p}-இல் தொடங்கி 2–3 எண்கள்'],
   e_idTaken: ['This ID is already used', 'இந்த எண் ஏற்கனவே பயன்பாட்டில்'],
-  e_pinFormat: ['Exactly 4 digits', 'சரியாக 4 எண்கள்'],
+  e_pinFormat: ['Exactly 6 digits', 'சரியாக 6 எண்கள்'],
+  e_pinWeak: ['Too easy to guess (like 111111 or 123456). Choose another.', 'எளிதில் ஊகிக்கலாம் (111111, 123456 போல). வேறு எண் தேர்வு செய்யவும்.'],
   e_phoneFormat: ['10-digit mobile number', '10 இலக்க மொபைல் எண்'],
 
   // Machines (A-06)
@@ -182,7 +183,7 @@ const A = {
   r_supervisor: ['Supervisor', 'மேற்பார்வையாளர்'],
   name: ['Name', 'பெயர்'],
   phone: ['Phone number', 'தொலைபேசி எண்'],
-  pinLabel: ['PIN (4 digits)', 'PIN (4 எண்கள்)'],
+  pinLabel: ['PIN (6 digits)', 'PIN (6 எண்கள்)'],
   pinHelp: ['Give the PIN to the employee in person. In the finished app nobody can read it back, including the admin.', 'PIN-ஐ பணியாளரிடம் நேரில் கொடுக்கவும். இறுதி ஆப்பில் நிர்வாகி உட்பட யாராலும் அதைப் பார்க்க முடியாது.'],
   idLabel: ['Employee ID', 'பணியாளர் எண்'],
   idHelp: ['Suggested: the next free number', 'பரிந்துரை: அடுத்த காலி எண்'],
@@ -262,6 +263,11 @@ const A = {
   pinSet: ['Set', 'உள்ளது'],
   pinNone: ['Not set', 'இல்லை'],
   resetPin: ['Reset PIN', 'PIN மீட்டமை'],
+  pinReqTitle: ['Forgot PIN', 'PIN மறந்தது'],
+  pinReqLine: ['{name} ({id}) forgot their PIN · asked at {time}', '{name} ({id}) PIN-ஐ மறந்துவிட்டார் · {time}-க்குக் கேட்டார்'],
+  pinReqHelp: ['Check it is really them before giving a new PIN, in person.', 'புதிய PIN-ஐக் கொடுக்கும் முன் அவர்தானா என்று உறுதிசெய்து, நேரில் கொடுக்கவும்.'],
+  pinReqNotNow: ['Not now', 'இப்போது வேண்டாம்'],
+  pinReqClosed: ['Request from {name} closed', '{name}-இன் கோரிக்கை மூடப்பட்டது'],
   savePin: ['Save PIN', 'PIN சேமி'],
   pinSaved: ['New PIN saved for {name}', '{name}-க்கு புதிய PIN சேமிக்கப்பட்டது'],
   deactivate: ['Deactivate', 'செயலிழக்க'],
