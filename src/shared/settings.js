@@ -12,11 +12,11 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `M${pad(a + 
 
 // ---------- Defaults (today's factory, confirmed Dec 2026) ----------
 export const DEFAULT_SHIFT = { startHour: 9, endHour: 18 };
-// Named shifts (client's decisions, 20 Dec 2026): a day and a night shift; the owner edits their timings
-// and can add more. A shift may cross midnight (end before start): its work belongs to the date it started.
+// One shift, Day 9 am – 6 pm (client's decision 21 Dec 2026: there is no night shift; work after 6 pm is
+// overtime, any time until the next morning). The owner can still edit its timings, and add another shift
+// if the factory ever runs one (a shift may cross midnight; its work belongs to the date it started).
 export const DEFAULT_SHIFTS = [
   { id: 'D', name: 'Day', startHour: 9, endHour: 18 },
-  { id: 'N', name: 'Night', startHour: 21, endHour: 6 },
 ];
 // How early a tailor may start before the shift (they join its first hour), and so where overtime on the
 // previous occurrence stops: overtime runs until 2 hours before the next start (about 22 hours after start).

@@ -185,7 +185,15 @@ Changes to shared files:
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
 
-## Shifts and night work (client's decisions, 20 Dec 2026)
+## No night shift: overtime after 6 pm (client's decision, 21 Dec 2026)
+The factory does not run a night shift. Work after the shift is **overtime**, any time until the next morning.
+- There is one shift, **Day 9 am – 6 pm**. "Night" is removed everywhere. The owner can still edit the Day timings (from tomorrow), and could add a second shift later; the shift buttons only appear when there is more than one.
+- Tailors add overtime hour by hour after 6 pm, until 7 am (2 hours before the next 9 am start).
+- Supervisor and owner floor: after the 9–10 am … 5–6 pm buttons, an **Overtime** row lists the hours someone worked (6–7 pm, 7–8 pm, … even past midnight); choosing one shows only that hour's pieces. The first button reads **All hours** (all standard and overtime hours).
+- Pieces-by-hour chart: overtime hours appear after 5–6 pm as **amber bars**.
+- Tested 21 Dec: `npm test` 112 passed (new: overtime hours on the chart and filter, also past midnight; Day-only default). Walkthrough at 1366px, 390px and 320px Tamil: Geetha worked 6–7 pm (20) and 7–8 pm (35) as overtime; the chart showed two amber bars, the floor's Overtime row 6–7 pm and 7–8 pm, and 7–8 pm alone showed 35 submitted. No errors, no sideways scrolling.
+
+## Shifts and night work (client's decisions, 20 Dec 2026, revised 21 Dec: no night shift)
 Work may run at night or as long overtime, so the day is no longer fixed at 9 am – 6 pm.
 - **Named shifts.** Settings → Shift timings lists **Day (9 am – 6 pm)** and **Night (9 pm – 6 am)** to start with. For each shift the owner can change the name, start and end (any hour; 4 to 14 hours long), and new timings apply **from tomorrow** so a running shift is never cut short. **Add shift** creates another (e.g. Evening 2 pm – 10 pm); a shift nobody works on can be removed (at least one stays).
 - **Each tailor works one shift**, chosen in Settings → People (Edit → Shift). It applies from their next start.

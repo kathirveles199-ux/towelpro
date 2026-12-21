@@ -230,8 +230,12 @@ export function movesFor(overlay, tailorId, now) {
 
 const linesOf = (tailor) => tailor.slots.flatMap((s) => s.lines);
 
+// slotFilter: null (whole shift), an hour of the day (standard hours), or { at } = the clock hour starting at
+// `at` (standard or overtime, any time of day or night).
 export function tailorTotals(tailor, slotFilter = null) {
-  const slots = slotFilter == null ? tailor.slots : tailor.slots.filter((s) => new Date(s.endsAt).getHours() - 1 === slotFilter && !s.overtime);
+  const slots = slotFilter == null ? tailor.slots
+    : typeof slotFilter === 'object' ? tailor.slots.filter((s) => s.endsAt > slotFilter.at && s.endsAt <= slotFilter.at + HOUR_MS)
+      : tailor.slots.filter((s) => (new Date(s.endsAt).getHours() + 23) % 24 === slotFilter && !s.overtime);
   const lines = slots.flatMap((s) => s.lines);
   const sum = (f) => lines.reduce((acc, l) => acc + (f(l) ?? 0), 0);
   return {
@@ -274,6 +278,14 @@ export function piecesByHour(floor, now = Date.now(), shiftId = currentShift(now
       .flatMap((s) => s.lines).reduce((a, l) => a + l.qty, 0), 0);
     hours.push({ hour: new Date(at).getHours(), at, qty });
   }
+  // Overtime after the shift (any time until the next morning): the hours someone worked, marked ot.
+  const ot = new Map();
+  for (const t of mine) for (const s of t.slots) {
+    if (!s.overtime || s.endsAt <= occ.end) continue;
+    const at = occ.end + Math.floor((s.endsAt - 1 - occ.end) / HOUR_MS) * HOUR_MS;
+    ot.set(at, (ot.get(at) ?? 0) + s.lines.reduce((a, l) => a + l.qty, 0));
+  }
+  for (const [at, qty] of [...ot].sort((a, b) => a[0] - b[0])) hours.push({ hour: new Date(at).getHours(), at, qty, ot: true });
   return hours;
 }
 
