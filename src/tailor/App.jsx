@@ -11,7 +11,7 @@ import Brand from '../shared/Brand.jsx';
 import { tailorById, shiftAt, shiftList } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
 import { billAt } from '../shared/orders.js';
-import SignIn from './SignIn.jsx';
+import { goToSignIn } from '../shared/session.js';
 import Home from './Home.jsx';
 import MyWork from './MyWork.jsx';
 import SlotSheet from './SlotSheet.jsx';
@@ -92,10 +92,8 @@ export default function App() {
     }
   }, [due]);
 
-  if (!tailor) {
-    return <SignIn tr={tr} lang={lang} onLang={(l) => dispatch({ type: 'SET_LANG', lang: l })}
-      onSignIn={(id) => dispatch({ type: 'SIGN_IN', tailorId: id })} />;
-  }
+  // One sign-in page for everyone (21 Dec 2026): without a session, go back to it.
+  if (!tailor) { goToSignIn(); return null; }
 
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const hourTxt = (h) => new Date(atHour(now, h)).toLocaleTimeString(loc, { hour: 'numeric', hour12: true });

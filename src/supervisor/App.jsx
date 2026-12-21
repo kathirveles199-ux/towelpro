@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
 import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
 import { signInCheck, liveStore } from '../shared/settings.js';
+import { goToSignIn } from '../shared/session.js';
 import { attendanceDay } from '../shared/attendance.js';
 import { AttendanceSheet } from './Attendance.jsx';
 import { useAdminData } from '../shared/adminData.js';
@@ -103,10 +104,8 @@ export default function App() {
   const brokenMachines = new Set(alerts.filter((a) => a.kind === 'repair').map((a) => a.machine));
   const nameOf = (id) => floor.find((x) => x.id === id)?.name ?? id;
 
-  if (!sv.supervisorId) {
-    return <SignIn tr={tr} lang={sv.lang} onLang={(lang) => setSv({ ...sv, lang })}
-      onSignIn={(supervisorId) => setSv({ ...sv, supervisorId })} />;
-  }
+  // One sign-in page for everyone (21 Dec 2026): without a session, go back to it.
+  if (!sv.supervisorId) { goToSignIn(); return null; }
 
   const actions = floorActions({
     floor, now, by: sv.supervisorId, tr, toast: setToast,
@@ -189,40 +188,4 @@ export default function App() {
   );
 }
 
-function SignIn({ tr, lang, onLang, onSignIn }) {
-  const [id, setId] = useState('');
-  const [pin, setPin] = useState('');
-  const [error, setError] = useState('');
-  function submit(e) {
-    e.preventDefault();
-    // Demo: supervisors and their PINs come from the owner's settings (sample S01 / 5678).
-    const s = signInCheck('supervisor', id, pin);
-    if (!s) { setError(tr('wrongPin')); return; }
-    onSignIn(s.id);
-  }
-  return (
-    <div className="tp-signin">
-      <div className="tp-brand">
-        <BrandMark size={64} onDark={false} />
-        <h1 aria-label="TOWEL PRO"><Wordmark height={22} color="var(--tp-navy)" /></h1>
-        <p>{tr('signInTitle')}</p>
-      </div>
-      <form onSubmit={submit} className="tp-form" noValidate>
-        <label>{tr('employeeId')}
-          <input value={id} onChange={(e) => { setId(e.target.value); setError(''); }} autoCapitalize="characters" autoComplete="username" placeholder="S01" />
-        </label>
-        <label>{tr('pin')}
-          <input value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
-            type="password" inputMode="numeric" autoComplete="current-password" placeholder="••••" />
-        </label>
-        {error && <p className="tp-error" role="alert">{error}</p>}
-        <button className="tp-primary tp-wide" type="submit">{tr('signIn')}</button>
-        <p className="tp-hint">{tr('demoHint')}</p>
-      </form>
-      <button className="tp-link" onClick={() => onLang(lang === 'en' ? 'ta' : 'en')}>
-        {lang === 'en' ? 'தமிழில் காட்டு' : 'Show in English'}
-      </button>
-    </div>
-  );
-}
 

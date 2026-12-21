@@ -185,6 +185,15 @@ Changes to shared files:
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
 
+## One link, one sign-in (client's request, 21 Dec 2026)
+Everyone uses the same address (the site's start page). Enter the Employee ID and PIN, and the app opens the right screens: A01 → owner, S… → supervisor, T… → tailor. Helpers do not sign in.
+- Opening a mode's page directly without signing in (e.g. an old tailor link) goes back to the sign-in page, so there are no separate links to hand out and no "page not found".
+- Anyone already signed in on this device is listed at the top ("Continue as Selvam · Supervisor"), so switching between modes on the owner's PC needs no PIN again.
+- Signing out of any mode returns to the sign-in page. A second tailor signing in on the same phone starts clean.
+- The language chosen on the sign-in page carries into the mode.
+- The original prototype is still available as prototype.html.
+- Tested 21 Dec: `npm test` 114 passed (new: which mode an ID + PIN opens, where the session is recorded, a second tailor on one phone). Walkthrough at 390px, 320px and 1366px: tailor.html without a session went to the sign-in page; wrong PIN refused; Tamil sign-in opened the tailor screen in Tamil; sign-out returned to sign-in; S01 opened supervisor, A01 opened owner; "Continue as Selvam" reopened supervisor without a PIN. No errors, no sideways scrolling.
+
 ## No night shift: overtime after 6 pm (client's decision, 21 Dec 2026)
 The factory does not run a night shift. Work after the shift is **overtime**, any time until the next morning.
 - There is one shift, **Day 9 am – 6 pm**. "Night" is removed everywhere. The owner can still edit the Day timings (from tomorrow), and could add a second shift later; the shift buttons only appear when there is more than one.

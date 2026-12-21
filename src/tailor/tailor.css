@@ -268,3 +268,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.2; }
 .tp-logo { display: inline-flex; align-items: center; gap: 10px; flex: none; color: #fff; }
 .tp-mark, .tp-wordmark { display: block; flex: none; }
 .sv-brand { padding-right: 12px; margin-right: 4px; border-right: 1px solid rgba(255, 255, 255, .18); align-self: stretch; }
+/* One sign-in page: people already signed in on this device (21 Dec 2026) */
+.tp-continue { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.tp-continue button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; min-height: 56px; }
+.tp-continue small { display: block; font-weight: 500; opacity: 0.75; }
+.tp-continue .tp-hint { text-align: center; margin-top: 4px; }
