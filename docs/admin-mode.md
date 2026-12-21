@@ -185,6 +185,10 @@ Changes to shared files:
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
 
+## Side menu on every screen size (client's request, 21 Dec 2026)
+The owner's 10 sections are always in a side menu. On a PC (1024px wide and up) it stays open on the left. On tablets and phones a **Menu** button (☰) at the top left slides it in from the left; choosing a section, tapping outside, the ✕ or Esc closes it. Before, smaller screens had a strip of sections under the header that had to be scrolled sideways.
+- Tested at 1366px, 1023px, 768px (Tamil), 390px and 320px (Tamil): the menu opens with the current section focused, Esc returns focus to the Menu button, choosing Inventory opens it and closes the menu, no sideways scrolling.
+
 ## One link, one sign-in (client's request, 21 Dec 2026)
 Everyone uses the same address (the site's start page). Enter the Employee ID and PIN, and the app opens the right screens: A01 → owner, S… → supervisor, T… → tailor. Helpers do not sign in.
 - Opening a mode's page directly without signing in (e.g. an old tailor link) goes back to the sign-in page, so there are no separate links to hand out and no "page not found".
