@@ -42,6 +42,8 @@ import { attendanceDay } from '../shared/attendance.js';
 
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
 import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.js';
+import { USES_SERVER, serverSignOut } from '../shared/api.js';
+
 
 // The 10 tabs agreed in the requirements. Stage 1 builds 1–4 and 7.
 const TABS = [
@@ -208,7 +210,7 @@ export default function App() {
         <button className="tp-ghost" onClick={() => setSession({ ...session, lang: session.lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
           <Languages size={18} aria-hidden="true" /> {session.lang === 'en' ? 'தமிழ்' : 'EN'}
         </button>
-        <button className="tp-ghost tp-icon" onClick={() => setSession({ ...session, adminId: null })} aria-label={tr('signOut')}>
+        <button className="tp-ghost tp-icon" onClick={() => { if (USES_SERVER) serverSignOut(); setSession({ ...session, adminId: null }); }} aria-label={tr('signOut')}>
           <LogOut size={18} aria-hidden="true" />
         </button>
       </header>

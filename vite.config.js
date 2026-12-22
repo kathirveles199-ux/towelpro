@@ -18,5 +18,7 @@ export default defineConfig({
       },
     },
   },
+  // Development with the server (npm run dev:factory): screens on Vite, /api sent to the local TOWEL PRO server.
+  server: { proxy: { '/api': 'http://127.0.0.1:3000' } },
   test: { environment: 'node' },
 })

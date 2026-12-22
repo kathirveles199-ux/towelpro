@@ -12,6 +12,8 @@ import { tailorById, shiftAt, shiftList } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
 import { billAt } from '../shared/orders.js';
 import { goToSignIn } from '../shared/session.js';
+import { USES_SERVER, serverSignOut } from '../shared/api.js';
+
 import Home from './Home.jsx';
 import MyWork from './MyWork.jsx';
 import SlotSheet from './SlotSheet.jsx';
@@ -121,7 +123,7 @@ export default function App() {
             <button className="tm-top-btn" onClick={() => dispatch({ type: 'SET_LANG', lang: lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
               <Languages size={18} aria-hidden="true" /><span>{lang === 'en' ? 'தமிழ்' : 'EN'}</span>
             </button>
-            <button className="tm-top-btn" onClick={() => dispatch({ type: 'SIGN_OUT' })} aria-label={tr('signOut')}>
+            <button className="tm-top-btn" onClick={() => { if (USES_SERVER) serverSignOut(); dispatch({ type: 'SIGN_OUT' }); }} aria-label={tr('signOut')}>
               <LogOut size={18} aria-hidden="true" />
             </button>
           </div>

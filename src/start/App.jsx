@@ -6,6 +6,7 @@ import { people } from '../shared/settings.js';
 import { signInLimited, askPinReset, recoverOwner, startSession, openSessions, openMode, ADMINS, START_LANG_KEY } from '../shared/session.js';
 import { MAX_TRIES, LOCK_MINUTES } from '../shared/pin.js';
 import { formatTime } from '../tailor/rules.js';
+import { USES_SERVER, serverSignIn, serverAskPinReset, serverRecoverAdmin } from '../shared/api.js';
 
 // One sign-in for owner, supervisor and tailor (client's request 21 Dec 2026): one link for everyone;
 // the ID + PIN decide which screens open. Anyone already signed in on this device can continue.
@@ -15,6 +16,11 @@ const T = {
   pin: ['PIN', 'PIN எண்'],
   signIn: ['Sign in', 'உள்நுழை'],
   wrongPin: ['Employee ID or PIN is wrong. Check and try again.', 'பணியாளர் எண் அல்லது PIN தவறு. சரிபார்த்து மீண்டும் முயலவும்.'],
+  notOnFactoryNetwork: ['Connect to the factory Wi-Fi to sign in.', 'உள்நுழைய தொழிற்சாலை Wi-Fi-இல் இணையவும்.'],
+  noAccess: ['Helpers do not sign in. The supervisor marks your attendance.', 'உதவியாளர்கள் உள்நுழைய வேண்டியதில்லை. மேற்பார்வையாளர் உங்கள் வருகையைக் குறிப்பார்.'],
+  offline: ['The TOWEL PRO server is not answering. Check the Wi-Fi, then try again.', 'TOWEL PRO சர்வர் பதிலளிக்கவில்லை. Wi-Fi-ஐச் சரிபார்த்து மீண்டும் முயலவும்.'],
+  serverError: ['Something went wrong on the server. Try again; if it happens again, tell the admin.', 'சர்வரில் பிழை. மீண்டும் முயலவும்; மீண்டும் நடந்தால் நிர்வாகியிடம் சொல்லவும்.'],
+  badRequest: ['Something went wrong on the server. Try again; if it happens again, tell the admin.', 'சர்வரில் பிழை. மீண்டும் முயலவும்; மீண்டும் நடந்தால் நிர்வாகியிடம் சொல்லவும்.'],
   triesLeft: ['Tries left before a {m}-minute lock: {n}', '{m} நிமிடப் பூட்டுக்கு முன் மீதமுள்ள முயற்சிகள்: {n}'],
   locked: ['Too many wrong PINs for this ID. Try again after {time}, or tap "Forgot PIN?".', 'இந்த எண்ணுக்குப் பல முறை தவறான PIN. {time}-க்குப் பிறகு முயலவும், அல்லது "PIN மறந்துவிட்டதா?" அழுத்தவும்.'],
   forgot: ['Forgot PIN?', 'PIN மறந்துவிட்டதா?'],
@@ -48,7 +54,7 @@ const T = {
 
 export default function App() {
   const [lang, setLang] = useState(() => readJSON(START_LANG_KEY, 'en'));
-  const tr = (k, v = {}) => T[k][lang === 'ta' ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+  const tr = (k, v = {}) => (T[k] ?? T.serverError)[lang === 'ta' ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
   const [id, setId] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -59,7 +65,7 @@ export default function App() {
   const [recMsg, setRecMsg] = useState(null);
   async function recover(e) {
     e.preventDefault();
-    const r = await recoverOwner(id, rec.code, rec.pin, rec.again);
+    const r = USES_SERVER ? await serverRecoverAdmin(id, rec.code, rec.pin, rec.again) : await recoverOwner(id, rec.code, rec.pin, rec.again);
     if (r === 'done') { setRecMsg({ ok: true, text: tr('recovered') }); setRec({ code: '', pin: '', again: '' }); setPin(''); return; }
     setRecMsg({ ok: false, text: r.error === 'locked' ? tr('codeLocked', { time: formatTime(r.until) }) : tr(r.error) });
   }
@@ -70,9 +76,14 @@ export default function App() {
   const nameOf = (s) => (s.role === 'admin' ? ADMINS.find((a) => a.id === s.id)?.name : people().find((p) => p.id === s.id)?.name) ?? s.id;
   const open = openSessions();
 
-  function submit(e) {
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
     e.preventDefault();
-    const r = signInLimited(id, pin);
+    if (busy) return;
+    setBusy(true);
+    // Factory build: the server checks the PIN; the demo checks it in the browser.
+    const r = USES_SERVER ? await serverSignIn(id, pin) : signInLimited(id, pin);
+    setBusy(false);
     if (r.error === 'locked') { setError(tr('locked', { time: formatTime(r.until) })); setNote(''); return; }
     if (r.error === 'wrongPin') { setError(tr('wrongPin')); setNote(r.left <= MAX_TRIES - 2 ? tr('triesLeft', { n: r.left, m: LOCK_MINUTES }) : ''); return; }
     if (r.error) { setError(tr(r.error)); setNote(''); return; }
@@ -117,7 +128,7 @@ export default function App() {
           <button type="button" className="tp-link" onClick={backToSignIn}>{tr('back')}</button>
         </form>
       ) : forgot ? (
-        <form key="forgot" className="tp-form" noValidate onSubmit={(e) => { e.preventDefault(); setAsked(askPinReset(id)); }}>
+        <form key="forgot" className="tp-form" noValidate onSubmit={async (e) => { e.preventDefault(); setAsked(USES_SERVER ? await serverAskPinReset(id) : askPinReset(id)); }}>
           <h2 className="tp-forgot-title">{tr('forgotTitle')}</h2>
           <p className="tp-hint">{tr('forgotHelp')}</p>
           <label>{tr('employeeId')}
@@ -137,7 +148,7 @@ export default function App() {
             type="password" inputMode="numeric" autoComplete="current-password" placeholder="••••••" maxLength={6} />
         </label>
         {error && <p className="tp-error" role="alert">{error}{note && <><br />{note}</>}</p>}
-        <button className="tp-primary tp-wide" type="submit">{tr('signIn')}</button>
+        <button className="tp-primary tp-wide" type="submit" disabled={busy} aria-busy={busy}>{tr('signIn')}</button>
         <button type="button" className="tp-link" onClick={() => { setForgot(true); setError(''); setNote(''); }}>{tr('forgot')}</button>
         <p className="tp-hint">{tr('demoHint')}</p>
       </form>
