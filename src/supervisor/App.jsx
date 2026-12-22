@@ -5,6 +5,8 @@ import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
 import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
 import { signInCheck, liveStore } from '../shared/settings.js';
 import { goToSignIn } from '../shared/session.js';
+import { USES_SERVER, serverSignOut } from '../shared/api.js';
+
 import { attendanceDay } from '../shared/attendance.js';
 import { AttendanceSheet } from './Attendance.jsx';
 import { useAdminData } from '../shared/adminData.js';
@@ -132,7 +134,7 @@ export default function App() {
         <button className="tp-ghost" onClick={() => setSv({ ...sv, lang: sv.lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
           <Languages size={18} aria-hidden="true" /> {sv.lang === 'en' ? 'தமிழ்' : 'EN'}
         </button>
-        <button className="tp-ghost tp-icon" onClick={() => setSv({ ...sv, supervisorId: null })} aria-label={tr('signOut')}>
+        <button className="tp-ghost tp-icon" onClick={() => { if (USES_SERVER) serverSignOut(); setSv({ ...sv, supervisorId: null }); }} aria-label={tr('signOut')}>
           <LogOut size={18} aria-hidden="true" />
         </button>
       </header>
