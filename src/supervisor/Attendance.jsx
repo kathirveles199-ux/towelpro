@@ -82,6 +82,44 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
   );
 }
 
+// Several days: each person's days and hours added up (owner's request, 23 Dec 2026).
+export function AttendanceRange({ ctx, dayRows }) {
+  const { tr } = ctx;
+  const [role, setRole] = useState('all');
+  const by = new Map();
+  for (const rows of dayRows) {
+    for (const r of rows) {
+      const p = by.get(r.id) ?? { id: r.id, name: r.name, role: r.role, present: 0, absent: 0, unmarked: 0, working: 0, overtime: 0 };
+      p[r.present ? 'present' : r.unmarked ? 'unmarked' : 'absent'] += 1;
+      p.working += r.workingMs ?? 0; p.overtime += r.overtimeMs ?? 0;
+      by.set(r.id, p);
+    }
+  }
+  const shown = [...by.values()].filter((p) => role === 'all' || p.role === role).sort((a, b) => a.id.localeCompare(b.id));
+  return (
+    <section className="tp-section sv-att">
+      <div className="sv-chips" role="group" aria-label={tr('role')}>
+        {ROLES.map((r) => <button key={r} className={role === r ? 'on' : ''} aria-pressed={role === r} onClick={() => setRole(r)}>{tr(`r_${r}`)}</button>)}
+      </div>
+      <div className="ad-table-wrap">
+        <table className="ad-table">
+          <thead><tr>
+            <th scope="col">{tr('name')}</th><th scope="col" className="num">{tr('att_present')}</th><th scope="col" className="num">{tr('att_absent')}</th>
+            <th scope="col" className="num">{tr('att_unmarked')}</th><th scope="col" className="num">{tr('att_working')}</th><th scope="col" className="num">{tr('att_overtime')}</th>
+          </tr></thead>
+          <tbody>
+            {shown.map((p) => (
+              <tr key={p.id}><th scope="row"><b>{p.name}</b><small>{p.id} · {tr(`r_${p.role}`)}</small></th>
+                <td className="num">{p.present}</td><td className="num">{p.absent}</td><td className="num">{p.unmarked}</td>
+                <td className="num">{hrs(p.working)}</td><td className="num">{hrs(p.overtime)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function CorrectSheet({ ctx, row, dayStart, onClose, onSave }) {
   const { tr, lang } = ctx;
   const [f, setF] = useState({
