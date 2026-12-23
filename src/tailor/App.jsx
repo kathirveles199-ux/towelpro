@@ -10,7 +10,7 @@ import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand from '../shared/Brand.jsx';
 import { tailorById, shiftAt, shiftList, shiftOnDay } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
-import { billAt } from '../shared/orders.js';
+import { billAt, jobsForSlot } from '../shared/orders.js';
 import { goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 
@@ -153,7 +153,8 @@ export default function App() {
       </nav>
 
       {sheetOpen && oldestDue && (
-        <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} jobs={active} myBill={myBill} allSlots={shift.slots}
+        <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} jobs={jobsForSlot(admin.jobs, active, oldestDue)}
+          myBill={billAt(tailor, oldestDue.startsAt, assignments, jobsForSlot(admin.jobs, active, oldestDue))} allSlots={shift.slots}
           remaining={due.length - 1} ending={shift.ending}
           onSubmit={(lines) => { dispatch({ type: 'SUBMIT_SLOT', slotId: oldestDue.id, lines }); if (due.length <= 1) setSheetOpen(false); }}
           onClose={() => setSheetOpen(false)} />

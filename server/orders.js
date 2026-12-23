@@ -60,7 +60,9 @@ export async function ordersFor(pool, session, now) {
   if (session.mode === 'supervisor') return { jobs: safe.jobs, activeBills: active.map((j) => j.billNo), assignments: await loadAssignments(pool) };
   const { rows: [p] } = await pool.query('select id, home_machine from people where id = $1', [session.person.id]);
   const myBill = billAt({ id: p.id, homeMachine: p.home_machine, sample: false }, now, await loadAssignments(pool), active);
-  return { jobs: safe.activeJobs, activeBills: active.map((j) => j.billNo), myBill };
+  // Plus orders finished in the last two days: an hour worked on one may still be waiting to be entered.
+  const recent = safe.jobs.filter((j) => !active.some((a) => a.billNo === j.billNo) && j.stitchingEndedAt > now - 2 * 86400000);
+  return { jobs: [...safe.activeJobs, ...recent], activeBills: active.map((j) => j.billNo), myBill };
 }
 
 // One save at a time for orders, and a repeated request (weak Wi-Fi, double tap) is answered, not saved again.

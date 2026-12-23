@@ -384,6 +384,7 @@ The owner is taking more customers, so stitching is no longer one order at a tim
 15. **Tamil wording** from the client's words sheet: தைப்பவர் (tailor), ஷிப்ட் (shift), மணி நேரம் (hour), நிர்வாகி (admin), டெலிவரி (delivery), கூலி (tailor rate). `src/shared/words.test.js` stops the old words coming back.
 16. **Customer price per piece** for each stitch size (¼, ½, ¾ inch) of each item, without GST, optional, set or changed at any time (each change is logged). Only the admin sees it: supervisor and tailor screens never receive it and the order summary leaves it out. The bill does not say how many pieces are stitched at each size, so the order value is shown as the lowest and highest it can be.
 17. **Charged separately, not in this release:** the admin chooses the basis, per item or per stitch size, for the customer price and for the tailor's pay (client, 23 Dec).
+18. **Entry after stitching is finished** (client, 23 Dec): a tailor can still enter pieces for an hour that began before the order was marked finished, so work done is not lost from pay. Hours that begin afterwards cannot be entered on it.
 
 ## Client decisions (20 Dec 2026, parallel job orders)
 1. Several job orders can be active at the same time; no limit.

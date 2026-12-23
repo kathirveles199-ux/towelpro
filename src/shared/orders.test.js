@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { activeJobs, defaultBill, billAt, assignOrder, jobOfLine, lineBill } from './orders.js';
+import { activeJobs, defaultBill, billAt, assignOrder, jobOfLine, lineBill, jobsForSlot } from './orders.js';
 import { SAMPLE_JOB_ORDERS } from './adminData.js';
 import { buildFloor, emptyOverlay, jobProgress } from '../supervisor/floor.js';
 import { handoverFlow, withStatus, teamHistory } from '../supervisor/stage2.js';
@@ -65,5 +65,23 @@ describe('parallel job orders (client decisions 20 Dec 2026)', () => {
     expect(jobOfLine({ itemId: 'q2' }, SAMPLE_JOB_ORDERS).billNo).toBe('2490');
     expect(lineBill({ itemId: 'i1' }, SAMPLE_JOB_ORDERS)).toBe('2481');
     expect(lineBill({ billNo: '2490', itemId: 'q1' }, SAMPLE_JOB_ORDERS)).toBe('2490');
+  });
+});
+
+describe('entering an hour after its order was finished', () => {
+  const h = (n) => n * 3600000;
+  const job = (billNo, activatedAt, stitchingEndedAt) => ({ billNo, activatedAt, ...(stitchingEndedAt ? { stitchingEndedAt } : {}) });
+  const slot = { startsAt: h(15), endsAt: h(16) };
+  const bills = (jobs, active = []) => jobsForSlot(jobs, active, slot).map((j) => j.billNo);
+
+  it('keeps an order finished during or after the hour', () => {
+    expect(bills([job('A', h(9), h(15.5)), job('B', h(9), h(17))])).toEqual(['A', 'B']);
+  });
+  it('leaves out an order finished before the hour, or started after it', () => {
+    expect(bills([job('A', h(9), h(15)), job('B', h(16), h(17))])).toEqual([]);
+  });
+  it('lists an order still being stitched once, and no order that only waits in the queue', () => {
+    const active = job('C', h(9));
+    expect(bills([active, { billNo: 'D' }], [active])).toEqual(['C']);
   });
 });

@@ -338,6 +338,22 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       expect((await post(url, t, { lines: [line(40)] })).json()).toEqual({ code: 'notDue' });
     });
 
+    it('still takes an hour worked before its order was finished', async () => {
+      now = on(12, 1);
+      expect((await post('/api/job-orders/9100/events', a, { event: 'finishStitching' })).statusCode).toBe(200);
+      const d = await day(t); // the 11-12 hour is waiting
+      const url = `/api/my/slots/${d.shift.slots[1].id}/entry`;
+      expect((await post(url, t, { lines: [] })).json()).toEqual({ code: 'needLine' });
+      expect((await post(url, t, { lines: [line(30)] })).json().shift.slots[1].lines).toMatchObject([{ qty: 30, ratePaise: 80 }]);
+      now = on(14, 1);
+      const [, , noon, after] = (await day(t)).shift.slots; // 12-1 began before the order was finished, 1-2 after
+      expect((await post(`/api/my/slots/${noon.id}/entry`, t, { lines: [line(5)] })).statusCode).toBe(200);
+      expect((await post(`/api/my/slots/${after.id}/entry`, t, { lines: [line(5)] })).statusCode).toBe(400);
+      // another order is still being stitched, so the hour is entered on that one
+      expect((await post(`/api/my/slots/${after.id}/entry`, t, { lines: [line(0, { billNo: '9001', itemId: '9001-1' })] })).statusCode).toBe(200);
+      expect((await post('/api/job-orders/9100/events', a, { event: 'makeActive' })).statusCode).toBe(200);
+    });
+
     it('pauses work for a repair, which the tailor cannot resume', async () => {
       expect((await post('/api/my/alerts', t, { kind: 'repair' })).statusCode).toBe(200);
       expect((await day(t)).shift.pause).toMatchObject({ reason: 'repair' });
