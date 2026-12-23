@@ -34,6 +34,7 @@ const T = {
   piecesByHour: ['Pieces by hour', 'மணி வாரியாக துண்டுகள்'],
   jobOrder: ['Active job order', 'நடப்பு வேலை ஆர்டர்'],
   activeOrders: ['Active job orders', 'நடப்பு வேலை ஆர்டர்கள்'],
+  noJobsYet: ['No job orders yet. The admin adds them in Job orders.', 'இன்னும் வேலை ஆர்டர் இல்லை. நிர்வாகி வேலை ஆர்டர்களில் சேர்ப்பார்.'],
   noActiveOrders: ['No job order is active. The admin makes an order active from Job orders.', 'எந்த ஆர்டரும் நடப்பில் இல்லை. நிர்வாகி வேலை ஆர்டர்களில் நடப்பாக்குவார்.'],
   tailorsOn: ['Tailors on it: {n}', 'தைப்பவர்கள்: {n}'],
   order: ['Order', 'ஆர்டர்'],
