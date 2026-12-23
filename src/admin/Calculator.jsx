@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, X, Download, Eraser } from 'lucide-react';
+import { USES_SERVER } from '../shared/api.js';
 import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { periodText } from '../shared/period.js';
 import { readJSON, writeJSON } from '../shared/bus.js';
@@ -14,7 +15,7 @@ const KEY = 'towelpro.calc.v1'; // the admin's unfinished sum on this device, no
 export default function Calculator({ ctx, floor, now, overlay, prices, store, jobs }) {
   const { tr, lang } = ctx;
   const [d, setD] = useState(() => readJSON(KEY) ?? blankCalc());
-  const [period, setPeriod] = useState('d30');
+  const [period, setPeriod] = useState(USES_SERVER ? 'today' : 'd30');
   useEffect(() => writeJSON(KEY, d), [d]);
   const r = useMemo(() => calculate(d), [d]);
   const money = (p) => formatRupees(p, lang);
@@ -52,7 +53,7 @@ export default function Calculator({ ctx, floor, now, overlay, prices, store, jo
         <section className="tp-section">
           <h2>{tr('calc_fillTitle')}</h2>
           <p className="tp-muted sv-small">{tr('calc_fillHelp')}</p>
-          <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={['today', 'd7', 'd30']} now={now} />
+          {!USES_SERVER && <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={['today', 'd7', 'd30']} now={now} />}
           <div className="ad-calc-btns">
             <button type="button" className="tp-primary" onClick={fill}><Download size={16} aria-hidden="true" /> {tr('calc_fill', { p: periodText(tr, lang, period) })}</button>
             <button type="button" className="tp-outline" onClick={() => setD(blankCalc())}><Eraser size={16} aria-hidden="true" /> {tr('calc_clear')}</button>

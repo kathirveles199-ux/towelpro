@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { USES_SERVER } from '../shared/api.js';
 import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { Wrench, Droplet } from 'lucide-react';
 import { machineTable } from '../supervisor/stage2.js';
@@ -34,7 +35,7 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
       <section className="tp-section ad-machines">
         <div className="ad-sec-head">
           <h2>{tr('machineMgmt')}</h2>
-          <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />
+          {!USES_SERVER && <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />}
         </div>
         <div className="ad-table-wrap">
           <table className="ad-table ad-mtable">

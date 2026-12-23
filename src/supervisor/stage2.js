@@ -1,6 +1,7 @@
 // Supervisor stage 2 rules: Machine Management (S-08 to S-10), Employee Development (S-11, S-12)
 // and Production Handover (S-13 to S-15). Pure functions: no React, no storage.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.2).
+import { USES_SERVER } from '../shared/api.js';
 import { partsFor } from '../shared/parts.js';
 import { periodRange } from '../shared/period.js';
 import { issuedIn } from '../shared/stock.js';
@@ -8,7 +9,6 @@ import { ROSTER, pastSampleDay, tailorTotals, emptyOverlay, dayKey } from './flo
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS, SAMPLE_PRICES, earlierEntered } from '../shared/adminData.js';
-import { USES_SERVER } from '../shared/api.js';
 import { activeJobs, sampleBillsOnDay, lineBill } from '../shared/orders.js';
 
 const DAY_MS = 24 * HOUR_MS;
@@ -99,7 +99,8 @@ export function validateAmount(kind, value, unit = 'kg') {
 export function consumableLogs(machine, now, period, overlay = emptyOverlay(), floor = []) {
   const { from, to, days } = periodRange(now, period);
   const logs = [];
-  for (const d of days) logs.push(...sampleLogs(machine, d, now));
+  // The factory build never shows sample logs, repairs or prices as its own.
+  if (!USES_SERVER) for (const d of days) logs.push(...sampleLogs(machine, d, now));
   // The live tailor's own logs (tailor mode), on whatever machine they were on at the time.
   for (const t of floor.filter((x) => x.live)) {
     for (const s of t.slots) for (const m of s.maint ?? []) {
@@ -149,7 +150,7 @@ export function parseCost(value) {
 // Repairs on one machine in the period: earlier ones (sample) and today's alerts, with downtime and cost.
 export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()) {
   const { from, to } = periodRange(now, period);
-  const past = PAST_REPAIRS.filter((r) => r.machine === machine).map((r) => {
+  const past = (USES_SERVER ? [] : PAST_REPAIRS).filter((r) => r.machine === machine).map((r) => {
     const at = atHour(now, 0) - r.daysAgo * DAY_MS + (r.from[0] * 60 + r.from[1]) * 60000;
     return { id: `PR-${machine}-${r.daysAgo}`, at, fixedAt: at + r.mins * 60000, costPaise: r.costPaise, labourPaise: r.costPaise, note: r.note, status: 'closed' };
   });

@@ -86,6 +86,7 @@ const T = {
   oneTopup: ['1 top-up', '1 முறை'],
   monthEarnings: ['{m} earnings', '{m} வருமானம்'],
   noMonthWork: ['No work recorded last month.', 'கடந்த மாதம் வேலை பதிவாகவில்லை.'],
+  monthNoteReal: ['Approved pieces × the rate on each entry.', 'ஒப்புதல் பெற்ற துண்டுகள் × ஒவ்வொரு பதிவின் கூலி.'],
   monthNote: ['Approved pieces × the rate on each entry. Sample data – demo only.', 'ஒப்புதல் பெற்ற துண்டுகள் × ஒவ்வொரு பதிவின் கூலி. மாதிரி தரவு – டெமோ மட்டும்.'],
   daysWorked: ['Days worked', 'வேலை நாட்கள்'],
   noEarlierWork: ['No work recorded in the last 7 days.', 'கடந்த 7 நாட்களில் வேலை பதிவாகவில்லை.'],

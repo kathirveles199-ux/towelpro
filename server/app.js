@@ -8,6 +8,7 @@ import { networkChecker } from './config.js';
 import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signin.js';
 import { ordersFor, once, saveNewOrder, saveOrderChange, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
 import { tailorDay } from './tailorDay.js';
+import { recordsFor, changeRecords, myHistory } from './records.js';
 import { setupFor, changeSetup, makeRecoveryCode } from './setup.js';
 import { SETUP_ACTIONS } from '../src/admin/setupActions.js';
 import { floorFor, approveLines, fixAlert, swapMachines, settle } from './floor.js';
@@ -133,6 +134,7 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
 
   // ---------- the tailor's own day ----------
   const tailorOnly = only('tailor');
+  app.get('/api/my/history', { preHandler: tailorOnly }, async (req) => myHistory(pool, req.session.person.id, clock()));
   app.get('/api/my/day', { preHandler: tailorOnly }, async (req) => {
     const now = clock();
     return (await once(pool, { personId: req.session.person.id, now }, (db) => tailorDay(db, req.session, now))).body;
@@ -157,6 +159,13 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
     preHandler: only('admin'), schema: { body: object({ action: { type: 'string', enum: [...SETUP_ACTIONS, 'declinePinReset'] }, args: { type: 'object' } }) },
   }, async (req, reply) => save(req, reply, (db, now) => changeSetup(db, req.session, req.body, now)));
   app.post('/api/admin-recovery/make', { preHandler: only('admin') }, async (req) => makeRecoveryCode(pool, req.session, clock()));
+
+  // ---------- attendance and expenses ----------
+  app.get('/api/records', { preHandler: only('admin', 'supervisor') }, async (req) => recordsFor(pool, req.session, clock()));
+  app.post('/api/records', {
+    preHandler: only('admin', 'supervisor'),
+    schema: { body: object({ action: { type: 'string', enum: ['startShift', 'endShift', 'markRegister', 'setAttendance', 'addExpense', 'cancelExpense'] }, args: { type: 'object' } }) },
+  }, async (req, reply) => save(req, reply, (db, now) => changeRecords(db, req.session, req.body, now)));
 
   // ---------- the supervisor's floor (the admin may do the same) ----------
   const floorStaff = only('supervisor', 'admin');

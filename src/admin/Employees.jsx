@@ -26,8 +26,7 @@ const ROLES = ['all', 'tailor', 'helper', 'supervisor'];
 export default function Employees({ ctx, floor, now, overlay, store, save, by, admin, onToast }) {
   const { tr, lang } = ctx;
   const [view, setView] = useState('grid');
-  // Factory build: earlier days are not read from the server yet, so only today is shown.
-  const [period, setPeriod] = useState(USES_SERVER ? 'today' : 'd7');
+  const [period, setPeriod] = useState('d7');
   const [role, setRole] = useState('all');
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
@@ -51,7 +50,7 @@ export default function Employees({ ctx, floor, now, overlay, store, save, by, a
             <button type="button" role="radio" aria-checked={view === 'grid'} className={view === 'grid' ? 'on' : ''} onClick={() => setView('grid')}><LayoutGrid size={16} aria-hidden="true" /> {tr('grid')}</button>
             <button type="button" role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><List size={16} aria-hidden="true" /> {tr('list')}</button>
           </div>
-          {!USES_SERVER && <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />}
+          <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />
           <button className="tp-primary ad-push" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" /> {tr('createEmployee')}</button>
         </div>
         <div className="ad-bar-row">

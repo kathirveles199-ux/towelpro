@@ -7,6 +7,7 @@
 //   on or before the day of use; a part fitted to a machine is costed from the latest stock price (editable).
 // - A part cannot be recorded as fitted if the stock does not have enough. The supervisor or owner can
 //   record a purchase on the spot ("Received now"); it goes into the floor record as a stock receipt.
+import { USES_SERVER } from './api.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { allMachines } from './settings.js';
 import { partsList, partsSince } from './parts.js';
@@ -42,12 +43,12 @@ const stockOf = (store) => store?.stock ?? {};
 // overlay.stockIns: purchases recorded at a machine by the supervisor or owner (shared floor record).
 export function receipts(store, now, overlay = {}) {
   return [
-    ...SAMPLE_RECEIPTS.map((r) => ({ ...r, at: atHour(now, 0) - r.daysAgo * DAY_MS + 10 * HOUR_MS })),
+    ...(USES_SERVER ? [] : SAMPLE_RECEIPTS).map((r) => ({ ...r, at: atHour(now, 0) - r.daysAgo * DAY_MS + 10 * HOUR_MS })),
     ...(stockOf(store).receipts ?? []),
     ...(overlay?.stockIns ?? []),
   ];
 }
-export const minLevels = (store) => ({ ...SAMPLE_MIN, ...(stockOf(store).min ?? {}) });
+export const minLevels = (store) => ({ ...(USES_SERVER ? {} : SAMPLE_MIN), ...(stockOf(store).min ?? {}) });
 
 const settingsOf = (store) => store?.settings ?? {};
 export const customItems = (store) => settingsOf(store).stockCustom ?? [];

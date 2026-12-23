@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CircleCheck, RotateCcw, Hourglass, ChevronRight, ClipboardPen } from 'lucide-react';
 import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel } from './rules.js';
 import { tailorDays, lastMonthSummary } from '../supervisor/stage2.js';
 import { dayKey } from '../supervisor/floor.js';
 import RateTable from '../shared/RateTable.jsx';
-import { USES_SERVER } from '../shared/api.js';
+import { USES_SERVER, api } from '../shared/api.js';
 import { HourPopup } from './SlotTimeline.jsx';
 
 // "My work": what needs the tailor's attention first, then the job order, today's hours with
@@ -103,8 +103,7 @@ export default function MyWork({ ctx, state, now, job, active = [], jobs = [], o
         )}
       </section>
 
-      {/* Earlier days are still sample figures: they are not shown where real work is recorded. */}
-      {USES_SERVER ? <p className="tm-note">{tr('historyLater')}</p> : <>
+      {USES_SERVER ? <ServerHistory ctx={ctx} dateFmt={dateFmt} fmt={fmt} /> : <>
         <LastMonth ctx={ctx} tailorId={state.tailorId} now={now} fmt={fmt} />
         <LastDays ctx={ctx} tailorId={state.tailorId} now={now} dateFmt={dateFmt} fmt={fmt} />
       </>}
@@ -126,13 +125,32 @@ function TodayStrip({ ctx, shift, now }) {
   );
 }
 
+// Factory build: the tailor's own earlier days, from the server.
+function ServerHistory({ ctx, dateFmt, fmt }) {
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let on = true;
+    api('GET', '/api/my/history').then((r) => { if (on) { if (r.ok) setData(r.data); else setFailed(true); } });
+    return () => { on = false; };
+  }, []);
+  if (failed) return <p className="tm-note">{ctx.tr('offlineNotSaved')}</p>;
+  if (!data) return <p className="tm-note">{ctx.tr('connecting')}</p>;
+  return (
+    <>
+      <LastMonth ctx={ctx} summary={data.lastMonth} fmt={fmt} />
+      <LastDays ctx={ctx} recorded={data.days} dateFmt={dateFmt} fmt={fmt} />
+    </>
+  );
+}
+
 // The tailor's last 7 days before today: a total, then each day (a day not worked is shown as such).
 // Same figures as the supervisor's Team tab.
-function LastDays({ ctx, tailorId, now, dateFmt, fmt }) {
+function LastDays({ ctx, tailorId, now, recorded, dateFmt, fmt }) {
   const { tr, lang } = ctx;
-  const today = dayKey(now);
+  const today = recorded ? '' : dayKey(now);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute once a day, not every second
-  const days = useMemo(() => tailorDays(tailorId, now, 7), [tailorId, today]);
+  const days = useMemo(() => recorded ?? tailorDays(tailorId, now, 7), [tailorId, today, recorded]);
   const worked = days.filter((d) => d.present);
   const sum = (k) => worked.reduce((a, d) => a + d[k], 0);
   return (
@@ -150,7 +168,7 @@ function LastDays({ ctx, tailorId, now, dateFmt, fmt }) {
         {days.map((d) => (d.present ? (
           <li key={d.date}>
             <div className="tm-day-head">
-              <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)} · {tr('bill')} {d.bills.join(', ')}</small></span>
+              <span><b>{dateFmt(d.date)}</b><small>{tr('workingHours')}: {formatDuration(d.workingMs, lang)} {d.bills.length > 0 && <> · {tr('bill')} {d.bills.join(', ')}</>}</small></span>
               <b className="tm-day-money">{formatRupees(d.earningsPaise, lang)}</b>
             </div>
             <dl className="tm-day-counts">
@@ -165,17 +183,17 @@ function LastDays({ ctx, tailorId, now, dateFmt, fmt }) {
           </li>
         )))}
       </ul>
-      <p className="tm-note">{tr('sampleData')}</p>
+      {!USES_SERVER && <p className="tm-note">{tr('sampleData')}</p>}
     </section>
   );
 }
 
 // Last completed month's earnings (client's request 19 Dec 2026), above the last 7 days.
-function LastMonth({ ctx, tailorId, now, fmt }) {
+function LastMonth({ ctx, tailorId, now, summary, fmt }) {
   const { tr, lang } = ctx;
-  const month = new Date(now).getMonth();
+  const month = summary ? -1 : new Date(now).getMonth();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute when the month changes, not every second
-  const m = useMemo(() => lastMonthSummary(tailorId, now), [tailorId, month]);
+  const m = useMemo(() => summary ?? lastMonthSummary(tailorId, now), [tailorId, month, summary]);
   const name = new Date(m.monthStart).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { month: 'long', year: 'numeric' });
   return (
     <section className="tm-panel tm-month" aria-labelledby="mw-month">
@@ -188,7 +206,7 @@ function LastMonth({ ctx, tailorId, now, fmt }) {
             <div><dt>{tr('approved')}</dt><dd>{fmt(m.approved)}</dd></div>
             <div><dt>{tr('returned')}</dt><dd>{fmt(m.returned)}</dd></div>
           </dl>
-          <p className="tm-note">{tr('monthNote')}</p>
+          <p className="tm-note">{tr(USES_SERVER ? 'monthNoteReal' : 'monthNote')}</p>
         </>
       )}
     </section>

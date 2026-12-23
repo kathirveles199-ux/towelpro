@@ -11,6 +11,8 @@ import { atHour, HOUR_MS, shiftHours } from '../tailor/rules.js';
 import { people, shiftOnDay, shiftAt } from './settings.js';
 import { pastSampleDay } from '../supervisor/floor.js';
 import { machineTimeline, todaysMoves } from './machines.js';
+import { USES_SERVER } from './api.js';
+import { serverDays } from './serverDays.js';
 import { registerMismatch } from './register.js';
 
 const DAY_MS = 24 * HOUR_MS;
@@ -88,6 +90,12 @@ export function attendanceDay(dayStart, { now, floor = [], tailorState = null, c
   return everyone.map((p) => {
     let row;
     if (isFuture) row = { present: false };
+    else if (p.role === 'tailor' && USES_SERVER) {
+      // Only what was recorded: no sample lunches, forgotten sign-outs or earlier days.
+      row = serverDays[key]?.[p.id] ? { ...serverDays[key][p.id] } : { present: false, unmarked: true };
+      const t = floor.find((x) => x.id === p.id);
+      if (row.present && t) row.machines = [...new Set(machineTimeline(p.id, t.homeMachine ?? t.machine, dayMoves, day, Math.min(now, day + DAY_MS)).map((s) => s.machine))];
+    }
     else if (p.role === 'tailor') {
       let t = floor.find((x) => x.id === p.id);
       // At 2 am today's floor still shows last night's shift: that belongs to yesterday, and tonight's has not started.

@@ -85,7 +85,10 @@ export const withoutPrices = (data) => {
 
 // In the factory build the orders come from the server, whatever this browser has saved.
 export const withServerOrders = (store, server) => (USES_SERVER
-  ? { ...withSetup(store, server?.setup), jobOrders: server?.jobOrders ?? [], activeBills: server?.activeBills ?? [] }
+  ? {
+    ...withSetup(store, server?.setup), jobOrders: server?.jobOrders ?? [], activeBills: server?.activeBills ?? [],
+    expenses: server?.records?.expenses ?? [], expensesCancelled: server?.records?.expensesCancelled ?? {},
+  }
   : store);
 
 // For the supervisor and tailor screens. Re-renders when the admin changes something in another tab or page.

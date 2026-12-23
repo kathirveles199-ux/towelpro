@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, USES_SERVER } from './api.js';
 import { goToSignIn } from './session.js';
 import { setLiveStore } from './settings.js';
+import { setServerDays, setServerPieces } from './serverDays.js';
 import { readJSON } from './bus.js';
 import { ADMIN_KEY } from './adminData.js';
 
@@ -16,6 +17,7 @@ export const onSignedOut = (role, fn) => { screen = role; signedOut = fn; };
 let timer = null;
 let setup = null;               // people and settings; they change rarely, so they are read less often
 let polls = 0;
+let records = null;             // attendance (and, for the admin, expenses)
 
 // Settings and people from the server replace whatever this browser has saved.
 export const withSetup = (store, s) => ({
@@ -28,11 +30,16 @@ export async function refreshOrders({ settings = false } = {}) {
     const s = await api('GET', '/api/setup');
     if (s.ok) { setup = s.data; setLiveStore(withSetup(readJSON(ADMIN_KEY) ?? {}, setup)); }
   }
+  // Attendance and expenses: supervisor and admin screens, about once a minute and after each save.
+  if (screen !== 'tailor' && (settings || !records || polls % 6 === 1)) {
+    const x = await api('GET', '/api/records');
+    if (x.ok) { records = x.data; setServerDays(records.tailorDays); setServerPieces(records.pieces); }
+  }
   const r = await api('GET', '/api/job-orders');
   // One sign-in per device: if someone else has signed in here since, this screen is no longer theirs.
   if (r.status === 401 || (r.ok && screen && r.data.mode !== screen)) { signedOut(); goToSignIn(); return; }
   if (!r.ok) return; // weak Wi-Fi: keep showing what was last read
-  data = { jobOrders: r.data.jobs, activeBills: r.data.activeBills, assignments: r.data.assignments ?? [], myBill: r.data.myBill ?? null, setup };
+  data = { jobOrders: r.data.jobs, activeBills: r.data.activeBills, assignments: r.data.assignments ?? [], myBill: r.data.myBill ?? null, setup, records };
   listeners.forEach((l) => l(data));
 }
 
