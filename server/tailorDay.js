@@ -5,7 +5,7 @@ import { reducer, advance } from '../src/tailor/state.js';
 import { validateLine, rateFor, runningSlot } from '../src/tailor/rules.js';
 import { shiftAt, shiftOnDay, shiftList } from '../src/shared/settings.js';
 import { loadStore } from './orders.js';
-import { jobsForSlot, activeJobs } from '../src/shared/orders.js';
+import { jobsForSlot, hourWaits, activeJobs } from '../src/shared/orders.js';
 import { machineAt, todaysMoves } from '../src/shared/machines.js';
 import { audit } from './db.js';
 
@@ -160,7 +160,8 @@ const ACTIONS = {
     if (slot.status !== 'due') return no('notDue');
     const store = await loadStore(db);
     const open = jobsForSlot(store.jobOrders, activeJobs(store.jobOrders, store.activeBills), slot);
-    // With an order to enter on, the hour needs a line (0 pieces is allowed); with none it is saved empty.
+    if (hourWaits(open, state.shift.ending)) return no('noOrder');
+    // With an order to enter on, the hour needs a line (0 pieces is allowed); a closing shift with none saves it empty.
     if (open.length && !body.lines.length) return no('needLine', 400);
     const lines = [], errors = [];
     for (const l of body.lines) {

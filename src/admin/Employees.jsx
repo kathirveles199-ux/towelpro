@@ -262,14 +262,14 @@ function CreateEmployee({ ctx, staff, onClose, onSave }) {
             {err('pin')}
           </label>
           {d.role !== 'tailor' && (
-            <label>{tr(d.role === 'helper' ? 'payDaily' : 'payMonthly')}
+            <label>{tr(d.role === 'helper' ? 'payDaily' : 'payMonthly')}{d.role === 'supervisor' && <small> ({tr('optional')})</small>}
               <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={d.salary} onChange={(e) => set({ salary: e.target.value.replace(/[^\d.]/g, '') })} placeholder={d.role === 'helper' ? '500' : '20000'} {...inv('salary')} /></span>
               {err('salary')}
             </label>
           )}
         </div>
         <p className="tp-muted sv-small">{tr('pinHelp')}</p>
-        <p className="tp-muted sv-small">{tr('newEmployeeNote')}</p>
+        {!USES_SERVER && <p className="tp-muted sv-small">{tr('newEmployeeNote')}</p>}
         {tried && Object.keys(errors).length > 0 && <p className="tp-error" role="alert">{tr('fixErrors')}</p>}
         <div className="sv-sheet-actions">
           <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
