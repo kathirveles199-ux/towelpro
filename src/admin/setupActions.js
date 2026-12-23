@@ -5,6 +5,13 @@ import {
   updateUser, resetPin, setActive, setShift, addShift, removeShift, setOvertimeLimit,
 } from './settingsRules.js';
 import { addEmployee } from './rules.js';
+import { stockItems, addStockItem, removeStockItem, setPriceBy, setThreadUnit, setItemCode, setMinLevel, addReceipt } from '../shared/stock.js';
+
+// A receipt may carry the item's code, typed for the first time with it.
+const receive = (s, f, now, by) => {
+  const base = String(f.code ?? '').trim() ? setItemCode(s, f.item, f.code, now, by) : s;
+  return addReceipt(base, f, stockItems(base), now, by);
+};
 import { people } from '../shared/settings.js';
 
 const RULES = {
@@ -24,6 +31,13 @@ const RULES = {
   setOvertimeLimit: (s, a, now, by) => setOvertimeLimit(s, a.value, now, by, a.shiftId),
   addListValue: (s, a, now, by) => addListValue(s, a.key, a.value, now, by),
   removeListValue: (s, a, now, by) => removeListValue(s, a.key, a.value, now, by),
+  addStockItem: (s, a, now, by) => addStockItem(s, a.form, now, by),
+  removeStockItem: (s, a, now, by) => removeStockItem(s, a.key, now, by),
+  setPriceBy: (s, a, now, by) => setPriceBy(s, a.key, a.priceBy, now, by),
+  setThreadUnit: (s, a, now, by) => setThreadUnit(s, a.unit, now, by),
+  setItemCode: (s, a, now, by) => setItemCode(s, a.key, a.value, now, by),
+  setMinLevel: (s, a, now, by) => setMinLevel(s, a.key, a.value, now, by),
+  addReceipt: (s, a, now, by) => receive(s, a.form, now, by),
 };
 export const SETUP_ACTIONS = Object.keys(RULES);
 export const applySetup = (store, action, args, now, by) => RULES[action](store, args, now, by);

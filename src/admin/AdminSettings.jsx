@@ -33,9 +33,7 @@ export default function AdminSettings({ ctx, store, save, now, by, initialPart =
     try { save(applySetup(store, action, args, now, by), msg); return true; }
     catch (e) { save(store, tr(e.message === 'Assign the tailor to another machine first' ? 'retireBlocked' : 'notSaved'), null); return false; }
   };
-  const runStock = (fn, msg) => { try { save(fn(), msg); } catch { save(store, tr('notSaved'), null); } };
-  // Factory build: stock is not on the server yet, so its settings are not offered (they would not be saved).
-  const parts = USES_SERVER ? PARTS.filter((p) => p !== 'stock') : PARTS;
+  const parts = PARTS;
   return (
     <>
       <div className="sv-seg ad-parts" role="tablist" aria-label={tr('tab_settings')}>
@@ -44,7 +42,7 @@ export default function AdminSettings({ ctx, store, save, now, by, initialPart =
       {part === 'shift' && <ShiftPart ctx={ctx} store={store} now={now} run={run} by={by} />}
       {part === 'floor' && <FloorPart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'people' && <PeoplePart ctx={ctx} store={store} run={run} now={now} by={by} />}
-      {part === 'stock' && <StockSettings ctx={ctx} store={store} run={runStock} now={now} by={by} />}
+      {part === 'stock' && <StockSettings ctx={ctx} store={store} run={run} />}
       {part === 'lists' && <ListsPart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'recovery' && <RecoveryPart ctx={ctx} by={by} onChange={onRecoveryChange} serverRecovery={serverRecovery} />}
     </>

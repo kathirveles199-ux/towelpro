@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react';
 import { PackagePlus, PackageMinus, AlertTriangle, Droplet } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import IssueForm, { stockName, BottleSheet, hasIssueItems, isOil } from '../supervisor/IssueForm.jsx';
-import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel, setItemCode, validateItemCode, DOZEN, splitDozens } from '../shared/stock.js';
+import { stockSummary, stockItems, validateReceipt, validateItemCode, DOZEN, splitDozens } from '../shared/stock.js';
+import { applySetup } from './setupActions.js';
+import { USES_SERVER } from '../shared/api.js';
+import { send } from '../shared/serverData.js';
 import { formatRupees, formatTime } from '../tailor/rules.js';
 
 const FILTERS = ['all', 'low', 'consumable', 'part'];
@@ -10,7 +13,17 @@ const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 // Admin tab 5: stock in and out for consumables (thread, needles, oil) and machine parts.
-export default function AdminInventory({ ctx, store, save, overlay, floor, now, by, actions }) {
+export default function AdminInventory({ ctx, store, save, overlay, floor, now, by, actions, onToast }) {
+  // A change by name (setupActions.js): the factory build sends it to the server. Answers true when saved.
+  const change = async (action, args, msg) => {
+    if (USES_SERVER) {
+      const r = await send('POST', '/api/setup', { action, args });
+      onToast(r.ok ? msg : ctx.tr(r.data.code === 'offline' ? 'offlineNotSaved' : 'notSaved'));
+      return r.ok;
+    }
+    try { save(applySetup(store, action, args, now, by), msg); return true; }
+    catch { save(store, ctx.tr('notSaved'), null); return false; }
+  };
   const { tr, lang } = ctx;
   const [filter, setFilter] = useState('all');
   const [receive, setReceive] = useState(null); // item key or ''
@@ -73,7 +86,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
                       <small>{r.code && <>{r.code} · </>}{r.kind === 'part' ? tr('inv_part') : tr('inv_consumable')}{r.low && <> · <span className="ad-lowtag">{tr('inv_lowTag')}</span></>}</small></button>
                   </th>
                   <td className="num strong">{r.tracked ? qty(r, r.balance) : <i className="tp-muted">{tr('inv_notTracked')}</i>}</td>
-                  <td className="num"><MinInput ctx={ctx} row={r} onSave={(v) => save(setMinLevel(store, r.key, v, now, by), tr('inv_minSaved', { item: name(r) }))} />
+                  <td className="num"><MinInput ctx={ctx} row={r} onSave={(v) => change('setMinLevel', { key: r.key, value: v }, tr('inv_minSaved', { item: name(r) }))} />
                     {r.priceBy === DOZEN && r.min >= DOZEN && <small className="tp-muted ad-min-dz">{qty(r, r.min)}</small>}</td>
                   <td className="num">{r.tracked ? qty(r, r.received) : '—'}</td>
                   <td className="num">{r.tracked ? qty(r, r.used) : '—'}</td>
@@ -95,7 +108,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
       )}
       {receive !== null && (
         <ReceiveSheet ctx={ctx} store={store} now={now} initial={receive} name={name} onClose={() => setReceive(null)}
-          onSave={(f) => { const base = f.code.trim() ? setItemCode(store, f.item, f.code, now, by) : store; save(addReceipt(base, f, stockItems(base), now, by), tr('inv_received_toast', { q: f.qty, item: name(stockItems(store).find((x) => x.key === f.item)) })); setReceive(null); }} />
+          onSave={async (f) => { if (await change('addReceipt', { form: f }, tr('inv_received_toast', { q: f.qty, item: name(stockItems(store).find((x) => x.key === f.item)) }))) setReceive(null); }} />
       )}
       {open && (
         <Sheet title={open.code ? `${open.code} · ${name(open)}` : name(open)} sub={open.tracked ? `${tr('inv_balance')}: ${qty(open, open.balance)}` : tr('inv_notTracked')} onClose={() => setOpenKey(null)} closeLabel={tr('close')} wide>

@@ -4,7 +4,7 @@ import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS } from '../shared/adminData.js';
 import { dateKey } from '../shared/attendance.js';
 import { serverDays, serverPieces } from '../shared/serverDays.js';
 import { USES_SERVER } from '../shared/api.js';
-import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
+import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor, serverDay } from '../supervisor/floor.js';
 import { machineTable, repairsFor, jobsOnDay } from '../supervisor/stage2.js';
 import { atHour, HOUR_MS, itemRates } from '../tailor/rules.js';
 import { periodRange, daysBetween } from '../shared/period.js';
@@ -335,7 +335,7 @@ export function costSummary(floor, now, overlay = emptyOverlay(), prices, period
   const staff = people(store);
   for (const d of range.days) {
     const n = daysBetween(d, now);
-    const team = n === 0 ? floor : ROSTER.map((t) => pastSampleDay(t, d, jobsOnDay(n, jobs)));
+    const team = n === 0 ? floor : USES_SERVER ? serverDay(d) : ROSTER.map((t) => pastSampleDay(t, d, jobsOnDay(n, jobs)));
     for (const t of team) for (const s of t.slots) for (const l of s.lines) {
       submitted += Number(l.qty); approved += l.approved ?? 0; returned += l.returned ?? 0;
       wagesPaise += (l.approved ?? 0) * l.ratePaise;
@@ -373,7 +373,7 @@ export function costSummary(floor, now, overlay = emptyOverlay(), prices, period
 // Admin's view of an earlier day on the floor (A-02, full history): read-only.
 // `jobs` = the orders active that day.
 // `now` keeps a night shift that is still running from showing hours that have not happened yet.
-export const floorOnDay = (dayStart, jobs, now = dayStart + 36 * HOUR_MS) => buildFloor(now, pastDayOverlay(dayStart), null, jobs, dayStart);
+export const floorOnDay = (dayStart, jobs, now = dayStart + 36 * HOUR_MS) => (USES_SERVER ? serverDay(dayStart) : buildFloor(now, pastDayOverlay(dayStart), null, jobs, dayStart));
 
 // A queued order can still be corrected (nothing has been stitched on it yet).
 // The bill number stays the same once saved; item ids are rebuilt from it.

@@ -27,6 +27,8 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
   };
   const approved = (name, entries) => toast(tr('approvedToast', { n: entries.reduce((a, e) => a + e.qty - Number(e.returned), 0), name }));
   const toSend = (entries) => ({ entries: entries.map((e) => ({ lineId: e.lineId, returned: Number(e.returned) })) });
+  const work = (action, args) => tell('/api/work', { action, args });
+  const partLines = (lines) => lines.map((l) => ({ part: l.part, qty: String(l.qty), cost: String(l.cost) }));
   return {
     approveEarlier: async (entries, name) => {
       if (!await tell('/api/floor/approvals', toSend(entries))) return;
@@ -47,7 +49,7 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
     // Parts fitted while fixing are recorded against the machine and the alert; their total is part of the repair cost.
     fix: async (alertId, extra = {}) => {
       if (USES_SERVER) {
-        return tell(`/api/floor/alerts/${encodeURIComponent(alertId)}/fix`, { ...(extra.costPaise ? { servicePaise: extra.costPaise } : {}), ...(extra.note ? { note: extra.note } : {}) });
+        return tell(`/api/floor/alerts/${encodeURIComponent(alertId)}/fix`, { ...(extra.costPaise ? { servicePaise: extra.costPaise } : {}), ...(extra.note ? { note: extra.note } : {}), ...(extra.parts?.length ? { parts: partLines(extra.parts) } : {}) });
       }
       update((s) => ({
         ...fixAlert(s, alertId, now, by, extra),
@@ -56,8 +58,9 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       return true;
     },
     // Routine maintenance: parts changed without a breakdown.
-    recordParts: (machine, lines, note) => {
-      update((s) => ({ partChanges: addPartChanges(s.partChanges, machine, lines, 'maintenance', now, by, { note }) }));
+    recordParts: async (machine, lines, note) => {
+      if (USES_SERVER) { if (!await work('recordParts', { machine, lines: partLines(lines), note: note ?? '' })) return; }
+      else update((s) => ({ partChanges: addPartChanges(s.partChanges, machine, lines, 'maintenance', now, by, { note }) }));
       play('saved');
       toast(tr('partsSaved', { m: machine }));
     },
@@ -73,20 +76,23 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       play('saved');
       toast(tr('assignedToast', { name: tailor.name, b: billNo }));
     },
-    receiveStock: (form, machine = null) => {
-      update((s) => ({ stockIns: addStockIn(s, form, stockItems(liveStore()).map((i) => ({ ...i, priceBy: 1 })), now, by, machine).stockIns }));
+    receiveStock: async (form, machine = null) => {
+      if (USES_SERVER) { if (!await work('receiveStock', { form, machine })) return; }
+      else update((s) => ({ stockIns: addStockIn(s, form, stockItems(liveStore()).map((i) => ({ ...i, priceBy: 1 })), now, by, machine).stockIns }));
       play('saved');
       toast(tr('receivedToast', { n: form.qty, p: form.name }));
     },
     // An oil bottle is finished: it leaves the stock now (owner, 23 Dec 2026).
-    finishBottle: (form) => {
-      update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
+    finishBottle: async (form) => {
+      if (USES_SERVER) { if (!await work('issueStock', { form })) return; }
+      else update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
       play('saved');
       toast(tr('bottleToast', { n: form.qty, p: form.name }));
     },
     // The admin's own store items: issued to a machine, or for the floor in general.
-    issueStock: (form) => {
-      update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
+    issueStock: async (form) => {
+      if (USES_SERVER) { if (!await work('issueStock', { form })) return; }
+      else update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
       play('saved');
       toast(tr('issuedToast', { n: form.qty, p: form.name }));
     },
@@ -96,20 +102,24 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       update((s) => ({ register: markRegister(s.register ?? {}, key, row.id, present, now, by) }));
     },
     // Arrival count and ready to dispatch in one step (22 Dec 2026).
-    recordCounting: (flow, form) => {
-      update((s) => ({ handover: recordCounting(s.handover ?? emptyHandover(), flow, form, now, by) }));
+    recordCounting: async (flow, form) => {
+      if (USES_SERVER) { if (!await work('recordCounting', { billNo: flow.job.billNo, form })) return; }
+      else update((s) => ({ handover: recordCounting(s.handover ?? emptyHandover(), flow, form, now, by) }));
       play('saved');
       toast(tr('countSaved', { b: flow.job.billNo }));
     },
-    recordDamage: (flow, form) => {
-      update((s) => ({ handover: recordDamage(s.handover ?? emptyHandover(), flow, form, now, by) }));
+    recordDamage: async (flow, form) => {
+      if (USES_SERVER) { if (!await work('recordDamage', { billNo: flow.job.billNo, form })) return; }
+      else update((s) => ({ handover: recordDamage(s.handover ?? emptyHandover(), flow, form, now, by) }));
       play('saved');
       toast(tr('damageSaved', { n: form.pieces }));
     },
-    addConsumable: (machine, kind, amount) => update((s) => addConsumable(s, machine, kind, amount, now, by, threadUnit(liveStore()))),
-    editConsumable: (log, amount) => update((s) => editConsumable(s, log, amount, now, by)),
-    dispatch: (flow, form) => {
-      update((s) => ({ handover: recordDispatch(s.handover ?? emptyHandover(), flow, form, now, by) }));
+    addConsumable: (machine, kind, amount) => (USES_SERVER ? work('addConsumable', { machine, kind, amount })
+      : update((s) => addConsumable(s, machine, kind, amount, now, by, threadUnit(liveStore())))),
+    editConsumable: (log, amount) => (USES_SERVER ? work('editConsumable', { id: log.id, amount }) : update((s) => editConsumable(s, log, amount, now, by))),
+    dispatch: async (flow, form) => {
+      if (USES_SERVER) { if (!await work('dispatch', { billNo: flow.job.billNo, form })) return; }
+      else update((s) => ({ handover: recordDispatch(s.handover ?? emptyHandover(), flow, form, now, by) }));
       play('approved');
       toast(tr('dispatchToast', { n: Object.values(form.items).reduce((a, v) => a + (Number(v) || 0), 0) }));
     },
@@ -133,3 +143,8 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
 }
 
 export const withOverlayDefaults = (s) => ({ ...emptyOverlay(), ...s });
+
+// Factory build: machine entries, parts and stock movements as the server recorded them.
+export const machineRecords = (w) => ({
+  consumableAdds: w?.consumableAdds ?? [], consumableEdits: w?.consumableEdits ?? {}, partChanges: w?.partChanges ?? [], stockIns: w?.stockIns ?? [], stockOuts: w?.stockOuts ?? [],
+});

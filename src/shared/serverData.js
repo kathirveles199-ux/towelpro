@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, USES_SERVER } from './api.js';
 import { goToSignIn } from './session.js';
 import { setLiveStore } from './settings.js';
-import { setServerDays, setServerPieces } from './serverDays.js';
+import { setServerDays, setServerPieces, setServerWork, serverWork } from './serverDays.js';
 import { readJSON } from './bus.js';
 import { ADMIN_KEY } from './adminData.js';
 
@@ -18,11 +18,13 @@ let timer = null;
 let setup = null;               // people and settings; they change rarely, so they are read less often
 let polls = 0;
 let records = null;             // attendance (and, for the admin, expenses)
+let work = null;                // stock, parts, machine entries, delivery, earlier days
 
 // Settings and people from the server replace whatever this browser has saved.
 export const withSetup = (store, s) => ({
   ...store, fromServer: true, people: s?.people ?? [], employees: [],
   settings: { ...(store?.settings ?? {}), users: {}, assign: {}, ...(s?.settings ?? {}) },
+  stock: { min: s?.stock?.min ?? {}, receipts: serverWork.receipts },
 });
 
 export async function refreshOrders({ settings = false } = {}) {
@@ -34,12 +36,17 @@ export async function refreshOrders({ settings = false } = {}) {
   if (screen !== 'tailor' && (settings || !records || polls % 6 === 1)) {
     const x = await api('GET', '/api/records');
     if (x.ok) { records = x.data; setServerDays(records.tailorDays); setServerPieces(records.pieces); }
+    const w = await api('GET', '/api/work');
+    if (w.ok) {
+      work = w.data; setServerWork(work);
+      if (setup) setLiveStore(withSetup(readJSON(ADMIN_KEY) ?? {}, setup)); // prices come from the receipts
+    }
   }
   const r = await api('GET', '/api/job-orders');
   // One sign-in per device: if someone else has signed in here since, this screen is no longer theirs.
   if (r.status === 401 || (r.ok && screen && r.data.mode !== screen)) { signedOut(); goToSignIn(); return; }
   if (!r.ok) return; // weak Wi-Fi: keep showing what was last read
-  data = { jobOrders: r.data.jobs, activeBills: r.data.activeBills, assignments: r.data.assignments ?? [], myBill: r.data.myBill ?? null, setup, records };
+  data = { jobOrders: r.data.jobs, activeBills: r.data.activeBills, assignments: r.data.assignments ?? [], myBill: r.data.myBill ?? null, setup, records, work };
   listeners.forEach((l) => l(data));
 }
 

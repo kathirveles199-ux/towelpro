@@ -7,6 +7,7 @@ import { activeJobs, billAt } from '../src/shared/orders.js';
 import { loadDay, saveDay, loadMoves, machineNow } from './tailorDay.js';
 import { loadStore } from './orders.js';
 import { audit } from './db.js';
+import { fitParts } from './work.js';
 
 const who = (s) => ({ personId: s.person.id, sessionId: s.sessionId });
 const dateOf = (t) => new Date(t).toLocaleDateString('en-CA'); // yyyy-mm-dd on the factory's clock
@@ -91,11 +92,17 @@ async function updateDay(db, tailorId, now, change) {
   await saveDay(db, tailorId, rowId, change(advance(state, now)), machine);
 }
 
-export async function fixAlert(db, session, alertId, { servicePaise = 0, note = '' }, now) {
+export async function fixAlert(db, session, alertId, { servicePaise = 0, note = '', parts = [] }, now) {
   const { rows: [a] } = await db.query('select tailor_id, kind, status, machine_id from machine_alerts where id = $1', [alertId]);
   if (!a) return { status: 404, body: { code: 'notFound' } };
   if (a.status !== 'open') return { status: 409, body: { code: 'alreadyFixed' } };
   if (a.kind !== 'repair' && servicePaise) return { status: 400, body: { code: 'invalid' } };
+  // Parts fitted during the repair come out of stock; a shortage refuses the whole fix.
+  if (parts.length) {
+    if (a.kind !== 'repair') return { status: 400, body: { code: 'invalid' } };
+    const r = await fitParts(db, { machine: a.machine_id, lines: parts, kind: 'repair', alertId, note }, session.person.id, now);
+    if (r.status !== 200) return r;
+  }
   await updateDay(db, a.tailor_id, now, (s) => reducer(s, { type: 'APPLY_SUPERVISOR', now, overlay: { fixedAlerts: { [alertId]: { at: now } } } }));
   // Also covers an alert from a day already closed.
   await db.query("update machine_alerts set status = 'closed', closed_at = $2, fixed_by = $3, service_paise = $4, note = $5 where id = $1",

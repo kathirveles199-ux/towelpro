@@ -63,7 +63,7 @@ const loadAssignments = async (db) => (await db.query('select tailor_id, bill_no
 // the tailor only the orders being stitched, no customer prices, and which one is theirs.
 // Pieces entered before today, per item: today's are counted from the floor. Without this an order's
 // progress would start again from zero every morning.
-async function addEarlier(pool, jobs, now) {
+export async function addEarlier(pool, jobs, now) {
   const { rows } = await pool.query(
     `select l.item_id, sum(l.qty)::int as qty, coalesce(sum(l.approved), 0)::int as approved
        from piece_lines l join hour_slots s on s.id = l.slot_id join tailor_shifts d on d.id = s.tailor_shift_id

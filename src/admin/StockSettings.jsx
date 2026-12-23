@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { stockName } from '../supervisor/IssueForm.jsx';
-import { stockItems, minLevels, addStockItem, removeStockItem, setPriceBy, setThreadUnit, setMinLevel, validateStockItem, setItemCode, validateItemCode, DOZEN } from '../shared/stock.js';
+import { stockItems, minLevels, validateStockItem, validateItemCode, DOZEN } from '../shared/stock.js';
 import { MinInput } from './AdminInventory.jsx';
 
 // Settings → Stock items (22 Dec 2026): how each item is counted, whether its price is for one or for a dozen,
@@ -28,7 +28,7 @@ export default function StockSettings({ ctx, store, run, now, by }) {
             {items.map((it) => (
               <tr key={it.key}>
                 <th scope="row"><b>{stockName(tr, it)}</b><small>{tr(it.kind === 'part' ? 'inv_part' : it.custom ? 'si_own' : 'inv_consumable')}</small></th>
-                <td><CodeInput key={`${it.key}-${it.code}`} ctx={ctx} store={store} item={it} onSave={(v) => run(() => setItemCode(store, it.key, v, now, by), tr('si_saved'))} /></td>
+                <td><CodeInput key={`${it.key}-${it.code}`} ctx={ctx} store={store} item={it} onSave={(v) => run('setItemCode', { key: it.key, value: v }, tr('si_saved'))} /></td>
                 <td>{it.key === 'thread' ? (
                   <select className="ad-inline-sel" value={it.unit} aria-label={`${tr('si_counted')}: ${tr('thread')}`} onChange={(e) => setUnitAsk(e.target.value)}>
                     <option value="kg">{tr('u_kg')}</option><option value="m">{tr('u_m')}</option>
@@ -36,24 +36,24 @@ export default function StockSettings({ ctx, store, run, now, by }) {
                 ) : tr(`u_${it.unit}`)}</td>
                 <td>{dozenable(it) ? (
                   <select className="ad-inline-sel" value={it.priceBy} disabled={it.custom} aria-label={`${tr('si_priceFor')}: ${stockName(tr, it)}`}
-                    onChange={(e) => run(() => setPriceBy(store, it.key, Number(e.target.value), now, by), tr('si_saved'))}>
+                    onChange={(e) => run('setPriceBy', { key: it.key, priceBy: Number(e.target.value) }, tr('si_saved'))}>
                     <option value={1}>{tr('si_one')}</option><option value={DOZEN}>{tr('si_dozen')}</option>
                   </select>
                 ) : tr('si_perUnit', { u: tr(`u_${it.unit}`) })}</td>
-                <td className="num"><MinInput key={`${it.key}-${min[it.key]}`} ctx={ctx} row={{ min: min[it.key] ?? null, name: stockName(tr, it) }} onSave={(v) => run(() => setMinLevel(store, it.key, v, now, by), tr('inv_minSaved', { item: stockName(tr, it) }))} /></td>
-                <td>{it.custom && <button className="tp-link ad-danger-link" onClick={() => run(() => removeStockItem(store, it.key, now, by), tr('listRemoved', { v: it.name }))} aria-label={tr('removeValue', { v: it.name })}><X size={14} aria-hidden="true" /> {tr('removePhoto')}</button>}</td>
+                <td className="num"><MinInput key={`${it.key}-${min[it.key]}`} ctx={ctx} row={{ min: min[it.key] ?? null, name: stockName(tr, it) }} onSave={(v) => run('setMinLevel', { key: it.key, value: v }, tr('inv_minSaved', { item: stockName(tr, it) }))} /></td>
+                <td>{it.custom && <button className="tp-link ad-danger-link" onClick={() => run('removeStockItem', { key: it.key }, tr('listRemoved', { v: it.name }))} aria-label={tr('removeValue', { v: it.name })}><X size={14} aria-hidden="true" /> {tr('removePhoto')}</button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {adding && <AddItem ctx={ctx} store={store} onClose={() => setAdding(false)} onSave={(f) => { run(() => addStockItem(store, f, now, by), tr('listAdded', { v: f.name.trim() })); setAdding(false); }} />}
+      {adding && <AddItem ctx={ctx} store={store} onClose={() => setAdding(false)} onSave={(f) => { run('addStockItem', { form: f }, tr('listAdded', { v: f.name.trim() })); setAdding(false); }} />}
       {unitAsk && (
         <Sheet title={tr('si_unitTitle')} onClose={() => setUnitAsk(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr('si_unitBody', { u: tr(`u_${unitAsk}`) })}</p>
           <div className="sv-sheet-actions">
             <button className="tp-outline" onClick={() => setUnitAsk(null)}>{tr('cancel')}</button>
-            <button className="tp-primary" onClick={() => { run(() => setThreadUnit(store, unitAsk, now, by), tr('si_saved')); setUnitAsk(null); }}>{tr('si_unitOk', { u: tr(`u_${unitAsk}`) })}</button>
+            <button className="tp-primary" onClick={() => { run('setThreadUnit', { unit: unitAsk }, tr('si_saved')); setUnitAsk(null); }}>{tr('si_unitOk', { u: tr(`u_${unitAsk}`) })}</button>
           </div>
         </Sheet>
       )}

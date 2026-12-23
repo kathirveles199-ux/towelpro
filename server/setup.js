@@ -5,6 +5,7 @@ import { people, floorColumns, DEFAULT_LISTS, LIST_KEYS } from '../src/shared/se
 import { newRecoveryCode, normaliseCode } from '../src/shared/ownerRecovery.js';
 import { hashSecret } from './secrets.js';
 import { audit, tx } from './db.js';
+import { ensureItem, writeReceipt } from './work.js';
 
 const who = (s) => ({ personId: s.person.id, sessionId: s.sessionId });
 
@@ -24,8 +25,11 @@ export async function loadSetup(db) {
     if (!rows.length) return [k, k === 'companies' ? [] : DEFAULT_LISTS[k]];
     return [k, rows.filter((r) => !r.removed_at).map((r) => r.value)];
   }));
+  const items = await all('select * from stock_items order by added_at, key');
+  const MEASURE = { pcs: 'count', kg: 'weight', m: 'length' };
   return {
     fromServer: true,
+    stock: { min: Object.fromEntries(items.filter((i) => i.min_level != null).map((i) => [i.key, Number(i.min_level)])) },
     people: persons.map((p) => ({
       id: p.id, name: p.name, role: p.role, machine: p.home_machine, shiftId: p.shift_id ?? 'D', active: p.active, sample: false,
       joinedOn: p.joined_on ?? '', designation: p.designation ?? '', phone: p.phone, photo: p.photo, pin: p.has_pin,
@@ -43,6 +47,8 @@ export async function loadSetup(db) {
       shifts: (await all('select * from shift_timings')).map((t) => ({ shiftId: t.shift_id, from: t.valid_from, startHour: t.start_hour, endHour: t.end_hour, at: t.created_at.getTime() })),
       otLimits: (await all('select * from overtime_limits')).map((l) => ({ shiftId: l.shift_id, from: l.valid_from, hour: l.latest_hour, at: l.created_at.getTime() })),
       lists,
+      stockCustom: items.filter((i) => i.key.startsWith('item:')).map((i) => ({ key: i.key, name: i.name, measure: MEASURE[i.unit], priceBy: i.price_by, ...(i.removed_at ? { removed: true } : {}) })),
+      stockDefs: Object.fromEntries(items.map((i) => [i.key, { priceBy: i.price_by, ...(i.code ? { code: i.code } : {}), ...(i.key === 'thread' ? { unit: i.unit } : {}) }])),
     },
   };
 }
@@ -153,6 +159,26 @@ async function writeLists(db, before, after, by, at) {
   }
 }
 
+// Stock items (code, price per 1 or dozen, thread unit, minimum, the owner's own items) and receipts.
+async function writeStock(db, before, after, by, at) {
+  const B = before.settings, A = after.settings;
+  const custom = (s, key) => (s.stockCustom ?? []).find((c) => c.key === key);
+  const keys = new Set([
+    ...Object.keys(A.stockDefs ?? {}).filter((k) => changed(B.stockDefs?.[k], A.stockDefs[k])),
+    ...(A.stockCustom ?? []).filter((c) => changed(custom(B, c.key), c)).map((c) => c.key),
+    ...Object.keys(after.stock?.min ?? {}).filter((k) => changed(before.stock?.min?.[k], after.stock.min[k])),
+  ]);
+  for (const key of keys) {
+    const gone = custom(A, key)?.removed;
+    if (!gone) {
+      const it = await ensureItem(db, after, key, by);
+      await db.query('update stock_items set price_by = $2, code = $3, unit = $4, min_level = $5 where key = $1',
+        [key, it.priceBy, it.code || null, it.unit, after.stock?.min?.[key] ?? null]);
+    } else await db.query('update stock_items set removed_at = $2 where key = $1', [key, at]);
+  }
+  for (const r of after.stock?.receipts ?? []) await writeReceipt(db, after, r, by);
+}
+
 export async function changeSetup(db, session, { action, args }, now) {
   const by = session.person.id, at = new Date(now);
   if (action === 'declinePinReset') {
@@ -171,6 +197,7 @@ export async function changeSetup(db, session, { action, args }, now) {
   await writeShifts(db, before, after, by, at);
   await writePeople(db, before, after, by, at);
   await writeLists(db, before, after, by, at);
+  await writeStock(db, before, after, by, at);
   // PINs and photos never go into the change log.
   const entry = after.log.at(-1) ?? { action };
   const { pin, photo, ...safe } = { ...entry };

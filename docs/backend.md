@@ -65,20 +65,16 @@ The full install checklist is in the backend plan.
 
 Cross-role checks with other AI models: see `docs/cross-model-testing.md`.
 
-## Screens connected to the server so far (factory build)
+## Screens connected to the server (factory build)
 
-| Connected | Still in the browser with sample data |
-|---|---|
-| Sign-in, sign-out, Forgot PIN, admin recovery code | |
-| Today's floor, approvals (also earlier days), repair and needle fixes, machine swaps | Past-day floor views, repair parts |
-| Job orders: create, edit, cancel, restore, make active, move back, finish stitching, customer prices | |
-| Tailor assignments | Stock and materials (and their settings), delivery |
-| Attendance: daily marks, time corrections, supervisors' Start and End (last 92 days) | |
-| Earnings: admin Employees for any period incl. custom dates; tailor last month and last 7 days (approved pieces × rate, last 92 days) | |
-| Expenses | Cost, calculator and machine views of earlier days (only today is shown) |
-| People: create, edit, reset PIN, deactivate | Employees' earlier days (only today is shown) |
-| Settings: shift timings, overtime limit, floor layout, machines and tailors, pick lists | |
-| Tailor's day: start, hour entries, pause, needle and repair alerts, thread and oil logs, overtime, end and close | Tailor's earlier days (hidden for now) |
+Every screen of the demo saves to and reads from the server: sign-in and PINs, job orders, assignments, the tailor's day,
+approvals, repairs, machine swaps, attendance, earnings, expenses, people, settings, stock and materials, parts,
+counting and delivery, and earlier days (team history, floor history, cost, calculator, machines).
+
+Limits:
+- Earlier days go back 92 days. Stock is counted from the first receipt, with no limit.
+- Entries on a machine from earlier days are shown under the tailor's own machine; if the machine given to a
+  tailor is changed in Settings, their older entries follow them.
+- The Reports tab is not built (neither in the demo), and payroll is a later module.
 
 Screens re-read orders every 10 seconds. A save with no connection is refused with a message; nothing is queued.
-Staff, settings and job orders can be entered for real. Do not enter real stock or delivery data until those screens are connected: what is typed there stays in one browser.
