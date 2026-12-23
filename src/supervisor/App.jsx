@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck, Flag, UserCheck } from 'lucide-react';
+import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck, Flag, UserCheck, Menu as MenuIcon } from 'lucide-react';
+import SideMenu from '../shared/SideMenu.jsx';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
 import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
@@ -33,6 +34,15 @@ import ShiftInfo from '../shared/ShiftInfo.jsx';
 import Brand, { BrandMark, Wordmark } from '../shared/Brand.jsx';
 
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
+// The sections, listed in the side menu (client's request 23 Dec 2026; they were tabs at the bottom).
+const SECTIONS = [
+  { id: 'dashboard', Icon: LayoutDashboard, label: 'dashboard' },
+  { id: 'floor', Icon: Factory, label: 'floorShort' },
+  { id: 'attendance', Icon: UserCheck, label: 'attTab' },
+  { id: 'machines', Icon: Cog, label: 'machinesTab' },
+  { id: 'team', Icon: Users, label: 'teamTab' },
+  { id: 'handover', Icon: Truck, label: 'handoverTab' },
+];
 
 function load() {
   const saved = readJSON(SUPERVISOR_KEY, {});
@@ -50,6 +60,7 @@ export default function App() {
   const [fixFor, setFixFor] = useState(null);
   const [endAsk, setEndAsk] = useState(false);
   const [toast, setToast] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const ctx = useMemo(() => ({ lang: sv.lang, tr: (k, v) => t(sv.lang, k, v) }), [sv.lang]);
   // Job orders and which are active come from the admin and update live. Several orders can be
   // active at once (20 Dec 2026); each tailor works on the order assigned here.
@@ -137,8 +148,11 @@ export default function App() {
   });
 
   return (
-    <div className="tp-app sv-app">
+    <div className={`tp-app sv-app${working ? ' ad-app sv-menu' : ''}`}>
       <header className="tp-top">
+        {working && <button className="tp-ghost tp-icon ad-menu-btn" onClick={() => setMenuOpen(true)} aria-label={tr('openMenu')} aria-expanded={menuOpen} aria-controls="side-menu">
+          <MenuIcon size={22} aria-hidden="true" />
+        </button>}
         <Brand className="sv-brand" />
         <div className="tp-who">
           <strong>{tr('supervisor')}</strong>
@@ -156,7 +170,11 @@ export default function App() {
         </button>
       </header>
 
+      <div className={working ? 'ad-body' : undefined}>
+      {working && <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} current={tab} onSelect={setTab}
+        items={SECTIONS.map((x) => ({ ...x, label: tr(x.label) }))} title={tr('menu')} closeLabel={tr('closeMenu')} />}
       <main className="tp-main sv-main">
+        {working && <h1 className="ad-title">{tr(SECTIONS.find((x) => x.id === tab).label)}</h1>}
         {!working && <StartScreen ctx={ctx} now={now} name={me?.name ?? sv.supervisorId} shiftId={me?.shiftId ?? 'D'} own={own} onStart={startShift} />}
         {working && tab === 'dashboard' && (
           <div className="sv-shiftbar">
@@ -173,27 +191,7 @@ export default function App() {
         <SoundPicker lang={sv.lang} />
         <p className="tp-muted sv-note">{tr('sampleNote')}</p>
       </main>
-
-      {working && <nav className="tp-tabs" aria-label="Tabs">
-        <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => setTab('dashboard')} aria-current={tab === 'dashboard'}>
-          <LayoutDashboard size={22} aria-hidden="true" /> {tr('dashboard')}
-        </button>
-        <button className={tab === 'floor' ? 'on' : ''} onClick={() => setTab('floor')} aria-current={tab === 'floor'}>
-          <Factory size={22} aria-hidden="true" /> {tr('floorShort')}
-        </button>
-        <button className={tab === 'attendance' ? 'on' : ''} onClick={() => setTab('attendance')} aria-current={tab === 'attendance'}>
-          <UserCheck size={22} aria-hidden="true" /> {tr('attTab')}
-        </button>
-        <button className={tab === 'machines' ? 'on' : ''} onClick={() => setTab('machines')} aria-current={tab === 'machines'}>
-          <Cog size={22} aria-hidden="true" /> {tr('machinesTab')}
-        </button>
-        <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')} aria-current={tab === 'team'}>
-          <Users size={22} aria-hidden="true" /> {tr('teamTab')}
-        </button>
-        <button className={tab === 'handover' ? 'on' : ''} onClick={() => setTab('handover')} aria-current={tab === 'handover'}>
-          <Truck size={22} aria-hidden="true" /> {tr('handoverTab')}
-        </button>
-      </nav>}
+      </div>
 
       {endAsk && (
         <Sheet title={tr('st_end')} onClose={() => setEndAsk(false)} closeLabel={tr('close')}>

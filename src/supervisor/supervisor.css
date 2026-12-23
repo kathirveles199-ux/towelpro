@@ -178,8 +178,6 @@
 .sv-wide { max-width: 760px; }
 
 /* Five tabs fit on a phone */
-.sv-app .tp-tabs button { font-size: 12px; padding: 6px 2px; min-width: 0; }
-@media (min-width: 560px) { .sv-app .tp-tabs button { font-size: 14px; } }
 
 /* Machine table: cards on phones, a table on wider screens */
 .sv-mtable { display: grid; gap: 6px; }
@@ -461,9 +459,6 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-issue select, .sv-issue input { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); font-size: 16px; width: 100%; min-width: 0; }
 /* Six tabs on a phone: long Tamil words get a smaller size and may wrap, never overlap. */
 @media (max-width: 559px) {
-  .sv-app .tp-tabs button { overflow: hidden; }
-  :root:lang(ta) .sv-app .tp-tabs button { font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; text-align: center; }
 }
-@media (max-width: 380px) { .sv-app .tp-tabs button { font-size: 10px; } :root:lang(ta) .sv-app .tp-tabs button { font-size: 9px; } }
 
 .sv-bottle { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; min-height: 44px; }

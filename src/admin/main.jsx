@@ -14,5 +14,6 @@ import '../tailor/tailor.css';
 import '../supervisor/supervisor.css';
 import '../shared/tables.css';
 import './admin.css';
+import '../shared/menu.css';
 
 createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
