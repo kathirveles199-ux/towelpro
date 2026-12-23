@@ -271,7 +271,7 @@ function EditPerson({ ctx, p, shifts = [], onClose, onSave }) {
           </label>
         )}
         <label>{tr('phone')} <small>({tr('optional')})</small><input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/[^\d+\s-]/g, '') })} aria-invalid={!!errors.phone} />{err('phone')}</label>
-        {p.role !== 'tailor' && <label>{tr(p.role === 'helper' ? 'payDaily' : 'payMonthly')}<span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.salary} /></span>{err('salary')}</label>}
+        {p.role !== 'tailor' && <label>{tr(p.role === 'helper' ? 'payDaily' : 'payMonthly')}{p.role === 'supervisor' && <small> ({tr('optional')})</small>}<span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.salary} /></span>{err('salary')}</label>}
         <div className="sv-sheet-actions">
           <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
           <button type="submit" className="tp-primary">{tr('saveChanges')}</button>

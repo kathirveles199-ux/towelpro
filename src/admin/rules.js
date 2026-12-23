@@ -47,8 +47,10 @@ export function payOf(p) {
   if (!rule) return null;
   return { per: rule.per, paise: p[rule.field] ?? null };
 }
-export const validatePay = (role, amount) => (PAY[role] ? rupeesToPaise(amount, PAY[role].max).error ?? null : null);
-export const payFields = (role, amount) => (PAY[role] ? { [PAY[role].field]: rupeesToPaise(amount, PAY[role].max).paise } : {});
+// A supervisor's salary may be left blank (client, 23 Dec 2026). A helper's daily wage is still needed.
+const leftBlank = (role, amount) => role === 'supervisor' && !String(amount ?? '').trim();
+export const validatePay = (role, amount) => (PAY[role] && !leftBlank(role, amount) ? rupeesToPaise(amount, PAY[role].max).error ?? null : null);
+export const payFields = (role, amount) => (PAY[role] ? { [PAY[role].field]: leftBlank(role, amount) ? null : rupeesToPaise(amount, PAY[role].max).paise } : {});
 
 // ---------- job orders (A-03, A-04, BR-02, BR-06) ----------
 export const STITCHES = ['1/4', '1/2', '3/4'];

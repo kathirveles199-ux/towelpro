@@ -20,6 +20,10 @@ export function jobsForSlot(jobs, active, slot) {
   return [...active, ...finished];
 }
 
+// With no order to enter on, a finished hour waits (stays Missed) until one is active. Only a shift that is
+// being ended saves it with no pieces, so nobody is stuck (client, 23 Dec 2026).
+export const hourWaits = (open, ending) => open.length === 0 && !ending;
+
 // With no assignment from the supervisor:
 // - only one order active: everyone is on it;
 // - SAMPLE tailors: M01–M10 on 2481 and M11–M20 on 2490 (the sample orders), else the oldest active order;

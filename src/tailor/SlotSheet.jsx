@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, Plus, Minus, Trash2 } from 'lucide-react';
 import { validateLine, balanceWarning, enteredForItem, formatRate, rateFor, itemRates, slotLabel, stitchLabel } from './rules.js';
 import { earlierEntered } from '../shared/adminData.js';
+import { hourWaits } from '../shared/orders.js';
 
 const blank = (billNo = '') => ({ billNo, towelType: '', dimensions: '', stitch: '', colour: '', qty: '', itemId: '' });
 
@@ -62,6 +63,7 @@ export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlot
   }
 
   const last = ending && remaining === 0;
+  const waiting = hourWaits(jobs, ending);
 
   return (
     <div className="tp-sheet-backdrop" role="presentation">
@@ -71,10 +73,10 @@ export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlot
           <button type="button" className="tp-ghost tp-icon tp-dark" onClick={onClose} aria-label={tr('close')}><X size={22} aria-hidden="true" /></button>
         </div>
         <p className="tp-muted">
-          {slot.overtime ? `${tr('overtime')} · ` : ''}{slot.partial ? `${tr('partialHour')} · ` : ''}{tr('zeroOk')}
+          {slot.overtime ? `${tr('overtime')} · ` : ''}{slot.partial ? `${tr('partialHour')} · ` : ''}{waiting ? '' : tr('zeroOk')}
         </p>
 
-        {jobs.length === 0 && <p className="tp-warning">{tr('noActiveOrder')}</p>}
+        {jobs.length === 0 && <p className="tp-warning">{tr(waiting ? 'noActiveOrder' : 'noActiveOrderEnd')}</p>}
         {jobs.length > 0 && lines.map((l, idx) => {
           const job = jobOf(l);
           const types = [...new Set((job?.items ?? []).map((i) => i.towelType))];
@@ -172,7 +174,9 @@ export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlot
           <Plus size={18} aria-hidden="true" /> {tr('addLine')}
         </button>}
         {remaining > 0 && <p className="tp-muted">{tr('moreDue', { n: remaining })}</p>}
-        <button type="submit" className="tp-primary tp-wide tp-big">{last ? tr('submitLast') : tr('submitHour')}</button>
+        {waiting
+          ? <button type="button" className="tp-quiet tp-wide" onClick={onClose}>{tr('close')}</button>
+          : <button type="submit" className="tp-primary tp-wide tp-big">{last ? tr('submitLast') : tr('submitHour')}</button>}
       </form>
     </div>
   );

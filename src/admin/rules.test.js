@@ -2,7 +2,7 @@ import { assignOrder } from '../shared/orders.js';
 import { describe, it, expect } from 'vitest';
 import {
   emptyStore, rupeesToPaise, blankJob, validateJobOrder, createJobOrder, makeActive, jobStatus,
-  staffList, nextId, validateEmployee, addEmployee, employeeCard, costSummary,
+  staffList, nextId, validateEmployee, addEmployee, employeeCard, costSummary, validatePay, payFields,
 } from './rules.js';
 import { buildFloor, emptyOverlay, ROSTER } from '../supervisor/floor.js';
 import { adminData } from '../shared/adminData.js';
@@ -224,3 +224,11 @@ describe('made active by mistake (move back, cancel, restore)', () => {
   });
 });
 
+
+describe('monthly salary is optional', () => {
+  it('accepts a supervisor without one, and still needs a helper daily wage', () => {
+    expect(validatePay('supervisor', '')).toBeNull();
+    expect(payFields('supervisor', '')).toEqual({ salaryPaise: null });
+    expect(validatePay('helper', '')).toBeTruthy();
+  });
+});
