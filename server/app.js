@@ -8,6 +8,8 @@ import { networkChecker } from './config.js';
 import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signin.js';
 import { ordersFor, once, saveNewOrder, saveOrderChange, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
 import { tailorDay } from './tailorDay.js';
+import { setupFor, changeSetup, makeRecoveryCode } from './setup.js';
+import { SETUP_ACTIONS } from '../src/admin/setupActions.js';
 import { floorFor, approveLines, fixAlert, swapMachines, settle } from './floor.js';
 
 export const COOKIE = 'tp_session';
@@ -148,6 +150,13 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
   dayAction('/api/my/slots/:slotId/entry', 'entry', object({
     lines: { type: 'array', maxItems: 20, items: object({ billNo: text(20), itemId: text(30), stitch: text(3), colour: text(60), qty: { type: 'integer', minimum: 0, maximum: 2000 } }) },
   }));
+
+  // ---------- settings and people ----------
+  app.get('/api/setup', { preHandler: needSession }, async (req) => setupFor(pool, req.session));
+  app.post('/api/setup', {
+    preHandler: only('admin'), schema: { body: object({ action: { type: 'string', enum: [...SETUP_ACTIONS, 'declinePinReset'] }, args: { type: 'object' } }) },
+  }, async (req, reply) => save(req, reply, (db, now) => changeSetup(db, req.session, req.body, now)));
+  app.post('/api/admin-recovery/make', { preHandler: only('admin') }, async (req) => makeRecoveryCode(pool, req.session, clock()));
 
   // ---------- the supervisor's floor (the admin may do the same) ----------
   const floorStaff = only('supervisor', 'admin');

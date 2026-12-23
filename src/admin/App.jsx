@@ -45,7 +45,7 @@ import { attendanceDay } from '../shared/attendance.js';
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
 import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
-import { useServerData, onSignedOut } from '../shared/serverData.js';
+import { useServerData, onSignedOut, send } from '../shared/serverData.js';
 import { useServerFloor } from '../shared/serverFloor.js';
 import EarlierPending from '../supervisor/EarlierPending.jsx';
 import { jobActions } from './jobActions.js';
@@ -132,7 +132,8 @@ export default function App() {
   // Every change the admin makes is saved, so tailor and supervisor screens pick it up at once.
   const save = (next, message, sound = 'saved') => {
     setStore(next);
-    writeJSON(ADMIN_KEY, next);
+    // Factory build: staff details stay on the server, not in this browser's storage.
+    writeJSON(ADMIN_KEY, USES_SERVER ? { ...next, people: undefined } : next);
     setLiveStore(next); // this tab follows its own settings at once
     if (message) setToast(message);
     if (sound) play(sound);
@@ -154,10 +155,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings, server?.assignments, serverFloor]);
   const alerts = openAlerts(floor);
-  const pinReqs = openRequests(readJSON(PIN_REQUESTS_KEY, [])).map((r) => ({ ...r, person: allPeople(store).find((p) => p.id === r.id) })).filter((r) => r.person);
+  const pinReqs = openRequests(USES_SERVER ? server?.setup?.pinRequests ?? [] : readJSON(PIN_REQUESTS_KEY, [])).map((r) => ({ ...r, person: allPeople(store).find((p) => p.id === r.id) })).filter((r) => r.person);
   const bellCount = alerts.length + pinReqs.length;
   // Owner recovery code (21 Dec 2026): remind until a working one is in the safe.
-  const recState = recoveryState(readJSON(OWNER_KEY, {}), session.adminId);
+  const recState = !USES_SERVER ? recoveryState(readJSON(OWNER_KEY, {}), session.adminId)
+    : !server?.setup ? 'ready' : !server.setup.recovery ? 'none' : server.setup.recovery.usedAt ? 'used' : 'ready';
   const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {} }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [floor, sv.attendance, sv.staffShifts, sv.register]);
@@ -271,7 +273,11 @@ export default function App() {
                         <span>{tr('pinReqLine', { name: r.person.name, id: r.id, time: formatTime(r.at) })}</span>
                         <span className="ad-pinreq-actions">
                           <button className="tp-primary" onClick={() => setPinFor(r.person)}>{tr('resetPin')}</button>
-                          <button className="tp-outline" onClick={() => { declinePinReset(r.id, Date.now(), session.adminId); setPinTick((n) => n + 1); setToast(tr('pinReqClosed', { name: r.person.name })); }}>{tr('pinReqNotNow')}</button>
+                          <button className="tp-outline" onClick={async () => {
+                            if (USES_SERVER) { if (!(await send('POST', '/api/setup', { action: 'declinePinReset', args: { id: r.id } })).ok) { setToast(tr('notSaved')); return; } }
+                            else declinePinReset(r.id, Date.now(), session.adminId);
+                            setPinTick((n) => n + 1); setToast(tr('pinReqClosed', { name: r.person.name }));
+                          }}>{tr('pinReqNotNow')}</button>
                         </span>
                       </li>
                     ))}
@@ -290,11 +296,11 @@ export default function App() {
             <p className="tp-muted ad-note ad-note-top">{tr('deliveryNote')}</p>
             <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs.filter((j) => !j.cancelled)} by={session.adminId} />
           </>}
-          {tab === 'employees' && <Employees {...shared} />}
+          {tab === 'employees' && <Employees {...shared} onToast={setToast} />}
           {tab === 'calculator' && <Calculator ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} store={store} jobs={admin.jobs} />}
           {tab === 'expenses' && <AdminExpenses ctx={ctx} store={store} save={save} now={now} by={session.adminId} />}
           {tab === 'inventory' && <AdminInventory actions={actions} ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
-          {tab === 'settings' && <AdminSettings key={settingsPart} ctx={ctx} store={store} save={save} now={now} by={session.adminId} initialPart={settingsPart} onRecoveryChange={() => setPinTick((n) => n + 1)} />}
+          {tab === 'settings' && <AdminSettings key={settingsPart} ctx={ctx} store={store} save={save} now={now} by={session.adminId} initialPart={settingsPart} onRecoveryChange={() => setPinTick((n) => n + 1)} onToast={setToast} serverRecovery={server?.setup?.recovery} />}
           {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} jobsOn={jobsOn} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}
           <SoundPicker lang={session.lang} />
@@ -317,7 +323,13 @@ export default function App() {
         <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(store, overlay, floor, now)} onReceive={actions.receiveStock}
           onSave={async (extra) => { if (await actions.fix(fixFor.id, extra) === false) return; play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
-      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => {
+      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={async (pin) => {
+        if (USES_SERVER) {
+          const r = await send('POST', '/api/setup', { action: 'resetPin', args: { id: pinFor.id, pin } });
+          setToast(r.ok ? tr('pinSaved', { name: pinFor.name }) : tr('notSaved'));
+          if (r.ok) setPinFor(null);
+          return;
+        }
         try { save(resetPin(store, pinFor.id, pin, Date.now(), session.adminId), tr('pinSaved', { name: pinFor.name })); afterPinReset(pinFor.id, Date.now(), session.adminId); } catch { setToast(tr('notSaved')); }
         setPinFor(null); setPinTick((n) => n + 1);
       }} />}

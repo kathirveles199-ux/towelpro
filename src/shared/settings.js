@@ -6,6 +6,7 @@
 // refreshed when the admin changes something in another tab. In production the server provides them.
 import { readJSON, subscribe } from './bus.js';
 import { ADMIN_KEY } from './adminData.js';
+import { USES_SERVER } from './api.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `M${pad(a + i)}`);
@@ -64,7 +65,8 @@ let cache;
 function store() {
   if (cache === undefined) {
     cache = readJSON(ADMIN_KEY) ?? {};
-    if (typeof window !== 'undefined') subscribe(ADMIN_KEY, (v) => { cache = v ?? {}; });
+    if (USES_SERVER) cache = { ...cache, fromServer: true }; // filled from the server as soon as it answers
+    else if (typeof window !== 'undefined') subscribe(ADMIN_KEY, (v) => { cache = v ?? {}; });
   }
   return cache;
 }
@@ -157,7 +159,9 @@ export const allMachines = (s = store()) => floorColumns(s).flat();
 export function people(s = store()) {
   const edits = settingsOf(s).users ?? {};
   const created = (s?.employees ?? []).map((e) => ({ ...e, sample: false, active: true }));
-  return [...SAMPLE_PEOPLE, ...created].map((p) => ({ ...p, ...(edits[p.id] ?? {}) }));
+  // Factory build: only the people the server has. The sample people never stand in.
+  const base = s?.fromServer ? [...(s.people ?? []), ...created] : [...SAMPLE_PEOPLE, ...created];
+  return base.map((p) => ({ ...p, ...(edits[p.id] ?? {}) }));
 }
 
 // Tailors with the machine they normally work on (their home machine).

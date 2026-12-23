@@ -4,6 +4,7 @@
 import readline from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { pinProblem } from '../../src/shared/pin.js';
+import { DEFAULT_COLUMNS } from '../../src/shared/settings.js';
 import { loadConfig } from '../config.js';
 import { makePool, tx, audit } from '../db.js';
 import { migrate } from '../migrate.js';
@@ -19,6 +20,12 @@ export async function createAdmin(pool, { id, name, pin }) {
     if (rows.length) throw new Error('An admin already exists');
     await db.query("insert into people (id, name, role, created_by) values ($1, $2, 'admin', 'setup')", [id, name.trim()]);
     await db.query("insert into credentials (person_id, pin_hash, set_by) values ($1, $2, 'setup')", [id, await hashSecret(pin)]);
+    // The factory's floor as confirmed (Dec 2026): 20 machines in 3 columns. Changed later in Settings → Floor.
+    if (!(await db.query('select 1 from machines limit 1')).rows.length) {
+      for (const [col, list] of DEFAULT_COLUMNS.entries()) {
+        for (const [position, m] of list.entries()) await db.query("insert into machines (id, col, position, added_by) values ($1, $2, $3, 'setup')", [m, col, position]);
+      }
+    }
     await audit(db, { personId: id, action: 'createAdmin', entity: 'person', entityId: id, after: { name: name.trim() } });
   });
 }

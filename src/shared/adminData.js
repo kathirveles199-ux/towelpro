@@ -2,7 +2,7 @@
 // which job orders are active (several at once since 20 Dec 2026, see orders.js) and the staff list. Demo: kept in this browser under ADMIN_KEY and shared live between pages;
 // in production it comes from the server.
 import { USES_SERVER } from './api.js';
-import { useServerData } from './serverData.js';
+import { useServerData, withSetup } from './serverData.js';
 import { useEffect, useState } from 'react';
 import { readJSON, subscribe } from './bus.js';
 import { activeJobs } from './orders.js';
@@ -85,7 +85,7 @@ export const withoutPrices = (data) => {
 
 // In the factory build the orders come from the server, whatever this browser has saved.
 export const withServerOrders = (store, server) => (USES_SERVER
-  ? { ...store, fromServer: true, jobOrders: server?.jobOrders ?? [], activeBills: server?.activeBills ?? [] }
+  ? { ...withSetup(store, server?.setup), jobOrders: server?.jobOrders ?? [], activeBills: server?.activeBills ?? [] }
   : store);
 
 // For the supervisor and tailor screens. Re-renders when the admin changes something in another tab or page.

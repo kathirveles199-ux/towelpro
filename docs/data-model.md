@@ -48,6 +48,7 @@ touch work already entered.
 | `overtime_limits` | The latest overtime time the admin allows for a shift, from a date |
 | `machines` | A machine and its place on the floor |
 | `pick_lists` | Towel types, sizes, colours, companies, parts, expense kinds |
+| `factory_settings` | A factory-wide value, such as the number of floor columns |
 | `audit_log` | Every change: who, what, before and after |
 | `request_ids` | A save already handled, so a retry is not saved twice |
 
