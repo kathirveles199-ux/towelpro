@@ -207,6 +207,15 @@ export function reducer(state, action) {
       return s;
     }
 
+    // Factory build: the day as the server has it. `me` is the signed-in tailor; `skew` puts the phone's
+    // clock in step with the factory PC's.
+    case 'SERVER': {
+      const { me, machine, shift, alerts, skew } = action;
+      const from = state.machine ?? me.machine;
+      const moved = machine && from && machine !== from;
+      return { ...state, me, skew, shift, alerts, machine: machine ?? me.machine, machineNotice: moved ? { from, to: machine, at: now } : state.machineNotice };
+    }
+
     case 'DISMISS_MACHINE_NOTICE':
       return { ...state, machineNotice: null };
 

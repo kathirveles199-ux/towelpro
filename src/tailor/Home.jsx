@@ -183,10 +183,11 @@ function Maintenance({ ctx, needleOpen, dispatch, shift }) {
   const [oil, setOil] = useState('');
   const [flash, setFlash] = useState('');
 
-  function log(kind, value, reset) {
+  async function log(kind, value, reset) {
     const n = Number(value);
     if (!value || !(n > 0)) return;
-    dispatch({ type: 'LOG_MAINT', kind, amount: n, ...(kind === 'thread' ? { unit } : {}) });
+    const saved = await dispatch({ type: 'LOG_MAINT', kind, amount: n, ...(kind === 'thread' ? { unit } : {}) });
+    if (saved === false) return; // not saved: keep what was typed
     reset('');
     setFlash(kind);
     setTimeout(() => setFlash(''), 1600);

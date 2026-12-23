@@ -19,6 +19,7 @@ import Home from './Home.jsx';
 import MyWork from './MyWork.jsx';
 import SlotSheet from './SlotSheet.jsx';
 import DemoPanel from './DemoPanel.jsx';
+import { useServerDay } from './serverDay.js';
 
 export default function App() {
   const [state, rawDispatch] = useReducer(reducer, undefined, loadState);
@@ -27,9 +28,23 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const seenDue = useRef(new Set());
   const { lang, shift, clock } = state;
-  const now = clockNow(clock, realNow);
+  const now = USES_SERVER ? realNow + (state.skew ?? 0) : clockNow(clock, realNow);
+  const signedOut = () => writeJSON(TAILOR_KEY, { ...readJSON(TAILOR_KEY, {}), tailorId: null });
+  const [problem, setProblem] = useState('');
+  const dayServer = useServerDay(
+    (day) => rawDispatch({ type: 'SERVER', ...day, skew: day.now - Date.now(), now: day.now }),
+    signedOut,
+  );
+  // Factory build: send the tap to the server. Answers true when it is saved.
+  const sendToServer = async (a) => {
+    const r = await dayServer.act(a);
+    if (r.ok) setProblem('');
+    else if (r.code !== 'busy') setProblem(r.code === 'offline' ? 'offlineNotSaved' : 'notSaved');
+    return r.ok;
+  };
   // Starting a shift takes this tailor's own shift (Day, Night …) with the timings in force that day.
   const dispatch = (a) => {
+    if (USES_SERVER && !['SET_LANG', 'SIGN_OUT', 'DISMISS_MACHINE_NOTICE'].includes(a.type)) return sendToServer(a);
     const at = clockNow(clock);
     if (a.type === 'ADD_OVERTIME' && state.shift) return rawDispatch({ now: at, otEnd: liveOtEnd(state.shift), ...a });
     if (a.type !== 'START_SHIFT') return rawDispatch({ now: at, ...a });
@@ -37,10 +52,12 @@ export default function App() {
     const occ = shiftAt(at, sid);
     return rawDispatch({ now: at, schedule: { startHour: occ.startHour, endHour: occ.endHour }, shiftId: sid, ...a });
   };
-  const tailor = tailorById(state.tailorId);
+  // Factory build: the server says who is signed in; the sample people are not used.
+  const me = USES_SERVER && state.me?.id === state.tailorId ? state.me : null;
+  const tailor = USES_SERVER ? me : tailorById(state.tailorId);
   // The last time overtime is allowed follows the owner's current timings (the next start may have changed since this shift began).
   const liveOtEnd = (sh) => (sh.endedAt || sh.shiftStart == null ? sh.otEnd : shiftOnDay(sh.shiftStart, sh.shiftId ?? 'D').otEnd);
-  const shownState = shift ? { ...state, shift: { ...shift, otEnd: liveOtEnd(shift) } } : state;
+  const shownState = shift && !USES_SERVER ? { ...state, shift: { ...shift, otEnd: liveOtEnd(shift) } } : state;
   // Job orders come from the admin and update live. Several can be active at once (20 Dec 2026); the
   // supervisor assigns this tailor to one (pre-selected on entry), and the tailor can pick another.
   const admin = useAdminData();
@@ -56,7 +73,7 @@ export default function App() {
   const { tr } = ctx;
 
   useEffect(() => { saveState(state); }, [state]);
-  onSignedOut('tailor', () => writeJSON(TAILOR_KEY, { ...readJSON(TAILOR_KEY, {}), tailorId: null }));
+  onSignedOut('tailor', signedOut);
 
   // A different sound for each event (hour finished, saved, alert sent, approved, …).
   const prevState = useRef(null);
@@ -68,6 +85,7 @@ export default function App() {
 
   // Approvals and repair fixes from supervisor mode on this device.
   useEffect(() => {
+    if (USES_SERVER) return undefined;
     const apply = (sup) => {
       if (!sup) return;
       const me = readJSON(TAILOR_KEY);
@@ -89,7 +107,9 @@ export default function App() {
   // Close slots whose clock hour has passed.
   const running = runningSlot(shift);
   useEffect(() => {
-    if (running && now >= running.endsAt) rawDispatch({ type: 'TICK', now });
+    if (!running || now < running.endsAt) return;
+    if (USES_SERVER) dayServer.load(); // the server closes the hour
+    else rawDispatch({ type: 'TICK', now });
   }, [now, running]);
 
   // When a slot becomes due, open the entry sheet (the sound is played by the event-sound effect).
@@ -104,14 +124,16 @@ export default function App() {
   }, [due]);
 
   // One sign-in page for everyone (21 Dec 2026): without a session, go back to it.
+  if (USES_SERVER && state.tailorId && !tailor) return <div className="tp-app tm"><p className="tm-note tm-connect" role="status">{tr('connecting')}</p></div>;
   if (!tailor) { goToSignIn(); return null; }
 
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const hourTxt = (h) => new Date(atHour(now, h)).toLocaleTimeString(loc, { hour: 'numeric', hour12: true });
   // This tailor's shift (named shifts since 20 Dec 2026): the one started, or the one coming up.
   const mySid = state.shift?.shiftId ?? tailor?.shiftId ?? 'D';
-  const myShift = shiftList().length > 1 ? shiftList().find((x) => x.id === mySid) : null;
-  const myOcc = state.shift?.schedule && !state.shift.endedAt ? state.shift.schedule : shiftAt(now, mySid);
+  const myShift = USES_SERVER ? (me.shiftName ? { name: me.shiftName } : null)
+    : shiftList().length > 1 ? shiftList().find((x) => x.id === mySid) : null;
+  const myOcc = state.shift?.schedule && !state.shift.endedAt ? state.shift.schedule : USES_SERVER ? me.schedule : shiftAt(now, mySid);
   const dateTxt = new Date(now).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
 
   return (
@@ -145,7 +167,8 @@ export default function App() {
               onOpenSheet={() => setSheetOpen(true)} />
           : <MyWork ctx={ctx} state={state} now={now} job={job} active={active} jobs={admin.jobs} onOpenSheet={() => setSheetOpen(true)} />}
         <SoundPicker lang={lang} />
-        <DemoPanel ctx={ctx} state={state} dispatch={rawDispatch} now={now} />
+        {!USES_SERVER && <DemoPanel ctx={ctx} state={state} dispatch={rawDispatch} now={now} />}
+        {problem && <p className="tm-problem" role="alert">{tr(problem)}</p>}
       </main>
 
       <nav className="tp-tabs tm-tabs" aria-label="Tabs">
@@ -161,7 +184,11 @@ export default function App() {
         <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} jobs={jobsForSlot(admin.jobs, active, oldestDue)}
           myBill={billAt(tailor, oldestDue.startsAt, assignments, jobsForSlot(admin.jobs, active, oldestDue))} allSlots={shift.slots}
           remaining={due.length - 1} ending={shift.ending}
-          onSubmit={(lines) => { dispatch({ type: 'SUBMIT_SLOT', slotId: oldestDue.id, lines }); if (due.length <= 1) setSheetOpen(false); }}
+          onSubmit={async (lines) => {
+            // The sheet stays open with what was typed until the hour is really saved.
+            const saved = await dispatch({ type: 'SUBMIT_SLOT', slotId: oldestDue.id, lines });
+            if (saved !== false && due.length <= 1) setSheetOpen(false);
+          }}
           onClose={() => setSheetOpen(false)} />
       )}
     </div>
