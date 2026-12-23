@@ -149,7 +149,8 @@ export default function App() {
   const jobs = withStatus(admin.jobs, admin.activeBills);
   const jobsOn = (n) => (n === 0 ? active : jobsOnDay(n, admin.jobs));
   const now = USES_SERVER ? realNow : clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { ...emptyOverlay(), ...sv, ...(USES_SERVER ? { assignments: server?.assignments ?? [], approvals: {}, moves: serverFloor.moves, fixedAlerts: serverFloor.fixedAlerts } : {}) };
+  const overlay = { ...emptyOverlay(), ...sv, ...(USES_SERVER ? { assignments: server?.assignments ?? [], approvals: {}, moves: serverFloor.moves, fixedAlerts: serverFloor.fixedAlerts,
+    attendance: server?.records?.attendance ?? {}, staffShifts: server?.records?.staffShifts ?? {}, register: server?.records?.register ?? {} } : {}) };
   const handover = sv.handover ?? emptyHandover();
   const floor = useMemo(() => (USES_SERVER ? serverFloor.tailors : buildFloor(now, overlay, tailorState, active)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,9 +161,9 @@ export default function App() {
   // Owner recovery code (21 Dec 2026): remind until a working one is in the safe.
   const recState = !USES_SERVER ? recoveryState(readJSON(OWNER_KEY, {}), session.adminId)
     : !server?.setup ? 'ready' : !server.setup.recovery ? 'none' : server.setup.recovery.usedAt ? 'used' : 'ready';
-  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {} }),
+  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: overlay.attendance ?? {}, moves: sv.moves ?? [], staffShifts: overlay.staffShifts ?? {}, register: overlay.register ?? {} }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [floor, sv.attendance, sv.staffShifts, sv.register]);
+    [floor, sv.attendance, sv.staffShifts, sv.register, server?.records]);
   const peopleNow = { present: todayAtt.filter((r) => r.present).length, total: todayAtt.length };
   const lowStock = useMemo(() => stockSummary(store, overlay, floor, now).filter((r) => r.low).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -298,7 +299,7 @@ export default function App() {
           </>}
           {tab === 'employees' && <Employees {...shared} onToast={setToast} />}
           {tab === 'calculator' && <Calculator ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} store={store} jobs={admin.jobs} />}
-          {tab === 'expenses' && <AdminExpenses ctx={ctx} store={store} save={save} now={now} by={session.adminId} />}
+          {tab === 'expenses' && <AdminExpenses ctx={ctx} store={store} save={save} now={now} by={session.adminId} onToast={setToast} />}
           {tab === 'inventory' && <AdminInventory actions={actions} ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
           {tab === 'settings' && <AdminSettings key={settingsPart} ctx={ctx} store={store} save={save} now={now} by={session.adminId} initialPart={settingsPart} onRecoveryChange={() => setPinTick((n) => n + 1)} onToast={setToast} serverRecovery={server?.setup?.recovery} />}
           {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} jobsOn={jobsOn} />}

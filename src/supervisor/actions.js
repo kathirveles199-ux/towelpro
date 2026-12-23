@@ -92,6 +92,7 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
     },
     // The supervisor's manual attendance: present or absent, seen on the floor.
     markRegister: (key, row, present) => {
+      if (USES_SERVER) { tell('/api/records', { action: 'markRegister', args: { date: key, id: row.id, present } }); return; }
       update((s) => ({ register: markRegister(s.register ?? {}, key, row.id, present, now, by) }));
     },
     // Arrival count and ready to dispatch in one step (22 Dec 2026).
@@ -113,8 +114,11 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       toast(tr('dispatchToast', { n: Object.values(form.items).reduce((a, v) => a + (Number(v) || 0), 0) }));
     },
     // S-16 / S-17: mark a helper present, fix a forgotten sign-out. Kept with who and when (BR-13).
-    markAttendance: (key, row, form) => {
-      update((s) => ({ attendance: setAttendance(s.attendance ?? {}, key, row.id, form, row, now, by) }));
+    markAttendance: async (key, row, form) => {
+      if (USES_SERVER) {
+        const { present, in: inTime, out, note } = form;
+        if (!await tell('/api/records', { action: 'setAttendance', args: { date: key, id: row.id, form: { present, in: inTime, out, note } } })) return;
+      } else update((s) => ({ attendance: setAttendance(s.attendance ?? {}, key, row.id, form, row, now, by) }));
       play('saved');
       toast(tr('attendanceSaved', { name: row.name }));
     },

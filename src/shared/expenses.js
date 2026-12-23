@@ -2,6 +2,7 @@
 // Each entry has the days it covers; its amount is spread evenly over those days. An EB bill comes every two
 // months, so it is entered once with its two months and each day carries its share.
 // The kinds of expense are a list in Settings. An entry is never deleted: it is cancelled and stays in the record.
+import { USES_SERVER } from './api.js';
 import { lists } from './settings.js';
 import { addDays, daysBetween, dayISO, fromISO } from './period.js';
 
@@ -21,7 +22,8 @@ export function sampleExpenses(now) {
 }
 export const expensesOf = (store, now) => {
   const cancelled = store?.expensesCancelled ?? {};
-  return [...sampleExpenses(now), ...(store?.expenses ?? [])].map((e) => (cancelled[e.id] ? { ...e, cancelled: cancelled[e.id] } : e));
+  // The factory build shows only what was entered.
+  return [...(USES_SERVER ? [] : sampleExpenses(now)), ...(store?.expenses ?? [])].map((e) => (cancelled[e.id] ? { ...e, cancelled: cancelled[e.id] } : e));
 };
 export const coverDays = (e) => daysBetween(fromISO(e.from), fromISO(e.to)) + 1;
 

@@ -14,7 +14,7 @@ import { USES_SERVER, serverSignOut } from '../shared/api.js';
 import { attendanceDay } from '../shared/attendance.js';
 import AttendanceTab from './Register.jsx';
 import { useAdminData } from '../shared/adminData.js';
-import { useServerData, onSignedOut } from '../shared/serverData.js';
+import { useServerData, onSignedOut, send } from '../shared/serverData.js';
 import { useServerFloor } from '../shared/serverFloor.js';
 import EarlierPending from './EarlierPending.jsx';
 import { stockPrices, partStock } from '../shared/stock.js';
@@ -95,7 +95,7 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = USES_SERVER ? realNow : clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: USES_SERVER ? {} : sv.approvals, fixedAlerts: USES_SERVER ? serverFloor.fixedAlerts : sv.fixedAlerts, moves: (USES_SERVER ? serverFloor.moves : sv.moves) ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: (USES_SERVER ? server?.assignments : sv.assignments) ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {}, stockOuts: sv.stockOuts ?? [] };
+  const overlay = { approvals: USES_SERVER ? {} : sv.approvals, fixedAlerts: USES_SERVER ? serverFloor.fixedAlerts : sv.fixedAlerts, moves: (USES_SERVER ? serverFloor.moves : sv.moves) ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: (USES_SERVER ? server?.records?.attendance : sv.attendance) ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: (USES_SERVER ? server?.assignments : sv.assignments) ?? [], staffShifts: (USES_SERVER ? server?.records?.staffShifts : sv.staffShifts) ?? {}, register: (USES_SERVER ? server?.records?.register : sv.register) ?? {}, stockOuts: sv.stockOuts ?? [] };
   // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
   const prices = stockPrices(liveStore(), overlay, now);
   const handover = sv.handover ?? emptyHandover();
@@ -105,9 +105,9 @@ export default function App() {
     [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, sv.assignments, server?.assignments, serverFloor, tailorState, activeKey, admin.jobs]);
   const alerts = openAlerts(floor);
   // Everyone present today (tailors by sign-in, helpers and supervisors as marked).
-  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {} }),
+  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: overlay.attendance, moves: sv.moves ?? [], staffShifts: overlay.staffShifts, register: overlay.register }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [floor, sv.attendance, sv.staffShifts, sv.register]);
+    [floor, sv.attendance, sv.staffShifts, sv.register, server?.records]);
   const peopleNow = { present: todayAtt.filter((r) => r.present).length, total: todayAtt.length };
 
   // New alerts make a sound: urgent repeating tone for a repair, single ping for a needle.
@@ -132,14 +132,22 @@ export default function App() {
   // The supervisor's own shift (21 Dec 2026): a clock screen with Start before work; End shift on the dashboard.
   const me = people().find((p) => p.id === sv.supervisorId);
   const shiftKey = staffShiftKey(now, me?.shiftId ?? 'D');
-  const own = staffShiftOf(sv.staffShifts, shiftKey, sv.supervisorId);
+  const own = staffShiftOf(overlay.staffShifts, shiftKey, sv.supervisorId);
   const working = !!own && !own.out;
-  const startShift = () => {
-    setSv((s) => ({ ...s, staffShifts: startStaffShift(s.staffShifts ?? {}, shiftKey, s.supervisorId, now) }));
+  // Factory build: the server records Start and End at its own time.
+  const ownShift = async (action) => {
+    const r = await send('POST', '/api/records', { action, args: {} });
+    if (!r.ok) setToast(tr(r.data.code === 'offline' ? 'offlineNotSaved' : 'notSaved'));
+    return r.ok;
+  };
+  const startShift = async () => {
+    if (USES_SERVER) { if (!await ownShift('startShift')) return; }
+    else setSv((s) => ({ ...s, staffShifts: startStaffShift(s.staffShifts ?? {}, shiftKey, s.supervisorId, now) }));
     play('saved'); setToast(tr('st_startedToast', { t: formatTime(now) }));
   };
-  const endShift = () => {
-    setSv((s) => ({ ...s, staffShifts: endStaffShift(s.staffShifts ?? {}, shiftKey, s.supervisorId, now) }));
+  const endShift = async () => {
+    if (USES_SERVER) { if (!await ownShift('endShift')) return; }
+    else setSv((s) => ({ ...s, staffShifts: endStaffShift(s.staffShifts ?? {}, shiftKey, s.supervisorId, now) }));
     setEndAsk(false); play('saved'); setToast(tr('st_endedToast', { t: formatTime(now) }));
   };
 
@@ -181,7 +189,7 @@ export default function App() {
         items={SECTIONS.map((x) => ({ ...x, label: tr(x.label) }))} title={tr('menu')} closeLabel={tr('closeMenu')} />}
       <main className="tp-main sv-main">
         {working && <h1 className="ad-title">{tr(SECTIONS.find((x) => x.id === tab).label)}</h1>}
-        {!working && <StartScreen ctx={ctx} now={now} name={me?.name ?? sv.supervisorId} shiftId={me?.shiftId ?? 'D'} own={own} onStart={startShift} />}
+        {!working && (!USES_SERVER || server?.records) && <StartScreen ctx={ctx} now={now} name={me?.name ?? sv.supervisorId} shiftId={me?.shiftId ?? 'D'} own={own} onStart={startShift} />}
         {working && tab === 'dashboard' && (
           <div className="sv-shiftbar">
             <span>{tr('st_started', { t: formatTime(own.in) })}</span>

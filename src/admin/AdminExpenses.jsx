@@ -5,11 +5,18 @@ import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { periodRange, periodText, dayISO, fromISO } from '../shared/period.js';
 import { expensesOf, expenseShare, expenseGaps, addExpense, cancelExpense, validateExpense, coverDays } from '../shared/expenses.js';
 import { lists } from '../shared/settings.js';
+import { USES_SERVER } from '../shared/api.js';
+import { send } from '../shared/serverData.js';
 import { formatRupees } from '../tailor/rules.js';
 
 // Expenses in the cost of a piece (22 Dec 2026): each entry covers some days, and each day carries its share.
-export default function AdminExpenses({ ctx, store, save, now, by }) {
+export default function AdminExpenses({ ctx, store, save, now, by, onToast }) {
   const { tr, lang } = ctx;
+  const tell = async (action, args, done) => {
+    const r = await send('POST', '/api/records', { action, args });
+    onToast(r.ok ? done : tr(r.data.code === 'offline' ? 'offlineNotSaved' : 'notSaved'));
+    return r.ok;
+  };
   const [period, setPeriod] = useState('d30');
   const [adding, setAdding] = useState(false);
   const [ask, setAsk] = useState(null);
@@ -54,13 +61,21 @@ export default function AdminExpenses({ ctx, store, save, now, by }) {
           </div>
         )}
       </section>
-      {adding && <ExpenseSheet ctx={ctx} store={store} now={now} money={money} onClose={() => setAdding(false)} onSave={(f) => { save(addExpense(store, f, now, by), tr('ex_saved', { t: f.type })); setAdding(false); }} />}
+      {adding && <ExpenseSheet ctx={ctx} store={store} now={now} money={money} onClose={() => setAdding(false)} onSave={async (f) => {
+        if (USES_SERVER) { if (!await tell('addExpense', { form: f }, tr('ex_saved', { t: f.type }))) return; }
+        else save(addExpense(store, f, now, by), tr('ex_saved', { t: f.type }));
+        setAdding(false);
+      }} />}
       {ask && (
         <Sheet title={tr('ex_cancel')} onClose={() => setAsk(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr('ex_cancelBody', { t: ask.type, a: money(ask.amountPaise) })}</p>
           <div className="sv-sheet-actions">
             <button className="tp-outline" onClick={() => setAsk(null)}>{tr('close')}</button>
-            <button className="tp-primary ad-danger-solid" onClick={() => { save(cancelExpense(store, ask.id, now, by), tr('ex_cancelledToast', { t: ask.type })); setAsk(null); }}>{tr('ex_cancel')}</button>
+            <button className="tp-primary ad-danger-solid" onClick={async () => {
+              if (USES_SERVER) { if (!await tell('cancelExpense', { id: ask.id }, tr('ex_cancelledToast', { t: ask.type }))) return; }
+              else save(cancelExpense(store, ask.id, now, by), tr('ex_cancelledToast', { t: ask.type }));
+              setAsk(null);
+            }}>{tr('ex_cancel')}</button>
           </div>
         </Sheet>
       )}
