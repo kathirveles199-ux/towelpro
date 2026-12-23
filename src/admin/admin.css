@@ -432,3 +432,7 @@
 .ad-calc-how summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .ad-calc-how p { margin: 4px 0; }
 .ad-calc .ad-money input { min-height: 42px; }
+
+.ad-item-price { display: grid; gap: 4px; margin-top: 12px; max-width: 300px; font-weight: 600; }
+.ad-item-price small { font-weight: 400; }
+.ad-value b { color: var(--ink); }

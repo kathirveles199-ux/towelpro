@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { blankCalc, calculate, fillFrom, toPaise } from './calc.js';
-import { costSummary, emptyStore } from './rules.js';
+import { costSummary, emptyStore, setCustomerPrices, orderValuePaise, validatePrices, jobToDraft } from './rules.js';
+import { adminData, withoutPrices } from '../shared/adminData.js';
 import { buildFloor, emptyOverlay } from '../supervisor/floor.js';
 
 const typed = (over = {}) => ({
@@ -48,5 +49,32 @@ describe('calculator', () => {
     expect(r.costPaise).toBeCloseTo(s.totalPaise, 4);
     expect(Math.round(r.costPerPiece)).toBe(s.perPiecePaise);
     expect(r.netPaise).toBeUndefined();
+  });
+});
+
+describe('customer price on the job order', () => {
+  const set = (p, st = emptyStore()) => setCustomerPrices(st, '2481', p, 1, 'A01');
+  const job = (st) => st.jobOrders.find((j) => j.billNo === '2481');
+  it('can be set on an active order, is logged, and leaves tailor rates alone', () => {
+    const s = set({ i1: '2.50', i2: '2', i3: '1.25' });
+    expect(job(s).items.map((i) => i.customerPricePaise)).toEqual([250, 200, 125]);
+    expect(job(s).items.map((i) => i.rates)).toEqual(job(emptyStore()).items.map((i) => i.rates));
+    expect(orderValuePaise(job(s))).toBe(12000 * 250 + 6000 * 200 + 9000 * 125);
+    const t = set({ i1: '2.75' }, s);
+    expect(t.log.at(-1)).toMatchObject({ action: 'customerPrice', billNo: '2481', by: 'A01', changes: [{ itemId: 'i1', was: 250, now: 275 }] });
+    expect(set({ i1: '2.75' }, t)).toBe(t); // nothing changed, nothing logged
+    expect(jobToDraft(job(t)).items[0].customerPrice).toBe('2.75');
+  });
+  it('is optional, so there is no order value until every item has one; bad amounts are refused', () => {
+    const s = set({ i1: '2.50', i2: '', i3: '1.25' });
+    expect(job(s).items[1].customerPricePaise).toBeUndefined();
+    expect(orderValuePaise(job(s))).toBeNull();
+    expect(validatePrices({ a: '0', b: '1.234', c: '' })).toEqual({ a: 'positiveAmount', b: 'twoDecimals' });
+    expect(() => set({ i1: '0' })).toThrow();
+  });
+  it('never reaches the supervisor and tailor screens', () => {
+    const s = set({ i1: '2.50', i2: '2', i3: '1.25' });
+    expect(JSON.stringify(adminData(s))).toContain('customerPricePaise');
+    expect(JSON.stringify(withoutPrices(adminData(s)))).not.toContain('customerPrice');
   });
 });

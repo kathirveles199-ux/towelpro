@@ -72,13 +72,19 @@ export function adminData(raw = null) {
   };
 }
 
-export const readAdmin = () => adminData(readJSON(ADMIN_KEY));
+export const readAdmin = () => withoutPrices(adminData(readJSON(ADMIN_KEY)));
 
-// Re-renders when the admin changes something in another tab or page.
+// The customer's price is for the admin only: the supervisor and tailor screens never receive it.
+export const withoutPrices = (data) => {
+  const strip = (j) => ({ ...j, items: j.items.map(({ customerPricePaise, ...i }) => i) });
+  return { ...data, jobs: data.jobs.map(strip), activeJobs: data.activeJobs.map(strip) };
+};
+
+// For the supervisor and tailor screens. Re-renders when the admin changes something in another tab or page.
 export function useAdminData() {
   const [raw, setRaw] = useState(() => readJSON(ADMIN_KEY));
   useEffect(() => subscribe(ADMIN_KEY, setRaw), []);
-  return adminData(raw);
+  return withoutPrices(adminData(raw));
 }
 
 // An entry line keeps its item id; find the item in whichever job order it belongs to.

@@ -22,14 +22,15 @@ const toPieces = (text) => { const v = String(text ?? '').trim(); return !v ? nu
 // `exact` = the figure filled in from the app, kept unrounded until someone types over it.
 const amount = (c) => (c?.exact != null ? c.exact : toPaise(c?.text));
 
-// Fills pieces and costs from costSummary (the same figures as the dashboard). Prices stay empty.
-export function fillFrom(summary, { source, labelOf }) {
+// Fills pieces and costs from costSummary (the same figures as the dashboard). The price comes from the job order; empty if the
+// admin has not entered one there.
+export function fillFrom(summary, { source, labelOf, priceOf = () => '' }) {
   const n = summary.approved;
   const cell = (paise, per) => { const exact = per ? (n ? paise / n : 0) : paise; return { exact, text: (exact / 100).toFixed(per ? 4 : 2) }; };
   const v = { wages: summary.wagesPaise, materialCost: summary.materialPaise, helperWages: summary.helperPaise, supSalary: summary.salaryPaise, serviceCost: summary.servicePaise, expensesCost: summary.expensePaise };
   return {
     ...blankCalc(), source,
-    rows: summary.byItem.map((x) => ({ id: `${x.billNo}-${x.itemId}`, label: labelOf(x), pieces: String(x.approved), price: '' })),
+    rows: summary.byItem.map((x) => ({ id: `${x.billNo}-${x.itemId}`, label: labelOf(x), pieces: String(x.approved), price: priceOf(x) })),
     costs: Object.fromEntries(Object.entries(v).map(([k, p]) => [k, cell(p, PIECE_COSTS.includes(k))])),
   };
 }

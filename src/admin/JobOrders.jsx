@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw, CheckCircle2, IndianRupee } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { handoverFlow } from '../supervisor/stage2.js';
-import { stitchLabel } from '../tailor/rules.js';
+import { stitchLabel, formatRupees } from '../tailor/rules.js';
 import RateTable from '../shared/RateTable.jsx';
 import { lists as pickLists } from '../shared/settings.js';
 import {
   STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
-  canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
+  setCustomerPrices, validatePrices, priceText, orderValuePaise, canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
 } from './rules.js';
 
 const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3, cancelled: 4 };
@@ -24,6 +24,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
   const [confirm, setConfirm] = useState(null); // bill number to make active
   const [undo, setUndo] = useState(null);       // { kind: 'moveBack' | 'cancel' | 'finish', billNo }
   const [reason, setReason] = useState('');
+  const [priceFor, setPriceFor] = useState(null); // bill number
   const when = (t) => `${new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} ${new Date(t).toLocaleTimeString(lang === 'ta' ? 'ta-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}`;
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
   const date = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -75,8 +76,10 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                   </div>
                 )}
                 <RateTable ctx={ctx} job={j} caption={tr('ratesTitle')} />
+                {status !== 'cancelled' && <OrderValue ctx={ctx} job={j} />}
                 <div className="ad-job-actions">
                   <button className="tp-outline" onClick={() => setDetail(j.billNo)}><ListTree size={16} aria-hidden="true" /> {tr('details')}</button>
+                  {status !== 'cancelled' && <button className="tp-outline" onClick={() => setPriceFor(j.billNo)}><IndianRupee size={16} aria-hidden="true" /> {tr('customerPrice')}</button>}
                   {status === 'active' && canMoveBack(store, j.billNo) && (
                     <button className="tp-outline" onClick={() => setUndo({ kind: 'moveBack', billNo: j.billNo })}><Undo2 size={16} aria-hidden="true" /> {tr('moveBack')}</button>
                   )}
@@ -111,6 +114,10 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
           }} />
       )}
       {detailRow && <JobDetail ctx={ctx} row={detailRow} date={date} fmt={fmt} onClose={() => setDetail(null)} />}
+      {priceFor && (
+        <PriceSheet ctx={ctx} job={store.jobOrders.find((j) => j.billNo === priceFor)} onClose={() => setPriceFor(null)}
+          onSave={(p) => { save(setCustomerPrices(store, priceFor, p, now, by), tr('priceSaved', { b: priceFor })); setPriceFor(null); }} />
+      )}
       {undo?.kind === 'moveBack' && (
         <Sheet title={tr('moveBackTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr('moveBackBody', { b: undo.billNo })}</p>
@@ -301,6 +308,11 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
                     <button type="button" className="tp-link" onClick={() => set('items', d.items.map((x) => ({ ...x, rates: { ...it.rates } })))}>{tr('copyRates')}</button>
                   )}
                 </fieldset>
+                <label className="ad-item-price">{tr('customerPriceEach')} <small>({tr('optional')})</small>
+                  <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={it.customerPrice ?? ''} onChange={(e) => setItem(i, 'customerPrice', e.target.value.replace(/[^\d.]/g, ''))} {...inv(`items.${i}.customerPrice`)} /></span>
+                  <small className="tp-muted">{tr('customerPriceHelp')}</small>
+                  {err(`items.${i}.customerPrice`)}
+                </label>
               </li>
             ))}
           </ol>
@@ -352,6 +364,37 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
       </div>
       <h3 className="sv-h3">{tr('ratesTitle')}</h3>
       <RateTable ctx={ctx} job={j} caption={tr('ratesTitle')} />
+    </Sheet>
+  );
+}
+
+// Order value, or how many items still need a price. Admin only.
+function OrderValue({ ctx, job }) {
+  const { tr, lang } = ctx;
+  const value = orderValuePaise(job);
+  const missing = job.items.filter((i) => i.customerPricePaise == null).length;
+  return <p className="ad-job-sub ad-value">{value != null ? <>{tr('orderValue')}: <b>{formatRupees(value, lang)}</b></> : tr('priceMissing', { n: missing })}</p>;
+}
+
+function PriceSheet({ ctx, job, onSave, onClose }) {
+  const { tr, lang } = ctx;
+  const [p, setP] = useState(() => Object.fromEntries(job.items.map((i) => [i.id, priceText(i)])));
+  const [errors, setErrors] = useState({});
+  return (
+    <Sheet title={`${tr('customerPrice')} · ${tr('bill')} ${job.billNo}`} sub={tr('customerPriceHelp')} onClose={onClose} closeLabel={tr('close')}
+      onSubmit={() => { const e = validatePrices(p); setErrors(e); if (!Object.keys(e).length) onSave(p); }}>
+      <div className="ad-form">
+        {job.items.map((it) => (
+          <label key={it.id}>{it.towelType} {it.dimensions}{it.design ? ` · ${it.design}` : ''} <small>({it.quantity.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} {tr('pcs')})</small>
+            <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={p[it.id]} aria-invalid={!!errors[it.id]} onChange={(e) => { setP({ ...p, [it.id]: e.target.value.replace(/[^\d.]/g, '') }); setErrors({}); }} /></span>
+            {errors[it.id] && <span className="tp-error">{tr(`e_${errors[it.id]}`)}</span>}
+          </label>
+        ))}
+        <div className="sv-sheet-actions">
+          <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
+          <button type="submit" className="tp-primary">{tr('savePrices')}</button>
+        </div>
+      </div>
     </Sheet>
   );
 }

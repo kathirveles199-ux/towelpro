@@ -52,11 +52,38 @@ export const STITCHES = ['1/4', '1/2', '3/4'];
 // sides: stitched on 4 sides or 2 sides (from the bill); design: the towel's design name or code (optional).
 export const SIDES = ['4', '2'];
 const blankRates = () => ({ '1/4': '', '1/2': '', '3/4': '' });
-export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '', sides: '4', design: '', rates: blankRates() });
+export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '', sides: '4', design: '', rates: blankRates(), customerPrice: '' });
 export const blankJob = (today) => ({
   billNo: '', company: '', gstin: '', received: today, receivedTime: '', receivedBy: '', deadline: '',
   items: [blankItem()],
 });
+
+// ---------- customer price (23 Dec 2026): per piece, on each item, without GST; only the admin sees it ----------
+const MAX_PRICE = 5000;
+const priceProblem = (text) => (String(text ?? '').trim() ? rupeesToPaise(text, MAX_PRICE).error ?? null : null);
+const priceField = (text) => (String(text ?? '').trim() ? { customerPricePaise: rupeesToPaise(text, MAX_PRICE).paise } : {});
+export const priceText = (item) => (item?.customerPricePaise == null ? '' : (item.customerPricePaise / 100).toFixed(2));
+export function validatePrices(prices) {
+  return Object.fromEntries(Object.entries(prices).map(([id, v]) => [id, priceProblem(v)]).filter(([, bad]) => bad));
+}
+// Can be set or changed at any time, also on an active or finished order. The log keeps each change.
+export function setCustomerPrices(store, billNo, prices, now, by) {
+  const job = store.jobOrders.find((j) => j.billNo === billNo);
+  if (!job || job.cancelledAt || Object.keys(validatePrices(prices)).length) throw new Error('Invalid price');
+  const items = job.items.map((it) => {
+    if (!(it.id in prices)) return it;
+    const { customerPricePaise, ...rest } = it;
+    return { ...rest, ...priceField(prices[it.id]) };
+  });
+  const changes = items.map((it, i) => ({ itemId: it.id, was: job.items[i].customerPricePaise ?? null, now: it.customerPricePaise ?? null })).filter((c) => c.was !== c.now);
+  if (!changes.length) return store;
+  return { ...store, jobOrders: store.jobOrders.map((j) => (j === job ? { ...j, items } : j)), log: logged(store, { at: now, by, action: 'customerPrice', billNo, changes }) };
+}
+// Pieces ordered × customer price. Null until every item has a price: a part of the value would mislead.
+export function orderValuePaise(job) {
+  if (job.items.some((i) => i.customerPricePaise == null)) return null;
+  return job.items.reduce((a, i) => a + i.quantity * i.customerPricePaise, 0);
+}
 
 // Errors keyed by field: 'billNo', 'deadline', 'items.0.quantity', 'items.0.rate.1/4', 'items' …
 export function validateJobOrder(draft, jobs) {
@@ -81,6 +108,8 @@ export function validateJobOrder(draft, jobs) {
     if (!splitColours(it.colours).length) e[`items.${i}.colours`] = 'required';
     // A rate for each stitch size on each item (owner's change, 22 Dec 2026).
     for (const s of STITCHES) { const r = rupeesToPaise(it.rates?.[s], 10); if (r.error) e[`items.${i}.rate.${s}`] = r.error === 'tooHigh' ? 'rateTooHigh' : r.error; }
+    // What the customer pays for each piece, without GST (admin only). Optional: it may be agreed later.
+    { const bad = priceProblem(it.customerPrice); if (bad) e[`items.${i}.customerPrice`] = bad; }
     const q = String(it.quantity).trim();
     if (!q) e[`items.${i}.quantity`] = 'required';
     else if (!/^\d+$/.test(q) || Number(q) < 1) e[`items.${i}.quantity`] = 'wholeNumber';
@@ -103,6 +132,7 @@ export function createJobOrder(store, draft, now, by) {
       dimensions: it.dimensions.trim(), colours: splitColours(it.colours), quantity: Number(it.quantity),
       sides: String(it.sides ?? '4'), design: (it.design ?? '').trim(),
       rates: Object.fromEntries(STITCHES.map((s) => [s, rupeesToPaise(it.rates[s], 10).paise])),
+      ...priceField(it.customerPrice),
     })),
     createdAt: now, createdBy: by,
   };
@@ -330,7 +360,7 @@ export function jobToDraft(job) {
     billNo: job.billNo, company: job.company, gstin: job.gstin ?? '', received: job.received, receivedTime: job.receivedTime ?? '',
     receivedBy: job.receivedBy, deadline: job.deadline,
     items: job.items.map((i) => ({ name: i.name, towelType: i.towelType, dimensions: i.dimensions, colours: i.colours.join(', '), quantity: String(i.quantity), sides: i.sides ?? '4', design: i.design ?? '',
-      rates: { ...blankRates(), ...Object.fromEntries(itemRates(job, i).map((r) => [r.stitch, (r.ratePaise / 100).toFixed(2)])) } })),
+      rates: { ...blankRates(), ...Object.fromEntries(itemRates(job, i).map((r) => [r.stitch, (r.ratePaise / 100).toFixed(2)])) }, customerPrice: priceText(i) })),
   };
 }
 export function updateQueuedJob(store, billNo, draft, now, by) {

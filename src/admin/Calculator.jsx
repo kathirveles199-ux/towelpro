@@ -4,7 +4,7 @@ import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { periodText } from '../shared/period.js';
 import { readJSON, writeJSON } from '../shared/bus.js';
 import { formatRupees } from '../tailor/rules.js';
-import { costSummary } from './rules.js';
+import { costSummary, priceText } from './rules.js';
 import { PIECE_COSTS, TOTAL_COSTS, blankCalc, fillFrom, calculate } from './calc.js';
 
 const KEY = 'towelpro.calc.v1'; // the admin's unfinished sum on this device, nothing else reads it
@@ -25,8 +25,9 @@ export default function Calculator({ ctx, floor, now, overlay, prices, store, jo
   const setExtra = (id, p) => setD({ ...d, extras: d.extras.map((x) => (x.id === id ? { ...x, ...p } : x)) });
   function fill() {
     const s = costSummary(floor, now, overlay, prices, period, store, jobs);
-    const labelOf = ({ billNo, itemId }) => { const it = jobs.find((j) => j.billNo === billNo)?.items.find((i) => i.id === itemId); return `${tr('bill')} ${billNo} · ${it ? `${it.towelType} ${it.dimensions}` : itemId}`; };
-    setD({ ...fillFrom(s, { source: { period, gaps: s.gaps }, labelOf }), target: d.target });
+    const itemOf = ({ billNo, itemId }) => jobs.find((j) => j.billNo === billNo)?.items.find((i) => i.id === itemId);
+    const labelOf = (x) => { const it = itemOf(x); const { billNo, itemId } = x; return `${tr('bill')} ${billNo} · ${it ? `${it.towelType} ${it.dimensions}` : itemId}`; };
+    setD({ ...fillFrom(s, { source: { period, gaps: s.gaps }, labelOf, priceOf: (x) => priceText(itemOf(x)) }), target: d.target });
   }
   const costRow = (k) => (
     <label key={k}><span>{tr(k === 'wages' ? 'calc_wages' : k)}</span>

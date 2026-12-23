@@ -379,9 +379,10 @@ The owner is taking more customers, so stitching is no longer one order at a tim
 10. **Calendar** shows T (tailors), S (supervisors) and H (helpers) present; an amber dot = marks that do not match.
 11. **Counting in one step:** counted on arrival and ready for delivery, beside the approved pieces of each item.
 12. **Delivery** records who sent it (employee ID), the receiver's name and phone. **Order summary** downloads as a PDF with no rates or prices.
-13. **Calculator** (new tab, admin only): fills in approved pieces and costs for any dates, or the admin types everything. The customer's price is always typed: the app has none, and shows no net revenue until every row has a price. Shows cost per piece, net revenue or loss, pieces needed to cover all costs, and the price for a wanted share. It changes no records. Formulas: `src/admin/calc.js`.
+13. **Calculator** (new tab, admin only): fills in approved pieces and costs for any dates, or the admin types everything. Prices come from the job orders (see 16) and can be changed for a trial; no net revenue until every row has a price. Shows cost per piece, net revenue or loss, pieces needed to cover all costs, and the price for a wanted share. It changes no records. Formulas: `src/admin/calc.js`.
 14. **Later (Android app):** blocking screenshots, performance of newcomers.
 15. **Tamil wording** from the client's words sheet: தைப்பவர் (tailor), ஷிப்ட் (shift), மணி நேரம் (hour), நிர்வாகி (admin), டெலிவரி (delivery), கூலி (tailor rate). `src/shared/words.test.js` stops the old words coming back.
+16. **Customer price per piece** on each item of a job order, without GST, optional, set or changed at any time (each change is logged). Only the admin sees it: supervisor and tailor screens never receive it and the order summary leaves it out. The card shows the order value once every item has a price. Changing it changes no tailor rate. (On 18 Dec the plan for reports was a customer rate for each stitch size; this is one price per item.)
 
 ## Client decisions (20 Dec 2026, parallel job orders)
 1. Several job orders can be active at the same time; no limit.
