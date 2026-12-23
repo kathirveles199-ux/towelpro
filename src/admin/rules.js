@@ -52,19 +52,28 @@ export const STITCHES = ['1/4', '1/2', '3/4'];
 // sides: stitched on 4 sides or 2 sides (from the bill); design: the towel's design name or code (optional).
 export const SIDES = ['4', '2'];
 const blankRates = () => ({ '1/4': '', '1/2': '', '3/4': '' });
-export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '', sides: '4', design: '', rates: blankRates(), customerPrice: '' });
+export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '', sides: '4', design: '', rates: blankRates(), customerPrices: blankRates() });
 export const blankJob = (today) => ({
   billNo: '', company: '', gstin: '', received: today, receivedTime: '', receivedBy: '', deadline: '',
   items: [blankItem()],
 });
 
-// ---------- customer price (23 Dec 2026): per piece, on each item, without GST; only the admin sees it ----------
+// ---------- customer price (23 Dec 2026): per piece, for each stitch size of each item, without GST; admin only ----------
+// Tailor rates and customer prices both go by stitch size. Letting the admin choose the basis (per item or per
+// stitch size) is a separate, charged enhancement (client, 23 Dec 2026).
 const MAX_PRICE = 5000;
 const priceProblem = (text) => (String(text ?? '').trim() ? rupeesToPaise(text, MAX_PRICE).error ?? null : null);
-const priceField = (text) => (String(text ?? '').trim() ? { customerPricePaise: rupeesToPaise(text, MAX_PRICE).paise } : {});
-export const priceText = (item) => (item?.customerPricePaise == null ? '' : (item.customerPricePaise / 100).toFixed(2));
+// { '1/4': '2.50', … } typed → { customerPrices: { '1/4': 250 } }; sizes left empty are left out.
+const priceField = (typed = {}) => {
+  const set = STITCHES.filter((s) => String(typed[s] ?? '').trim());
+  return set.length ? { customerPrices: Object.fromEntries(set.map((s) => [s, rupeesToPaise(typed[s], MAX_PRICE).paise])) } : {};
+};
+export const customerPriceOf = (item, stitch) => item?.customerPrices?.[stitch] ?? null;
+export const pricesText = (item) => Object.fromEntries(STITCHES.map((s) => { const p = customerPriceOf(item, s); return [s, p == null ? '' : (p / 100).toFixed(2)]; }));
+export const missingPrices = (job) => job.items.reduce((a, i) => a + STITCHES.filter((s) => customerPriceOf(i, s) == null).length, 0);
+// prices: { [itemId]: { '1/4': text, … } } → errors { 'itemId.1/4': code }
 export function validatePrices(prices) {
-  return Object.fromEntries(Object.entries(prices).map(([id, v]) => [id, priceProblem(v)]).filter(([, bad]) => bad));
+  return Object.fromEntries(Object.entries(prices).flatMap(([id, p]) => STITCHES.map((s) => [`${id}.${s}`, priceProblem(p[s])])).filter(([, bad]) => bad));
 }
 // Can be set or changed at any time, also on an active or finished order. The log keeps each change.
 export function setCustomerPrices(store, billNo, prices, now, by) {
@@ -72,17 +81,19 @@ export function setCustomerPrices(store, billNo, prices, now, by) {
   if (!job || job.cancelledAt || Object.keys(validatePrices(prices)).length) throw new Error('Invalid price');
   const items = job.items.map((it) => {
     if (!(it.id in prices)) return it;
-    const { customerPricePaise, ...rest } = it;
+    const { customerPrices, ...rest } = it;
     return { ...rest, ...priceField(prices[it.id]) };
   });
-  const changes = items.map((it, i) => ({ itemId: it.id, was: job.items[i].customerPricePaise ?? null, now: it.customerPricePaise ?? null })).filter((c) => c.was !== c.now);
+  const changes = items.flatMap((it, i) => STITCHES.map((s) => ({ itemId: it.id, stitch: s, was: customerPriceOf(job.items[i], s), now: customerPriceOf(it, s) }))).filter((c) => c.was !== c.now);
   if (!changes.length) return store;
   return { ...store, jobOrders: store.jobOrders.map((j) => (j === job ? { ...j, items } : j)), log: logged(store, { at: now, by, action: 'customerPrice', billNo, changes }) };
 }
-// Pieces ordered × customer price. Null until every item has a price: a part of the value would mislead.
-export function orderValuePaise(job) {
-  if (job.items.some((i) => i.customerPricePaise == null)) return null;
-  return job.items.reduce((a, i) => a + i.quantity * i.customerPricePaise, 0);
+// What the order is worth. The bill gives the pieces of an item, not how many of each stitch size, so this is
+// the lowest and the highest it can come to. Null until every price is there: a part of it would mislead.
+export function orderValue(job) {
+  if (missingPrices(job)) return null;
+  const at = (pick) => job.items.reduce((a, i) => a + i.quantity * pick(...STITCHES.map((s) => customerPriceOf(i, s))), 0);
+  return { low: at(Math.min), high: at(Math.max) };
 }
 
 // Errors keyed by field: 'billNo', 'deadline', 'items.0.quantity', 'items.0.rate.1/4', 'items' …
@@ -109,7 +120,7 @@ export function validateJobOrder(draft, jobs) {
     // A rate for each stitch size on each item (owner's change, 22 Dec 2026).
     for (const s of STITCHES) { const r = rupeesToPaise(it.rates?.[s], 10); if (r.error) e[`items.${i}.rate.${s}`] = r.error === 'tooHigh' ? 'rateTooHigh' : r.error; }
     // What the customer pays for each piece, without GST (admin only). Optional: it may be agreed later.
-    { const bad = priceProblem(it.customerPrice); if (bad) e[`items.${i}.customerPrice`] = bad; }
+    for (const s of STITCHES) { const bad = priceProblem(it.customerPrices?.[s]); if (bad) e[`items.${i}.price.${s}`] = bad; }
     const q = String(it.quantity).trim();
     if (!q) e[`items.${i}.quantity`] = 'required';
     else if (!/^\d+$/.test(q) || Number(q) < 1) e[`items.${i}.quantity`] = 'wholeNumber';
@@ -132,7 +143,7 @@ export function createJobOrder(store, draft, now, by) {
       dimensions: it.dimensions.trim(), colours: splitColours(it.colours), quantity: Number(it.quantity),
       sides: String(it.sides ?? '4'), design: (it.design ?? '').trim(),
       rates: Object.fromEntries(STITCHES.map((s) => [s, rupeesToPaise(it.rates[s], 10).paise])),
-      ...priceField(it.customerPrice),
+      ...priceField(it.customerPrices),
     })),
     createdAt: now, createdBy: by,
   };
@@ -309,7 +320,7 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
 export function costSummary(floor, now, overlay = emptyOverlay(), prices, period = 'today', store = {}, jobs = SAMPLE_JOB_ORDERS) {
   const range = periodRange(now, period);
   let submitted = 0; let approved = 0; let returned = 0; let wagesPaise = 0; let helperPaise = 0; let salary = 0;
-  const items = new Map(); // approved pieces of each item, for the calculator
+  const items = new Map(); // approved pieces of each item and stitch size, for the calculator
   const staff = people(store);
   for (const d of range.days) {
     const n = daysBetween(d, now);
@@ -318,8 +329,8 @@ export function costSummary(floor, now, overlay = emptyOverlay(), prices, period
       submitted += Number(l.qty); approved += l.approved ?? 0; returned += l.returned ?? 0;
       wagesPaise += (l.approved ?? 0) * l.ratePaise;
       if (l.approved) {
-        const billNo = lineBill(l, jobs); const k = `${billNo}|${l.itemId}`;
-        items.set(k, { billNo, itemId: l.itemId, approved: (items.get(k)?.approved ?? 0) + l.approved });
+        const billNo = lineBill(l, jobs); const k = `${billNo}|${l.itemId}|${l.stitch}`;
+        items.set(k, { billNo, itemId: l.itemId, stitch: l.stitch, approved: (items.get(k)?.approved ?? 0) + l.approved });
       }
     }
     const att = attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {}, staffShifts: overlay.staffShifts ?? {}, register: overlay.register ?? {}, store });
@@ -343,7 +354,7 @@ export function costSummary(floor, now, overlay = emptyOverlay(), prices, period
   const totalPaise = wagesPaise + helperPaise + salaryPaise + materialPaise + servicePaise + expensePaise;
   return {
     submitted, approved, returned, wagesPaise, helperPaise, salaryPaise, materialPaise, servicePaise, expensePaise, byExpense,
-    byItem: [...items.values()].sort((a, b) => b.approved - a.approved),
+    byItem: [...items.values()].sort((a, b) => a.billNo.localeCompare(b.billNo) || a.itemId.localeCompare(b.itemId) || a.stitch.localeCompare(b.stitch)),
     gaps: expenseGaps(list, range), totalPaise, perPiecePaise: approved ? Math.round(totalPaise / approved) : null,
   };
 }
@@ -360,7 +371,7 @@ export function jobToDraft(job) {
     billNo: job.billNo, company: job.company, gstin: job.gstin ?? '', received: job.received, receivedTime: job.receivedTime ?? '',
     receivedBy: job.receivedBy, deadline: job.deadline,
     items: job.items.map((i) => ({ name: i.name, towelType: i.towelType, dimensions: i.dimensions, colours: i.colours.join(', '), quantity: String(i.quantity), sides: i.sides ?? '4', design: i.design ?? '',
-      rates: { ...blankRates(), ...Object.fromEntries(itemRates(job, i).map((r) => [r.stitch, (r.ratePaise / 100).toFixed(2)])) }, customerPrice: priceText(i) })),
+      rates: { ...blankRates(), ...Object.fromEntries(itemRates(job, i).map((r) => [r.stitch, (r.ratePaise / 100).toFixed(2)])) }, customerPrices: pricesText(i) })),
   };
 }
 export function updateQueuedJob(store, billNo, draft, now, by) {

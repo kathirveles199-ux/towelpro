@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { blankCalc, calculate, fillFrom, toPaise } from './calc.js';
-import { costSummary, emptyStore, setCustomerPrices, orderValuePaise, validatePrices, jobToDraft } from './rules.js';
+import { costSummary, emptyStore, setCustomerPrices, orderValue, missingPrices, validatePrices, jobToDraft } from './rules.js';
 import { adminData, withoutPrices } from '../shared/adminData.js';
 import { buildFloor, emptyOverlay } from '../supervisor/floor.js';
 
@@ -52,29 +52,31 @@ describe('calculator', () => {
   });
 });
 
-describe('customer price on the job order', () => {
+describe('customer price on the job order, by stitch size', () => {
   const set = (p, st = emptyStore()) => setCustomerPrices(st, '2481', p, 1, 'A01');
   const job = (st) => st.jobOrders.find((j) => j.billNo === '2481');
+  const p = (a, b, c) => ({ '1/4': a, '1/2': b, '3/4': c });
+  const all = { i1: p('2', '2.50', '3'), i2: p('1.50', '2', '2.50'), i3: p('1', '1.25', '1.50') };
   it('can be set on an active order, is logged, and leaves tailor rates alone', () => {
-    const s = set({ i1: '2.50', i2: '2', i3: '1.25' });
-    expect(job(s).items.map((i) => i.customerPricePaise)).toEqual([250, 200, 125]);
+    const s = set(all);
+    expect(job(s).items[0].customerPrices).toEqual({ '1/4': 200, '1/2': 250, '3/4': 300 });
     expect(job(s).items.map((i) => i.rates)).toEqual(job(emptyStore()).items.map((i) => i.rates));
-    expect(orderValuePaise(job(s))).toBe(12000 * 250 + 6000 * 200 + 9000 * 125);
-    const t = set({ i1: '2.75' }, s);
-    expect(t.log.at(-1)).toMatchObject({ action: 'customerPrice', billNo: '2481', by: 'A01', changes: [{ itemId: 'i1', was: 250, now: 275 }] });
-    expect(set({ i1: '2.75' }, t)).toBe(t); // nothing changed, nothing logged
-    expect(jobToDraft(job(t)).items[0].customerPrice).toBe('2.75');
+    expect(orderValue(job(s))).toEqual({ low: 12000 * 200 + 6000 * 150 + 9000 * 100, high: 12000 * 300 + 6000 * 250 + 9000 * 150 });
+    const t = set({ i1: p('2', '2.75', '3') }, s);
+    expect(t.log.at(-1)).toMatchObject({ action: 'customerPrice', billNo: '2481', by: 'A01', changes: [{ itemId: 'i1', stitch: '1/2', was: 250, now: 275 }] });
+    expect(set({ i1: p('2', '2.75', '3') }, t)).toBe(t); // nothing changed, nothing logged
+    expect(jobToDraft(job(t)).items[0].customerPrices).toEqual({ '1/4': '2.00', '1/2': '2.75', '3/4': '3.00' });
   });
-  it('is optional, so there is no order value until every item has one; bad amounts are refused', () => {
-    const s = set({ i1: '2.50', i2: '', i3: '1.25' });
-    expect(job(s).items[1].customerPricePaise).toBeUndefined();
-    expect(orderValuePaise(job(s))).toBeNull();
-    expect(validatePrices({ a: '0', b: '1.234', c: '' })).toEqual({ a: 'positiveAmount', b: 'twoDecimals' });
-    expect(() => set({ i1: '0' })).toThrow();
+  it('is optional, so there is no order value until every price is there; bad amounts are refused', () => {
+    const s = set({ i1: p('2', '', '3') });
+    expect(missingPrices(job(s))).toBe(7);
+    expect(orderValue(job(s))).toBeNull();
+    expect(validatePrices({ a: p('0', '1.234', '') })).toEqual({ 'a.1/4': 'positiveAmount', 'a.1/2': 'twoDecimals' });
+    expect(() => set({ i1: p('0', '', '') })).toThrow();
   });
   it('never reaches the supervisor and tailor screens', () => {
-    const s = set({ i1: '2.50', i2: '2', i3: '1.25' });
-    expect(JSON.stringify(adminData(s))).toContain('customerPricePaise');
+    const s = set(all);
+    expect(JSON.stringify(adminData(s))).toContain('customerPrices');
     expect(JSON.stringify(withoutPrices(adminData(s)))).not.toContain('customerPrice');
   });
 });

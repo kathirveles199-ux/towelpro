@@ -471,14 +471,15 @@ const A = {
   calc_how2: ['Net revenue = (pieces × customer price) − all costs.', 'நிகர வருமானம் = (துண்டுகள் × வாடிக்கையாளர் விலை) − எல்லாச் செலவுகள்.'],
   calc_how3: ['Not included unless you add it: overtime pay, GST, income tax and loan payments.', 'நீங்கள் சேர்த்தால் தவிர இவை இல்லை: கூடுதல் நேர ஊதியம், GST, வருமான வரி, கடன் தவணை.'],
   customerPrice: ['Customer price', 'வாடிக்கையாளர் விலை'],
-  customerPriceEach: ['Customer price per piece', 'ஒரு துண்டுக்கு வாடிக்கையாளர் விலை'],
   customerPriceHelp: ['What the customer pays for each piece, without GST. Only the admin sees it.', 'ஒரு துண்டுக்கு வாடிக்கையாளர் தரும் விலை, GST இல்லாமல். நிர்வாகி மட்டும் பார்ப்பார்.'],
   savePrices: ['Save prices', 'விலைகளைச் சேமி'],
   priceSaved: ['Customer prices saved for bill {b}', 'பில் {b}-க்கு வாடிக்கையாளர் விலை சேமிக்கப்பட்டது'],
   orderValue: ['Order value', 'ஆர்டர் மதிப்பு'],
-  priceMissing: ['Customer price needed for {n} item(s)', '{n} பொருளுக்கு வாடிக்கையாளர் விலை தேவை'],
   calc_salesHelp: ['Prices come from the job orders, without GST. Type a price here to try another one; the job order does not change.', 'விலைகள் வேலை ஆர்டர்களிலிருந்து, GST இல்லாமல். வேறு விலையைப் பார்க்க இங்கே உள்ளிடவும்; ஆர்டர் மாறாது.'],
   calc_unpriced: ['Net revenue needs a price for {n} more row(s). Add it here, or in Job orders to keep it.', 'நிகர வருமானத்துக்கு இன்னும் {n} வரிகளுக்கு விலை தேவை. இங்கே சேர்க்கவும்; நிரந்தரமாக வைக்க வேலை ஆர்டரில் சேர்க்கவும்.'],
+  customerPriceEach: ['Customer price for each stitch size', 'ஒவ்வொரு தையல் அளவுக்கும் வாடிக்கையாளர் விலை'],
+  priceMissing: ['{n} customer price(s) still needed', 'இன்னும் {n} வாடிக்கையாளர் விலை தேவை'],
+  orderValueNote: ['depends on the stitch sizes used', 'பயன்படுத்தும் தையல் அளவைப் பொறுத்து'],
 };
 
 export function t(lang, key, vars) {

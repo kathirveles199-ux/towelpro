@@ -30,7 +30,7 @@ export function fillFrom(summary, { source, labelOf, priceOf = () => '' }) {
   const v = { wages: summary.wagesPaise, materialCost: summary.materialPaise, helperWages: summary.helperPaise, supSalary: summary.salaryPaise, serviceCost: summary.servicePaise, expensesCost: summary.expensePaise };
   return {
     ...blankCalc(), source,
-    rows: summary.byItem.map((x) => ({ id: `${x.billNo}-${x.itemId}`, label: labelOf(x), pieces: String(x.approved), price: priceOf(x) })),
+    rows: summary.byItem.map((x) => ({ id: `${x.billNo}-${x.itemId}-${x.stitch}`, label: labelOf(x), pieces: String(x.approved), price: priceOf(x) })),
     costs: Object.fromEntries(Object.entries(v).map(([k, p]) => [k, cell(p, PIECE_COSTS.includes(k))])),
   };
 }

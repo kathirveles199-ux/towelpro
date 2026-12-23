@@ -7,7 +7,7 @@ import RateTable from '../shared/RateTable.jsx';
 import { lists as pickLists } from '../shared/settings.js';
 import {
   STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
-  setCustomerPrices, validatePrices, priceText, orderValuePaise, canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
+  setCustomerPrices, validatePrices, pricesText, orderValue, missingPrices, canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
 } from './rules.js';
 
 const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3, cancelled: 4 };
@@ -308,11 +308,8 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
                     <button type="button" className="tp-link" onClick={() => set('items', d.items.map((x) => ({ ...x, rates: { ...it.rates } })))}>{tr('copyRates')}</button>
                   )}
                 </fieldset>
-                <label className="ad-item-price">{tr('customerPriceEach')} <small>({tr('optional')})</small>
-                  <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={it.customerPrice ?? ''} onChange={(e) => setItem(i, 'customerPrice', e.target.value.replace(/[^\d.]/g, ''))} {...inv(`items.${i}.customerPrice`)} /></span>
-                  <small className="tp-muted">{tr('customerPriceHelp')}</small>
-                  {err(`items.${i}.customerPrice`)}
-                </label>
+                <PriceFields ctx={ctx} legend={<>{tr('customerPriceEach')} <small>({tr('optional')})</small></>} value={it.customerPrices} onChange={(v) => setItem(i, 'customerPrices', v)}
+                  errorOf={(s) => errors[`items.${i}.price.${s}`]} help={i === 0 ? tr('customerPriceHelp') : null} />
               </li>
             ))}
           </ol>
@@ -368,27 +365,44 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
   );
 }
 
-// Order value, or how many items still need a price. Admin only.
+// Customer price for each stitch size of one item (admin only).
+function PriceFields({ ctx, legend, value, onChange, errorOf, help = null }) {
+  const { tr, lang } = ctx;
+  return (
+    <fieldset className="ad-item-rates ad-item-price">
+      <legend>{legend}</legend>
+      <div className="ad-rate-row">
+        {STITCHES.map((s) => (
+          <label key={s}>{stitchLabel(s, lang)}
+            <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={value[s]} aria-invalid={!!errorOf(s)} onChange={(e) => onChange({ ...value, [s]: e.target.value.replace(/[^\d.]/g, '') })} /></span>
+            {errorOf(s) && <span className="tp-error">{tr(`e_${errorOf(s)}`)}</span>}
+          </label>
+        ))}
+      </div>
+      {help && <p className="tp-muted sv-small">{help}</p>}
+    </fieldset>
+  );
+}
+
+// Order value (a range, since the bill does not split pieces by stitch size), or how many prices are missing.
 function OrderValue({ ctx, job }) {
   const { tr, lang } = ctx;
-  const value = orderValuePaise(job);
-  const missing = job.items.filter((i) => i.customerPricePaise == null).length;
-  return <p className="ad-job-sub ad-value">{value != null ? <>{tr('orderValue')}: <b>{formatRupees(value, lang)}</b></> : tr('priceMissing', { n: missing })}</p>;
+  const v = orderValue(job);
+  if (!v) return <p className="ad-job-sub ad-value">{tr('priceMissing', { n: missingPrices(job) })}</p>;
+  return <p className="ad-job-sub ad-value">{tr('orderValue')}: <b>{formatRupees(v.low, lang)}{v.high !== v.low && ` – ${formatRupees(v.high, lang)}`}</b>{v.high !== v.low && <> ({tr('orderValueNote')})</>}</p>;
 }
 
 function PriceSheet({ ctx, job, onSave, onClose }) {
   const { tr, lang } = ctx;
-  const [p, setP] = useState(() => Object.fromEntries(job.items.map((i) => [i.id, priceText(i)])));
+  const [p, setP] = useState(() => Object.fromEntries(job.items.map((i) => [i.id, pricesText(i)])));
   const [errors, setErrors] = useState({});
   return (
     <Sheet title={`${tr('customerPrice')} · ${tr('bill')} ${job.billNo}`} sub={tr('customerPriceHelp')} onClose={onClose} closeLabel={tr('close')}
       onSubmit={() => { const e = validatePrices(p); setErrors(e); if (!Object.keys(e).length) onSave(p); }}>
       <div className="ad-form">
         {job.items.map((it) => (
-          <label key={it.id}>{it.towelType} {it.dimensions}{it.design ? ` · ${it.design}` : ''} <small>({it.quantity.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} {tr('pcs')})</small>
-            <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={p[it.id]} aria-invalid={!!errors[it.id]} onChange={(e) => { setP({ ...p, [it.id]: e.target.value.replace(/[^\d.]/g, '') }); setErrors({}); }} /></span>
-            {errors[it.id] && <span className="tp-error">{tr(`e_${errors[it.id]}`)}</span>}
-          </label>
+          <PriceFields key={it.id} ctx={ctx} value={p[it.id]} onChange={(v) => { setP({ ...p, [it.id]: v }); setErrors({}); }} errorOf={(s) => errors[`${it.id}.${s}`]}
+            legend={<>{it.towelType} {it.dimensions}{it.design ? ` · ${it.design}` : ''} <small>({it.quantity.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} {tr('pcs')})</small></>} />
         ))}
         <div className="sv-sheet-actions">
           <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>

@@ -76,7 +76,7 @@ export const readAdmin = () => withoutPrices(adminData(readJSON(ADMIN_KEY)));
 
 // The customer's price is for the admin only: the supervisor and tailor screens never receive it.
 export const withoutPrices = (data) => {
-  const strip = (j) => ({ ...j, items: j.items.map(({ customerPricePaise, ...i }) => i) });
+  const strip = (j) => ({ ...j, items: j.items.map(({ customerPrices, customerPricePaise, ...i }) => i) });
   return { ...data, jobs: data.jobs.map(strip), activeJobs: data.activeJobs.map(strip) };
 };
 
