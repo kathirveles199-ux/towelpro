@@ -100,10 +100,26 @@ const H = 3600000;
 const midnight = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
 
+// The latest time the owner allows overtime (23 Dec 2026), as a clock hour; null = no limit set.
+// Unlike shift timings it applies from the day it is set, so the owner can extend today's overtime.
+export function overtimeLimitOn(t, s = store(), shiftId = 'D') {
+  const day = dayKey(t);
+  const list = (settingsOf(s).otLimits ?? []).filter((c) => c.shiftId === shiftId && c.from <= day).sort((a, b) => a.from.localeCompare(b.from) || a.at - b.at);
+  return list.at(-1)?.hour ?? null;
+}
+// When overtime stops: the owner's limit, never later than 2 hours before the next start. A limit hour that
+// falls inside the shift means no overtime.
+function overtimeStop(end, nextStart, endHour, limit) {
+  const latest = nextStart - EARLY_START_H * H;
+  if (limit == null) return latest;
+  const t = end + ((limit - endHour + 24) % 24) * H;
+  return t > latest ? end : t;
+}
+
 // The occurrence of a shift that time t belongs to: the latest one starting at or before t + 2 hours.
 // { day: midnight of its start date, start, end, otEnd (overtime stops 2 h before the next start), startHour, endHour }.
 // `schedFor(dayStart)` gives the timings in force on a start date (fixed timings in tests).
-export function occurrenceOf(t, schedFor) {
+export function occurrenceOf(t, schedFor, limitFor = () => null) {
   const d0 = midnight(t);
   for (const n of [1, 0, -1, -2]) {
     const day = addDays(d0, n);
@@ -112,18 +128,20 @@ export function occurrenceOf(t, schedFor) {
     if (start - EARLY_START_H * H <= t) {
       const next = addDays(day, 1);
       const nextStart = next + schedFor(next).startHour * H;
-      return { day, start, end: start + shiftHours(sch) * H, otEnd: nextStart - EARLY_START_H * H, ...sch };
+      const end = start + shiftHours(sch) * H;
+      return { day, start, end, otEnd: overtimeStop(end, nextStart, sch.endHour, limitFor(day)), ...sch };
     }
   }
   return null;
 }
-export const shiftAt = (t, shiftId = 'D', s = store()) => occurrenceOf(t, (day) => scheduleOn(day, s, shiftId));
+export const shiftAt = (t, shiftId = 'D', s = store()) => occurrenceOf(t, (day) => scheduleOn(day, s, shiftId), (day) => overtimeLimitOn(day, s, shiftId));
 // The occurrence that starts on a given date (attendance and history by the shift's start date).
 export function shiftOnDay(dayStart, shiftId = 'D', s = store()) {
   const sch = scheduleOn(dayStart, s, shiftId);
   const start = midnight(dayStart) + sch.startHour * H;
   const nextStart = addDays(midnight(dayStart), 1) + scheduleOn(addDays(dayStart, 1), s, shiftId).startHour * H;
-  return { day: midnight(dayStart), start, end: start + shiftHours(sch) * H, otEnd: nextStart - EARLY_START_H * H, ...sch };
+  const end = start + shiftHours(sch) * H;
+  return { day: midnight(dayStart), start, end, otEnd: overtimeStop(end, nextStart, sch.endHour, overtimeLimitOn(dayStart, s, shiftId)), ...sch };
 }
 // The shift running (or most recently started) at time t, for screens that show one shift at a time.
 export function currentShift(t, s = store()) {

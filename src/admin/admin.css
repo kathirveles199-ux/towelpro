@@ -47,6 +47,8 @@
 @media (max-width: 759px) { .ad-cost-parts .is-per { border-left: 0; padding-left: 0; } }
 
 /* ---------- Floor history (A-02) ---------- */
+.ad-ot-limit { display: grid; gap: 3px; font-size: 13px; font-weight: 600; max-width: 240px; }
+.ad-ot-limit select { min-height: 44px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); font-size: 16px; }
 .ad-day { display: grid; gap: 6px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--wash); }
 .ad-day-sum { margin: 0; font-size: 15px; }
 .sv-waiting { color: var(--tp-amber-text); background: var(--tp-amber-050); border-radius: 10px; padding: 8px 10px; font-weight: 600; }

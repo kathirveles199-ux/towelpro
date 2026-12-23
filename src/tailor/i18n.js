@@ -76,7 +76,7 @@ const T = {
   close: ['Close', 'மூடு'],
   earlierDays: ['Earlier days', 'முந்தைய நாட்கள்'],
   last7Days: ['Last 7 days', 'கடந்த 7 நாட்கள்'],
-  overtimeClosed: ['Your next shift starts soon, so no more overtime. End this shift.', 'உங்கள் அடுத்த ஷிப்ட் விரைவில் தொடங்கும்; இனி கூடுதல் நேரம் இல்லை. இந்த ஷிப்டை முடிக்கவும்.'],
+  overtimeClosed: ['No more overtime today. End your shift.', 'இன்று இனி கூடுதல் நேரம் இல்லை. ஷிப்டை முடிக்கவும்.'],
   todayCount: ['Today: {t}', 'இன்று: {t}'],
   kgTimes: ['{kg} kg ({n} times)', '{kg} கிலோ ({n} முறை)'],
   nTopups: ['{n} top-ups', '{n} முறை'],
