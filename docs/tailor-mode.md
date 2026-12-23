@@ -110,3 +110,4 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`. Since Dec 2026
 
 ## Changes of 22–23 Dec 2026
 Rates come from the chosen item, so they appear once the towel type and size are chosen. Needle thread is logged in kg or metres (the admin's choice) and bobbin thread in kg.
+- **Entry after an order is finished (23 Dec):** the entry sheet for a waiting hour also offers orders whose stitching was finished after that hour began.

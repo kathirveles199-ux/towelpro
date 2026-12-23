@@ -5,6 +5,7 @@ import { reducer, advance } from '../src/tailor/state.js';
 import { validateLine, rateFor, runningSlot } from '../src/tailor/rules.js';
 import { shiftAt, shiftOnDay } from '../src/shared/settings.js';
 import { loadStore } from './orders.js';
+import { jobsForSlot, activeJobs } from '../src/shared/orders.js';
 import { audit } from './db.js';
 
 const ms = (d) => (d ? d.getTime() : null);
@@ -141,12 +142,12 @@ const ACTIONS = {
     if (!slot) return no('notFound', 404);
     if (slot.status !== 'due') return no('notDue');
     const store = await loadStore(db);
-    const active = store.jobOrders.filter((j) => store.activeBills.includes(j.billNo));
-    // With an order being stitched the hour needs a line (0 pieces is allowed); with none it is saved empty.
-    if (active.length && !body.lines.length) return no('needLine', 400);
+    const open = jobsForSlot(store.jobOrders, activeJobs(store.jobOrders, store.activeBills), slot);
+    // With an order to enter on, the hour needs a line (0 pieces is allowed); with none it is saved empty.
+    if (open.length && !body.lines.length) return no('needLine', 400);
     const lines = [], errors = [];
     for (const l of body.lines) {
-      const job = active.find((j) => j.billNo === l.billNo);
+      const job = open.find((j) => j.billNo === l.billNo);
       errors.push(job ? validateLine(l, job) : { billNo: 'chooseOrder' });
       lines.push({ billNo: l.billNo, itemId: l.itemId, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: job && rateFor(job, l.stitch, l.itemId) });
     }

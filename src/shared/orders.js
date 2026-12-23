@@ -11,6 +11,15 @@ export function activeJobs(jobs, activeBills) {
     .sort((a, b) => (a.activatedAt ?? 0) - (b.activatedAt ?? 0));
 }
 
+// The orders a tailor may enter pieces on for an hour (client's decision 23 Dec 2026): those being stitched now,
+// and any whose stitching was finished after that hour began, so work already done can still be entered and paid.
+export function jobsForSlot(jobs, active, slot) {
+  const end = slot.closedAt ?? slot.endsAt;
+  const finished = jobs.filter((j) => !active.some((a) => a.billNo === j.billNo) && !j.cancelledAt
+    && j.stitchingEndedAt > slot.startsAt && j.activatedAt < end);
+  return [...active, ...finished];
+}
+
 // With no assignment from the supervisor:
 // - only one order active: everyone is on it;
 // - SAMPLE tailors: M01–M10 on 2481 and M11–M20 on 2490 (the sample orders), else the oldest active order;
