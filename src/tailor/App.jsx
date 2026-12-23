@@ -8,7 +8,7 @@ import { play, tailorEventSounds } from '../shared/sounds.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand from '../shared/Brand.jsx';
-import { tailorById, shiftAt, shiftList } from '../shared/settings.js';
+import { tailorById, shiftAt, shiftList, shiftOnDay } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
 import { billAt } from '../shared/orders.js';
 import { goToSignIn } from '../shared/session.js';
@@ -30,12 +30,16 @@ export default function App() {
   // Starting a shift takes this tailor's own shift (Day, Night …) with the timings in force that day.
   const dispatch = (a) => {
     const at = clockNow(clock);
+    if (a.type === 'ADD_OVERTIME' && state.shift) return rawDispatch({ now: at, otEnd: liveOtEnd(state.shift), ...a });
     if (a.type !== 'START_SHIFT') return rawDispatch({ now: at, ...a });
     const sid = tailorById(state.tailorId)?.shiftId ?? 'D';
     const occ = shiftAt(at, sid);
     return rawDispatch({ now: at, schedule: { startHour: occ.startHour, endHour: occ.endHour }, shiftId: sid, ...a });
   };
   const tailor = tailorById(state.tailorId);
+  // The last time overtime is allowed follows the owner's current timings (the next start may have changed since this shift began).
+  const liveOtEnd = (sh) => (sh.endedAt || sh.shiftStart == null ? sh.otEnd : shiftOnDay(sh.shiftStart, sh.shiftId ?? 'D').otEnd);
+  const shownState = shift ? { ...state, shift: { ...shift, otEnd: liveOtEnd(shift) } } : state;
   // Job orders come from the admin and update live. Several can be active at once (20 Dec 2026); the
   // supervisor assigns this tailor to one (pre-selected on entry), and the tailor can pick another.
   const admin = useAdminData();
@@ -132,7 +136,7 @@ export default function App() {
 
       <main className="tp-main tm-main">
         {tab === 'home'
-          ? <Home ctx={ctx} state={state} now={now} dispatch={dispatch} job={job} jobs={admin.jobs}
+          ? <Home ctx={ctx} state={shownState} now={now} dispatch={dispatch} job={job} jobs={admin.jobs}
               onOpenSheet={() => setSheetOpen(true)} />
           : <MyWork ctx={ctx} state={state} now={now} job={job} active={active} jobs={admin.jobs} onOpenSheet={() => setSheetOpen(true)} />}
         <SoundPicker lang={lang} />
