@@ -22,6 +22,9 @@ Demo sign-in: `S01` / `567809` (sample account only).
 | Tap a tailor to see their day slot by slot | S-04 |
 | Tamil / English switch; built for tablets and phones | – |
 
+## Changes of 22–23 Dec 2026
+New **Attendance** tab (mark everyone, compared with Start), **Count and mark ready** in one step, delivery with sender and receiver, order summary PDF, custom dates, bobbin thread, and issuing oil bottles and other store items. Details: `docs/admin-mode.md`, "Client decisions (22–23 Dec 2026)".
+
 ## Stage 2 screens
 
 ### Machines tab – Machine Management (S-08 to S-10)

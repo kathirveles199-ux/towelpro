@@ -3,6 +3,7 @@ import { readJSON, writeJSON } from '../shared/bus.js';
 import { OWNER_KEY, newRecoveryCode, withNewRecovery, recoveryState, recoveryOf } from '../shared/ownerRecovery.js';
 import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Plus, X, Archive, Pencil, KeyRound, UserX, UserCheck, Printer, ShieldCheck } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
+import StockSettings from './StockSettings.jsx';
 import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn, shiftList, shiftHours } from '../shared/settings.js';
 import { formatRupees } from '../tailor/rules.js';
@@ -15,7 +16,7 @@ import {
   assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift, addShift, removeShift, tailorsOnShift,
 } from './settingsRules.js';
 
-const PARTS = ['shift', 'floor', 'people', 'lists', 'recovery'];
+const PARTS = ['shift', 'floor', 'people', 'stock', 'lists', 'recovery'];
 const DAY = 24 * 3600000;
 
 // A-15: Settings & Masters. Every change applies to all three modes and is logged (BR-13).
@@ -31,6 +32,7 @@ export default function AdminSettings({ ctx, store, save, now, by, initialPart =
       {part === 'shift' && <ShiftPart ctx={ctx} store={store} now={now} run={run} by={by} />}
       {part === 'floor' && <FloorPart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'people' && <PeoplePart ctx={ctx} store={store} run={run} now={now} by={by} />}
+      {part === 'stock' && <StockSettings ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'lists' && <ListsPart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'recovery' && <RecoveryPart ctx={ctx} by={by} onChange={onRecoveryChange} />}
     </>
@@ -75,7 +77,7 @@ function ShiftRow({ ctx, store, now, shift, canRemove, onSave, onRemove }) {
   const today = scheduleOn(now, store, shift.id);
   const tomorrow = scheduleOn(now + DAY, store, shift.id);
   const n = tailorsOnShift(store, shift.id);
-  const span = (x) => `${hourLabel(x.startHour, lang)} – ${hourLabel(x.endHour, lang)}${x.endHour <= x.startHour ? ` ${tr('nextDay')}` : ''}`;
+  const span = (x) => `${hourLabel(x.startHour, lang)} – ${hourLabel(x.endHour, lang)}${x.endHour <= x.startHour ? ` ${tr('shiftNextDay')}` : ''}`;
   return (
     <li className="ad-shift-row">
       <div className="ad-shift-info">
@@ -106,7 +108,7 @@ function ShiftForm({ ctx, init, submitLabel, onSave, onCancel = null, compact = 
         </label>
         <label>{tr('shiftEnd')}
           <select value={f.endHour} onChange={(e) => setF({ ...f, endHour: e.target.value })} aria-invalid={!!errors.endHour}>
-            {hours.map((h) => <option key={h} value={h}>{hourLabel(h, lang)}{h <= Number(f.startHour) ? ` ${tr('nextDay')}` : ''}</option>)}
+            {hours.map((h) => <option key={h} value={h}>{hourLabel(h, lang)}{h <= Number(f.startHour) ? ` ${tr('shiftNextDay')}` : ''}</option>)}
           </select>
           {err('endHour')}
         </label>

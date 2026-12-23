@@ -11,6 +11,7 @@ import { atHour, HOUR_MS, shiftHours } from '../tailor/rules.js';
 import { people, shiftOnDay, shiftAt } from './settings.js';
 import { pastSampleDay } from '../supervisor/floor.js';
 import { machineTimeline, todaysMoves } from './machines.js';
+import { registerMismatch } from './register.js';
 
 const DAY_MS = 24 * HOUR_MS;
 const pad = (n) => String(n).padStart(2, '0');
@@ -36,6 +37,15 @@ const sampleLunch = (id, day, shiftStart) => { const from = shiftStart + 4 * HOU
 const sampleForgot = (id, day, ids) => ids.length > 0 && ids[hash(`${dateKey(day)}-forgot`) % ids.length] === id;
 // SAMPLE: helpers and supervisors were marked on earlier days; roughly one day in nine absent.
 const sampleMarked = (p, day) => hash(`${p.id}-${dateKey(day)}`) % 9 !== 0;
+
+// SAMPLE: on earlier days the supervisor's marks match the app, except for one tailor every few days.
+function sampleMark(p, row, day, now, everyone) {
+  if (!p.sample || day >= atHour(now, 0) || row.unmarked) return null;
+  const tailors = everyone.filter((x) => x.role === 'tailor' && x.sample);
+  const h = hash(`${dateKey(day)}-register`);
+  const odd = h % 9 === 0 && tailors[(h >>> 4) % tailors.length]?.id === p.id;
+  return { present: odd ? !row.present : row.present, at: day + 9.5 * HOUR_MS, by: p.id === 'S01' ? 'A01' : 'S01', sample: true, history: [] };
+}
 
 // One person's day. `floorEntry` = the tailor as the floor shows them that day (from buildFloor / pastSampleDay).
 // A shift belongs to the date it started (a night shift ends the next morning).
@@ -66,7 +76,7 @@ function tailorDay(p, day, now, floorEntry, tailorState, moves) {
 }
 
 // Everyone's attendance for one day. `floor` = that day's floor; `corrections` = the shared record's attendance.
-export function attendanceDay(dayStart, { now, floor = [], tailorState = null, corrections = {}, moves = [], store, staffShifts = {} } = {}) {
+export function attendanceDay(dayStart, { now, floor = [], tailorState = null, corrections = {}, moves = [], store, staffShifts = {}, register = {} } = {}) {
   const day = atHour(dayStart, 0);
   const key = dateKey(day);
   const isFuture = day > atHour(now, 0);
@@ -103,6 +113,10 @@ export function attendanceDay(dayStart, { now, floor = [], tailorState = null, c
       row = { present: true, in: inAt, out, totalMs: out - inAt, workingMs: out - inAt, source: 'marked', markedBy: 'S01' };
     } else row = { present: false, unmarked: !isFuture };
 
+    // The supervisor's manual mark (src/shared/register.js). For helpers it is their attendance.
+    const mark = register[key]?.[p.id] ?? sampleMark(p, row, day, now, everyone);
+    if (p.role === 'helper' && mark && !mark.sample) row = { present: mark.present, unmarked: false, in: null, out: null, totalMs: 0, workingMs: 0, source: 'marked', markedBy: mark.by };
+
     // A correction by the supervisor or owner replaces what was recorded.
     const fix = fixes[p.id];
     if (fix) {
@@ -121,8 +135,9 @@ export function attendanceDay(dayStart, { now, floor = [], tailorState = null, c
     // Overtime: time after the shift's end (not when the out time was set automatically).
     const endOfShift = shiftOnDay(day, p.shiftId ?? 'D').end;
     const end = row.out ?? (now < shiftOnDay(day, p.shiftId ?? 'D').otEnd ? now : null);
-    const overtimeMs = row.present && !row.outAuto && end ? Math.max(0, end - endOfShift) : 0;
-    return { id: p.id, name: p.name, role: p.role, active: p.active, machines: [], ...row, overtimeMs, source: row.source ?? (p.role === 'tailor' ? 'app' : 'marked') };
+    const overtimeMs = row.present && row.in && !row.outAuto && end ? Math.max(0, end - endOfShift) : 0;
+    const full = { id: p.id, name: p.name, role: p.role, active: p.active, machines: [], register: mark ?? null, ...row };
+    return { ...full, mismatch: registerMismatch(full), overtimeMs, source: row.source ?? (p.role === 'tailor' ? 'app' : 'marked') };
   });
 }
 

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw, CheckCircle2 } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { handoverFlow } from '../supervisor/stage2.js';
-import { formatRate, stitchLabel } from '../tailor/rules.js';
+import { stitchLabel } from '../tailor/rules.js';
+import RateTable from '../shared/RateTable.jsx';
 import { lists as pickLists } from '../shared/settings.js';
 import {
   STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
@@ -73,9 +74,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                     <span>{fmt(flow.totals.approved)} / {fmt(flow.totals.quantity)} · {tr('dispatchedLabel')} {fmt(flow.totals.dispatched)}</span>
                   </div>
                 )}
-                <ul className="ad-rates" aria-label={tr('ratesTitle')}>
-                  {j.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, lang)} <b>{formatRate(r.ratePaise, lang)}</b></li>)}
-                </ul>
+                <RateTable ctx={ctx} job={j} caption={tr('ratesTitle')} />
                 <div className="ad-job-actions">
                   <button className="tp-outline" onClick={() => setDetail(j.billNo)}><ListTree size={16} aria-hidden="true" /> {tr('details')}</button>
                   {status === 'active' && canMoveBack(store, j.billNo) && (
@@ -174,7 +173,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
   );
 }
 
-// A-03 + A-04: the order, its rates per stitch size, and one or more items.
+// A-03 + A-04: the order, its one or more items, each with a rate per stitch size.
 function JobForm({ ctx, store, now, editing, onClose, onSave }) {
   const { tr } = ctx;
   const [d, setD] = useState(() => (editing ? jobToDraft(editing) : blankJob(iso(now))));
@@ -185,8 +184,8 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
 
   const check = (next) => (tried ? setErrors(validateJobOrder(next, others)) : null);
   const set = (k, v) => { const next = { ...d, [k]: v }; setD(next); check(next); };
-  const setRate = (s, v) => set('rates', { ...d.rates, [s]: v.replace(/[^\d.]/g, '') });
   const setItem = (i, k, v) => set('items', d.items.map((it, n) => (n === i ? { ...it, [k]: v } : it)));
+  const setRate = (i, s, v) => setItem(i, 'rates', { ...d.items[i].rates, [s]: v.replace(/[^\d.]/g, '') });
   const err = (k) => errors[k] && <span className="tp-error" id={`e-${k}`}>{tr(`e_${errors[k]}`)}</span>;
   const inv = (k) => ({ 'aria-invalid': !!errors[k], 'aria-describedby': errors[k] ? `e-${k}` : undefined });
 
@@ -233,20 +232,6 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
             {err('deadline')}
           </label>
         </div>
-
-        <fieldset className="ad-fs">
-          <legend>{tr('ratesTitle')}</legend>
-          <p className="tp-muted sv-small">{tr('ratesHelp')}</p>
-          <div className="ad-rate-row">
-            {STITCHES.map((s) => (
-              <label key={s}>{stitchLabel(s, ctx.lang)}
-                <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={d.rates[s]} placeholder="0.00"
-                  onChange={(e) => setRate(s, e.target.value)} {...inv(`rate.${s}`)} /></span>
-                {err(`rate.${s}`)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
 
         <fieldset className="ad-fs">
           <legend>{tr('itemsTitle')}</legend>
@@ -300,6 +285,22 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
                     {err(`items.${i}.colours`)}
                   </fieldset>
                 </div>
+                <fieldset className="ad-item-rates">
+                  <legend>{tr('itemRatesTitle')}</legend>
+                  <div className="ad-rate-row">
+                    {STITCHES.map((s) => (
+                      <label key={s}>{stitchLabel(s, ctx.lang)}
+                        <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={it.rates[s]} placeholder="0.00"
+                          onChange={(e) => setRate(i, s, e.target.value)} {...inv(`items.${i}.rate.${s}`)} /></span>
+                        {err(`items.${i}.rate.${s}`)}
+                      </label>
+                    ))}
+                  </div>
+                  {i === 0 && <p className="tp-muted sv-small">{tr('ratesHelp')}</p>}
+                  {i === 0 && d.items.length > 1 && STITCHES.every((s) => it.rates[s]) && (
+                    <button type="button" className="tp-link" onClick={() => set('items', d.items.map((x) => ({ ...x, rates: { ...it.rates } })))}>{tr('copyRates')}</button>
+                  )}
+                </fieldset>
               </li>
             ))}
           </ol>
@@ -350,7 +351,7 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
         </table>
       </div>
       <h3 className="sv-h3">{tr('ratesTitle')}</h3>
-      <ul className="ad-rates">{j.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, ctx.lang)} <b>{formatRate(r.ratePaise, ctx.lang)}</b></li>)}</ul>
+      <RateTable ctx={ctx} job={j} caption={tr('ratesTitle')} />
     </Sheet>
   );
 }

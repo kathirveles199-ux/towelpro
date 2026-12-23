@@ -353,3 +353,36 @@
   .tp-print-only .ad-rec-code { font-size: 28pt; border-color: #000; margin: 0 0 14pt; }
   .tp-print-only ol { padding-left: 18pt; line-height: 1.5; }
 }
+
+/* Owner's changes, 22 Dec 2026 */
+.ad-cost-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 12px 0 0; }
+@media (min-width: 760px) { .ad-cost-top { grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr)); align-items: end; } }
+.ad-cost-top dt { font-size: 14px; color: var(--muted); }
+.ad-cost-top dd { margin: 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+.ad-cost-top .is-main dd { font-size: 30px; }
+@media (max-width: 759px) { .ad-cost-top .is-main { grid-column: 1 / -1; } }
+@media (min-width: 760px) { .ad-cost-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .ad-cost-parts { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.ad-cost-bar .is-helperWages, .ad-cost-parts .is-helperWages dt::before { background: #5B6886; }
+.ad-cost-bar .is-supSalary, .ad-cost-parts .is-supSalary dt::before { background: #A7B1C8; }
+.ad-cost-bar .is-expensesCost, .ad-cost-parts .is-expensesCost dt::before { background: var(--tp-ok); }
+.ad-cost-exp { margin: 10px 0 0; font-size: 14px; }
+.ad-cost .sv-waiting { margin: 8px 0 0; font-size: 14px; }
+.ad-item-rates { border: 0; margin: 12px 0 0; padding: 0; }
+.ad-item-rates legend { font-weight: 600; font-size: 15px; padding: 0 0 6px; }
+.ad-item-rates .tp-muted { margin: 6px 0 0; }
+.ad-tsh { display: flex; gap: 0 5px; flex-wrap: wrap; justify-content: center; line-height: 1.2; }
+.ad-cal-day { position: relative; }
+.ad-cal-odd { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--tp-amber); }
+.ad-cal-odd.is-key { position: static; display: inline-block; }
+.ad-cal-legend { margin: 10px 0 0; }
+@media (max-width: 560px) { .ad-tsh { flex-direction: column; align-items: center; } }
+.ad-inline-sel { min-height: 40px; border: 2px solid var(--line); border-radius: 10px; padding: 0 6px; background: var(--paper); font-size: 14px; }
+.ad-inline-sel:disabled { background: var(--wash); }
+.ad-issue-link { margin-left: 12px; }
+.ad-ex-days { display: block; color: var(--muted); font-size: 12px; }
+.ad-ex-off td, .ad-ex-off th b { text-decoration: line-through; }
+.ad-ex-off td:last-child { text-decoration: none; }
+.ad-ex-preview { margin: 0; font-weight: 600; background: var(--tp-ok-050); color: var(--tp-ok); border-radius: 10px; padding: 8px 12px; }
+.ad-parts { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 960px; }
+@media (max-width: 760px) { .ad-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

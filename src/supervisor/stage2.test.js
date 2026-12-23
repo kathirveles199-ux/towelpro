@@ -115,15 +115,16 @@ describe('production handover (S-13 to S-15)', () => {
 
   it('dispatch: partial, needs date and received by, never more than ready (S-15, BR-11)', () => {
     const f = handoverFlow(job, buildFloor(now), now);
-    const ok = { date: '2026-12-15', receivedBy: 'Ravi', items: { i1: '500' } };
+    const ok = { date: '2026-12-15', sentBy: 'S01', receivedBy: 'Ravi', phone: '+91 98765-43210', items: { i1: '500' } };
     expect(validateDispatch(ok, f, now)).toEqual({});
     expect(validateDispatch({ ...ok, receivedBy: ' ' }, f, now)).toEqual({ receivedBy: 'enterReceivedBy' });
+    expect(validateDispatch({ ...ok, sentBy: '', phone: '12345' }, f, now)).toEqual({ sentBy: 'enterSentBy', phone: 'enterPhone' });
     expect(validateDispatch({ ...ok, date: '2026-12-16' }, f, now)).toEqual({ date: 'futureDate' });
     expect(validateDispatch({ ...ok, items: { i1: String(f.items[0].canDispatch + 1) } }, f, now)).toEqual({ i1: 'moreThanReady' });
     const h = recordDispatch(emptyHandover(), f, ok, now, 'S01');
     const after = handoverFlow(job, buildFloor(now), now, h);
     expect(after.items[0].dispatched).toBe(f.items[0].dispatched + 500);
-    expect(after.dispatches[0]).toMatchObject({ receivedBy: 'Ravi', items: { i1: 500 } });
+    expect(after.dispatches[0]).toMatchObject({ sentBy: 'S01', receivedBy: 'Ravi', phone: '9876543210', items: { i1: 500 } });
   });
 });
 

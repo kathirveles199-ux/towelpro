@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Factory, ClipboardList, Cog, Package, Truck, Users, CalendarClock, BarChart3, Settings,
   LogOut, Languages, Bell, Clock,
   Menu as MenuIcon, X as CloseIcon,
-  KeyRound,
+  KeyRound, ReceiptIndianRupee,
 } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, emptyOverlay, movesFor } from '../supervisor/floor.js';
@@ -36,6 +36,7 @@ import { OWNER_KEY, recoveryState } from '../shared/ownerRecovery.js';
 import { afterPinReset, declinePinReset } from '../shared/session.js';
 import { people as allPeople } from '../shared/settings.js';
 import AdminInventory from './AdminInventory.jsx';
+import AdminExpenses from './AdminExpenses.jsx';
 import { stockSummary, stockPrices, partStock } from '../shared/stock.js';
 import { setLiveStore } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
@@ -45,13 +46,14 @@ import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 
 
-// The 10 tabs agreed in the requirements. Stage 1 builds 1–4 and 7.
+// The 10 tabs agreed in the requirements, plus Expenses (22 Dec 2026). Stage 1 builds 1–4 and 7.
 const TABS = [
   { id: 'dashboard', Icon: LayoutDashboard },
   { id: 'floor', Icon: Factory },
   { id: 'jobs', Icon: ClipboardList },
   { id: 'machines', Icon: Cog },
   { id: 'inventory', Icon: Package },
+  { id: 'expenses', Icon: ReceiptIndianRupee },
   { id: 'delivery', Icon: Truck },
   { id: 'employees', Icon: Users },
   { id: 'attendance', Icon: CalendarClock },
@@ -145,13 +147,13 @@ export default function App() {
   const bellCount = alerts.length + pinReqs.length;
   // Owner recovery code (21 Dec 2026): remind until a working one is in the safe.
   const recState = recoveryState(readJSON(OWNER_KEY, {}), session.adminId);
-  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {} }),
+  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {} }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [floor, sv.attendance, sv.staffShifts]);
+    [floor, sv.attendance, sv.staffShifts, sv.register]);
   const peopleNow = { present: todayAtt.filter((r) => r.present).length, total: todayAtt.length };
   const lowStock = useMemo(() => stockSummary(store, overlay, floor, now).filter((r) => r.low).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store.stock, store.settings, sv.partChanges, sv.consumableAdds, sv.consumableEdits, floor]);
+    [store.stock, store.settings, sv.partChanges, sv.consumableAdds, sv.consumableEdits, sv.stockOuts, sv.stockIns, floor]);
   const openTailor = floor.find((x) => x.id === openId);
   const pickTailor = floor.find((x) => x.id === pickFor);
   const brokenMachines = new Set(alerts.filter((a) => a.kind === 'repair').map((a) => a.machine));
@@ -265,7 +267,7 @@ export default function App() {
                 </section>
               )}
               <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setTab('attendance') }} jobs={active} people={peopleNow}
-                extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} />} />
+                extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} store={store} jobs={admin.jobs} />} />
             </>
           )}
           {tab === 'floor' && <FloorHistory {...shared} jobsOn={jobsOn} />}
@@ -273,10 +275,11 @@ export default function App() {
           {tab === 'machines' && <AdminMachines {...shared} />}
           {tab === 'delivery' && <>
             <p className="tp-muted ad-note ad-note-top">{tr('deliveryNote')}</p>
-            <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs.filter((j) => !j.cancelled)} />
+            <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs.filter((j) => !j.cancelled)} by={session.adminId} />
           </>}
           {tab === 'employees' && <Employees {...shared} />}
-          {tab === 'inventory' && <AdminInventory ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
+          {tab === 'expenses' && <AdminExpenses ctx={ctx} store={store} save={save} now={now} by={session.adminId} />}
+          {tab === 'inventory' && <AdminInventory actions={actions} ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
           {tab === 'settings' && <AdminSettings key={settingsPart} ctx={ctx} store={store} save={save} now={now} by={session.adminId} initialPart={settingsPart} onRecoveryChange={() => setPinTick((n) => n + 1)} />}
           {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} jobsOn={jobsOn} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}

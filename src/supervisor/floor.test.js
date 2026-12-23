@@ -38,7 +38,7 @@ describe('sample floor', () => {
       const item = job.items.find((i) => i.id === l.itemId);
       expect(item).toBeTruthy();
       expect(item.colours).toContain(l.colour);
-      expect(l.ratePaise).toBe(rateFor(job, l.stitch));
+      expect(l.ratePaise).toBe(rateFor(job, l.stitch, l.itemId));
     }
   });
 
@@ -97,7 +97,7 @@ describe('batch approval (BR-08, BR-09)', () => {
 });
 
 describe('link with tailor mode', () => {
-  const line = (itemId, stitch, qty) => ({ itemId, stitch, colour: 'White', qty: String(qty), ratePaise: rateFor(job, stitch) });
+  const line = (itemId, stitch, qty) => ({ itemId, stitch, colour: 'White', qty: String(qty), ratePaise: rateFor(job, stitch, itemId) });
 
   function tailorDay() {
     let s = reducer({ ...initialState, tailorId: 'T07' }, { type: 'START_SHIFT', now: at(9, 40) });

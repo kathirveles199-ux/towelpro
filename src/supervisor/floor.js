@@ -11,7 +11,7 @@ import { SAMPLE_JOB_ORDERS } from '../shared/adminData.js';
 import { billAt } from '../shared/orders.js';
 
 const JOB = SAMPLE_JOB_ORDERS[0]; // default when no job orders are passed (tests)
-import { HOUR_MS, atHour, nextClockHour, slotLabel } from '../tailor/rules.js';
+import { HOUR_MS, atHour, nextClockHour, slotLabel, itemRates } from '../tailor/rules.js';
 import { SAMPLE_PEOPLE, roster, scheduleOn, shiftAt, shiftOnDay, currentShift } from '../shared/settings.js';
 import { machineAt, machineTimeline, todaysMoves } from '../shared/machines.js';
 
@@ -24,7 +24,7 @@ export { roster };
 const SAMPLE_REPAIRS = { T04: 10 * 60 + 20, T15: 11 * 60 + 40 };
 const SAMPLE_NEEDLE = { T09: 14 * 60 + 5 };
 
-export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {}, attendance: {}, partChanges: [], stockIns: [], assignments: [], staffShifts: {} });
+export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {}, attendance: {}, partChanges: [], stockIns: [], assignments: [], staffShifts: {}, register: {}, stockOuts: [] });
 
 function mulberry32(a) {
   return () => {
@@ -140,7 +140,7 @@ export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, j
         const qty = k === n - 1 ? total : Math.round(total * (0.4 + rs() * 0.2));
         total -= qty;
         const item = pick(rs, job.items);
-        const rate = pick(rs, job.stitchRates);
+        const rate = pick(rs, itemRates(job, item));
         const lineId = `${id}-${k}`;
         const ret = Math.floor(rs() * 3); // sample returns for work approved earlier in the day
         let approved = null; let returned = null;

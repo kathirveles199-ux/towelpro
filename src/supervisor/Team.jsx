@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { ChevronDown } from 'lucide-react';
 import { teamHistory, JOB_ORDERS, companies } from './stage2.js';
 
@@ -12,7 +13,9 @@ export default function Team({ ctx, floor, now, jobs = JOB_ORDERS }) {
   const [billNo, setBillNo] = useState('');
   const [company, setCompany] = useState('');
   const [openId, setOpenId] = useState(null);
-  const rows = teamHistory(floor, now, { period, billNo, company }, jobs).filter((r) => r.days > 0);
+  const rows = useMemo(() => teamHistory(floor, now, { period, billNo, company }, jobs).filter((r) => r.days > 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the floor is rebuilt once a minute
+    [floor, period, billNo, company]);
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const fmt = (n) => n.toLocaleString(loc);
   const pct = (n) => `${n.toLocaleString(loc, { maximumFractionDigits: 1 })}%`;
@@ -22,9 +25,7 @@ export default function Team({ ctx, floor, now, jobs = JOB_ORDERS }) {
     <>
       <section className="tp-section">
         <h2>{tr('teamDev')}</h2>
-        <div className="sv-chips" role="group" aria-label={tr('history')}>
-          {PERIODS.map((p) => <button key={p} className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{tr(`p_${p}`)}</button>)}
-        </div>
+        <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />
         <div className="sv-filters">
           <label>{tr('billNo')}
             <select value={billNo} onChange={(e) => setBillNo(e.target.value)}>

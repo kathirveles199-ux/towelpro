@@ -2,8 +2,11 @@
 // `store` is the admin's saved data: { jobOrders, activeBills, employees, stock, settings, log }.
 import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS } from '../shared/adminData.js';
 import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
-import { machineTable, repairsFor, PERIODS, periodStart, jobsOnDay } from '../supervisor/stage2.js';
-import { atHour, HOUR_MS } from '../tailor/rules.js';
+import { machineTable, repairsFor, jobsOnDay } from '../supervisor/stage2.js';
+import { atHour, HOUR_MS, itemRates } from '../tailor/rules.js';
+import { periodRange, daysBetween } from '../shared/period.js';
+import { issuedIn } from '../shared/stock.js';
+import { expenseShare, expensesOf, expenseGaps } from '../shared/expenses.js';
 import { people, validatePersonExtras } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
 import { pinProblem } from '../shared/pin.js';
@@ -47,13 +50,14 @@ export const payFields = (role, amount) => (PAY[role] ? { [PAY[role].field]: rup
 export const STITCHES = ['1/4', '1/2', '3/4'];
 // sides: stitched on 4 sides or 2 sides (from the bill); design: the towel's design name or code (optional).
 export const SIDES = ['4', '2'];
-export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '', sides: '4', design: '' });
+const blankRates = () => ({ '1/4': '', '1/2': '', '3/4': '' });
+export const blankItem = () => ({ name: '', towelType: '', dimensions: '', colours: '', quantity: '', sides: '4', design: '', rates: blankRates() });
 export const blankJob = (today) => ({
   billNo: '', company: '', gstin: '', received: today, receivedTime: '', receivedBy: '', deadline: '',
-  rates: { '1/4': '', '1/2': '', '3/4': '' }, items: [blankItem()],
+  items: [blankItem()],
 });
 
-// Errors keyed by field: 'billNo', 'deadline', 'rate.1/4', 'items.0.quantity', 'items' …
+// Errors keyed by field: 'billNo', 'deadline', 'items.0.quantity', 'items.0.rate.1/4', 'items' …
 export function validateJobOrder(draft, jobs) {
   const e = {};
   const bill = draft.billNo.trim();
@@ -67,7 +71,6 @@ export function validateJobOrder(draft, jobs) {
   if (!draft.receivedBy.trim()) e.receivedBy = 'required';
   if (!draft.deadline) e.deadline = 'required';
   else if (draft.received && draft.deadline < draft.received) e.deadline = 'deadlineBeforeReceived';
-  for (const s of STITCHES) { const r = rupeesToPaise(draft.rates[s], 10); if (r.error) e[`rate.${s}`] = r.error === 'tooHigh' ? 'rateTooHigh' : r.error; }
   if (!draft.items.length) e.items = 'needItem';
   draft.items.forEach((it, i) => {
     if (!it.towelType.trim()) e[`items.${i}.towelType`] = 'required';
@@ -75,6 +78,8 @@ export function validateJobOrder(draft, jobs) {
     if ((it.design ?? '').length > 40) e[`items.${i}.design`] = 'tooLong';
     if (!it.dimensions.trim()) e[`items.${i}.dimensions`] = 'required';
     if (!splitColours(it.colours).length) e[`items.${i}.colours`] = 'required';
+    // A rate for each stitch size on each item (owner's change, 22 Dec 2026).
+    for (const s of STITCHES) { const r = rupeesToPaise(it.rates?.[s], 10); if (r.error) e[`items.${i}.rate.${s}`] = r.error === 'tooHigh' ? 'rateTooHigh' : r.error; }
     const q = String(it.quantity).trim();
     if (!q) e[`items.${i}.quantity`] = 'required';
     else if (!/^\d+$/.test(q) || Number(q) < 1) e[`items.${i}.quantity`] = 'wholeNumber';
@@ -92,11 +97,11 @@ export function createJobOrder(store, draft, now, by) {
   const job = {
     billNo: bill, company: draft.company.trim(), gstin: (draft.gstin ?? '').trim().toUpperCase(), received: draft.received, receivedTime: draft.receivedTime,
     receivedBy: draft.receivedBy.trim(), deadline: draft.deadline,
-    stitchRates: STITCHES.map((s) => ({ stitch: s, ratePaise: rupeesToPaise(draft.rates[s], 10).paise })),
     items: draft.items.map((it, i) => ({
       id: `${bill}-${i + 1}`, name: it.name.trim() || `Item ${i + 1}`, towelType: it.towelType.trim(),
       dimensions: it.dimensions.trim(), colours: splitColours(it.colours), quantity: Number(it.quantity),
       sides: String(it.sides ?? '4'), design: (it.design ?? '').trim(),
+      rates: Object.fromEntries(STITCHES.map((s) => [s, rupeesToPaise(it.rates[s], 10).paise])),
     })),
     createdAt: now, createdBy: by,
   };
@@ -226,14 +231,13 @@ export function addEmployee(store, d, staff, now, by) {
 // ---------- the employee card's 9 items for a period (A-10) ----------
 // Today comes from the live floor; earlier days are full sample days.
 export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), jobs = SAMPLE_JOB_ORDERS) {
-  const days = PERIODS[period] ?? 7;
-  const from = periodStart(now, period);
+  const range = periodRange(now, period);
   const base = { id: emp.id, name: emp.name, role: emp.role, phone: emp.phone ?? null, sample: !!emp.sample, photo: emp.photo ?? null, designation: emp.designation ?? '', joinedOn: emp.joinedOn ?? null };
   if (emp.role !== 'tailor') {
     // Helpers and supervisors: attendance is marked by the supervisor (S-16); sample presence here.
     // Present days from attendance: marked by the supervisor or owner (S-16), corrections included.
-    const present = Array.from({ length: days }, (_, n) => atHour(now, 0) - n * DAY_MS)
-      .filter((d) => attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {}, staffShifts: overlay.staffShifts ?? {} }).find((r) => r.id === emp.id)?.present).length;
+    const present = range.days
+      .filter((d) => attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {}, staffShifts: overlay.staffShifts ?? {}, register: overlay.register ?? {} }).find((r) => r.id === emp.id)?.present).length;
     // Helpers earn their daily wage for each present day in the period; supervisors have a monthly salary.
     const pay = payOf(emp);
     const wageEarnedPaise = pay?.per === 'day' && pay.paise ? present * pay.paise : null;
@@ -242,7 +246,7 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
   const rosterT = ROSTER.find((r) => r.id === emp.id);
   const today = floor.find((t) => t.id === emp.id);
   const perDay = [];
-  for (let n = 0; n < days; n++) {
+  for (let n = range.endAgo; n <= range.startAgo; n++) {
     const day = n === 0 ? today : rosterT ? pastSampleDay(rosterT, atHour(now, 0) - n * DAY_MS, jobsOnDay(n, jobs)) : null;
     if (!day || !day.present) continue;
     const lines = day.slots.flatMap((s) => s.lines);
@@ -260,21 +264,51 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
   const home = rosterT?.machine ?? today?.machine;
   const machines = [...new Set([home, ...(today ? machineTimeline(emp.id, home, todaysMoves(overlay.moves, now), atHour(now, 0), now).map((s) => s.machine) : [])].filter(Boolean))];
   const repairs = machines.flatMap((m) => repairsFor(m, now, period, floor, overlay).map((r) => ({ ...r, machine: m })))
-    .filter((r) => r.at >= from);
+    .filter((r) => r.at >= range.from);
   return { ...base, presentDays: perDay.length, perDay, submitted: sum('submitted'), approved: sum('approved'), returned: sum('returned'),
     earningsPaise: sum('earningsPaise'), salaryPaise: null, machines, repairs };
 }
 
-// ---------- dashboard costs (A-01) ----------
-export function costSummary(floor, now, overlay, prices) {
-  const lines = floor.flatMap((t) => t.slots.flatMap((s) => s.lines));
-  const approved = lines.reduce((a, l) => a + (l.approved ?? 0), 0);
-  const wagesPaise = lines.reduce((a, l) => a + (l.approved ?? 0) * l.ratePaise, 0);
-  const rows = machineTable(floor, now, 'today', overlay, prices);
-  const materialPaise = rows.reduce((a, r) => a + r.materialPaise, 0);
+// ---------- cost for a period (A-01; owner's changes 22 Dec 2026) ----------
+// The full cost of a piece: tailor wages (approved pieces × the rate saved on each entry), helper wages
+// (present days × daily wage), supervisor salaries, materials (thread, needles, oil and other store items),
+// machine parts, mechanic's labour, and the factory's expenses (EB, rent, tea, fuel …).
+// - A monthly salary is spread evenly over the days of its month.
+// - An expense is spread evenly over the days it covers, so an EB bill for two months adds a little each day.
+export function costSummary(floor, now, overlay = emptyOverlay(), prices, period = 'today', store = {}, jobs = SAMPLE_JOB_ORDERS) {
+  const range = periodRange(now, period);
+  let submitted = 0; let approved = 0; let returned = 0; let wagesPaise = 0; let helperPaise = 0; let salary = 0;
+  const staff = people(store);
+  for (const d of range.days) {
+    const n = daysBetween(d, now);
+    const team = n === 0 ? floor : ROSTER.map((t) => pastSampleDay(t, d, jobsOnDay(n, jobs)));
+    for (const t of team) for (const s of t.slots) for (const l of s.lines) {
+      submitted += Number(l.qty); approved += l.approved ?? 0; returned += l.returned ?? 0;
+      wagesPaise += (l.approved ?? 0) * l.ratePaise;
+    }
+    const att = attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {}, staffShifts: overlay.staffShifts ?? {}, register: overlay.register ?? {}, store });
+    for (const r of att) if (r.role === 'helper' && r.present) helperPaise += staff.find((p) => p.id === r.id)?.dailyWagePaise ?? 0;
+    const dt = new Date(d); const inMonth = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+    for (const p of staff) {
+      if (p.role !== 'supervisor' || !p.active || !p.salaryPaise) continue;
+      if (p.joinedOn && new Date(`${p.joinedOn}T00:00`).getTime() > d) continue;
+      salary += p.salaryPaise / inMonth;
+    }
+  }
+  const rows = machineTable(floor, now, period, overlay, prices);
+  // Store items issued without naming a machine still cost money.
+  const loose = issuedIn(overlay, range).filter((o) => !rows.some((r) => r.machine === o.machine)).reduce((a, o) => a + o.costPaise, 0);
+  const materialPaise = rows.reduce((a, r) => a + r.materialPaise, 0) + loose;
   const servicePaise = rows.reduce((a, r) => a + r.servicePaise, 0);
-  const total = wagesPaise + materialPaise + servicePaise;
-  return { wagesPaise, materialPaise, servicePaise, totalPaise: total, approved, perPiecePaise: approved ? Math.round(total / approved) : null };
+  const salaryPaise = Math.round(salary);
+  const list = expensesOf(store, now);
+  const byExpense = expenseShare(list, range);
+  const expensePaise = byExpense.reduce((a, x) => a + x.paise, 0);
+  const totalPaise = wagesPaise + helperPaise + salaryPaise + materialPaise + servicePaise + expensePaise;
+  return {
+    submitted, approved, returned, wagesPaise, helperPaise, salaryPaise, materialPaise, servicePaise, expensePaise, byExpense,
+    gaps: expenseGaps(list, range), totalPaise, perPiecePaise: approved ? Math.round(totalPaise / approved) : null,
+  };
 }
 
 // Admin's view of an earlier day on the floor (A-02, full history): read-only.
@@ -288,8 +322,8 @@ export function jobToDraft(job) {
   return {
     billNo: job.billNo, company: job.company, gstin: job.gstin ?? '', received: job.received, receivedTime: job.receivedTime ?? '',
     receivedBy: job.receivedBy, deadline: job.deadline,
-    rates: Object.fromEntries(job.stitchRates.map((r) => [r.stitch, (r.ratePaise / 100).toFixed(2)])),
-    items: job.items.map((i) => ({ name: i.name, towelType: i.towelType, dimensions: i.dimensions, colours: i.colours.join(', '), quantity: String(i.quantity), sides: i.sides ?? '4', design: i.design ?? '' })),
+    items: job.items.map((i) => ({ name: i.name, towelType: i.towelType, dimensions: i.dimensions, colours: i.colours.join(', '), quantity: String(i.quantity), sides: i.sides ?? '4', design: i.design ?? '',
+      rates: { ...blankRates(), ...Object.fromEntries(itemRates(job, i).map((r) => [r.stitch, (r.ratePaise / 100).toFixed(2)])) } })),
   };
 }
 export function updateQueuedJob(store, billNo, draft, now, by) {

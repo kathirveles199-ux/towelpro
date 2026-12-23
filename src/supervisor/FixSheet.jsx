@@ -34,7 +34,7 @@ export default function FixSheet({ ctx, alert, onSave, onClose, stock, onReceive
           <input value={labour} inputMode="decimal" placeholder="0" aria-invalid={!!error} aria-describedby="fx-help"
             onChange={(e) => { setLabour(e.target.value.replace(/[^\d.]/g, '')); setError(null); }} />
         </label>
-        {error ? <p className="tp-error" id="fx-help" role="alert">{tr(error)}</p> : <p className="tp-hint" id="fx-help">{tr('optional')}</p>}
+        {error ? <p className="tp-error" id="fx-help" role="alert">{tr(error)}</p> : <p className="tp-hint" id="fx-help">{tr('costOptional')}</p>}
         <label>{tr('noteLabel')}
           <input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
         </label>

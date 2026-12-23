@@ -38,7 +38,7 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 |---|---|
 | List of all job orders with status: **Active** (being stitched; several can be active at once since 20 Dec), **Queued** (waiting), **Stitching done** (was active; packing and dispatch carry on), **Complete** (all dispatched). Filter by status | A-05, BR-06, BR-11 |
 | **Create job order**: bill number, company, date received, time received (optional), received by, deadline | A-03 |
-| **Rate per stitch size** (¼, ½, ¾ inch) on the order, in rupees with up to 2 decimals; used for every item in the order | A-04, BR-02, T-13 |
+| **Rate per stitch size** (¼, ½, ¾ inch) on each item, in rupees with up to 2 decimals | A-04, BR-02, T-13 |
 | One or more **items**: item name or number (optional), towel type, dimensions, colours (comma separated), quantity | A-04 |
 | Checks: bill number required, unique (whatever the letter case), letters, numbers, `/` and `-` only; deadline on or after the date received; rates above zero and at most ₹10 a piece; quantities whole numbers; at least one item. Every problem is shown next to its field and the cursor goes to the first one | A-03, A-04 |
 | A new order **waits in the queue** (client's choice). It can still be edited while queued; the bill number stays fixed | BR-06 |
@@ -366,11 +366,27 @@ The owner is taking more customers, so stitching is no longer one order at a tim
 3. Overtime is possible up to about a day from the shift's start, never into the same shift's next start.
 4. Hour labels show ranges with am/pm ("9–10 am"), not just "9 am".
 
+## Client decisions (22–23 Dec 2026, owner's list)
+1. **Tailor rates per item:** every item of a job order has its own rate for ¼, ½ and ¾ inch. Entries keep the rate they were saved with. Orders saved earlier keep their one set of rates. If two items share a towel type and size, the tailor picks the item.
+2. **Full cost of a piece** (Dashboard): tailor wages (approved) + helper wages (days present × daily wage) + supervisor salaries + materials + parts and labour + expenses, divided by approved pieces. Overtime pay is not included until payroll.
+3. **Expenses** (new tab): EB bill, rent, tea, fuel and other kinds from Settings → Lists. Each entry has the days it covers and is spread evenly over them. An entry is cancelled, never deleted. If a regular bill has not come yet, the screen says the cost is too low.
+4. **Monthly salaries** are spread evenly over the days of the month (our proposal: confirm with the owner).
+5. **Two threads:** needle thread counted in kg or metres (one choice, Settings → Stock items); bobbin thread in kg. Changing the unit starts a separate balance; nothing is converted.
+6. **Oil** is stocked in ½ L and 1 L bottles. A bottle goes out, with its cost, when it is issued to a machine or for general use. Oil top-ups stay in the machine history but no longer carry a price (this replaces the price per top-up).
+7. **Stock items** the owner adds: counted by number, weight or length; priced per piece or per dozen; with a low-stock level.
+8. **Custom dates** (up to 92 days) on Dashboard cost, Expenses, Machines, Employees and the supervisor's Machines and Team.
+9. **Attendance register:** the supervisor marks everyone present or absent. For helpers the mark is their attendance. For tailors and supervisors, Start still counts, and a mark that differs is flagged until the times are corrected. Nobody marks themselves: the admin marks supervisors.
+10. **Calendar** shows T (tailors), S (supervisors) and H (helpers) present; an amber dot = marks that do not match.
+11. **Counting in one step:** counted on arrival and ready for delivery, beside the approved pieces of each item.
+12. **Delivery** records who sent it (employee ID), the receiver's name and phone. **Order summary** downloads as a PDF with no rates or prices.
+13. **Later (Android app):** blocking screenshots, performance of newcomers.
+14. **Tamil wording** from the client's words sheet: தைப்பவர் (tailor), ஷிப்ட் (shift), மணி நேரம் (hour), நிர்வாகி (admin), டெலிவரி (delivery), கூலி (tailor rate). `src/shared/words.test.js` stops the old words coming back.
+
 ## Client decisions (20 Dec 2026, parallel job orders)
 1. Several job orders can be active at the same time; no limit.
 2. The supervisor assigns each tailor to an order; the tailor can switch to another active order when entering pieces.
 3. One hour slot can mix orders; each line carries its order.
-4. Tailor rates stay per job order.
+4. Tailor rates stay per job order. (Replaced on 22 Dec: per item.)
 
 ## Client decisions (19 Dec 2026, Inventory and Machines)
 1. A part fitted to a machine is costed from the Inventory price; it can be changed if that purchase cost differently.

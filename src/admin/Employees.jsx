@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import PeriodPicker from '../shared/PeriodPicker.jsx';
+import { periodText } from '../shared/period.js';
 import { Plus, LayoutGrid, List, Search, Phone } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
@@ -45,9 +47,7 @@ export default function Employees({ ctx, floor, now, overlay, store, save, by, a
             <button type="button" role="radio" aria-checked={view === 'grid'} className={view === 'grid' ? 'on' : ''} onClick={() => setView('grid')}><LayoutGrid size={16} aria-hidden="true" /> {tr('grid')}</button>
             <button type="button" role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><List size={16} aria-hidden="true" /> {tr('list')}</button>
           </div>
-          <div className="sv-chips" role="group" aria-label={tr('history')}>
-            {PERIODS.map((p) => <button key={p} className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{tr(`p_${p}`)}</button>)}
-          </div>
+          <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />
           <button className="tp-primary ad-push" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" /> {tr('createEmployee')}</button>
         </div>
         <div className="ad-bar-row">
@@ -161,7 +161,7 @@ function EmpDetail({ ctx, c, period, fmt, money, onClose }) {
   const { tr, lang } = ctx;
   const day = (t) => new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   return (
-    <Sheet title={`${c.name} · ${c.id}`} sub={`${tr(`r_${c.role}`)} · ${tr(`p_${period}`)}`} onClose={onClose} closeLabel={tr('close')} wide>
+    <Sheet title={`${c.name} · ${c.id}`} sub={`${tr(`r_${c.role}`)} · ${periodText(tr, lang, period)}`} onClose={onClose} closeLabel={tr('close')} wide>
       <dl className="sv-sum sv-sum4">
         <div><dt>{tr('presentDays')}</dt><dd>{fmt(c.presentDays)}</dd></div>
         <div><dt>{tr('submitted')}</dt><dd>{fmt(c.submitted)}</dd></div>

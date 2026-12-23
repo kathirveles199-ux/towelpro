@@ -1,0 +1,52 @@
+import { useState } from 'react';
+import { stockItems, stockSummary, validateIssue } from '../shared/stock.js';
+import { allMachines, liveStore } from '../shared/settings.js';
+
+export const stockName = (tr, it) => (it.builtin ? tr(it.key) : it.name);
+
+// Issue from the store: an oil bottle or one of the owner's own items goes out, to a machine or for general use.
+export default function IssueForm({ ctx, overlay, floor, now, machine = null, item = '', onIssue, onDone = null }) {
+  const { tr, lang } = ctx;
+  const store = liveStore();
+  const items = stockItems(store).filter((x) => x.issue);
+  const balances = Object.fromEntries(stockSummary(store, overlay, floor, now).map((r) => [r.key, r.balance]));
+  const [f, setF] = useState({ item, qty: '1', machine: machine ?? '' });
+  const [errors, setErrors] = useState({});
+  const set = (p) => { setF({ ...f, ...p }); setErrors({}); };
+  const it = items.find((x) => x.key === f.item);
+  const n = (v) => (v ?? 0).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
+  function submit() {
+    const e = validateIssue(f, items, balances, allMachines(store));
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    onIssue({ ...f, name: stockName(tr, it) });
+    setF({ item, qty: '1', machine: machine ?? '' });
+    onDone?.();
+  }
+  return (
+    <div className="ad-form sv-issue">
+      <label>{tr('inv_item')}
+        <select value={f.item} onChange={(e) => set({ item: e.target.value })} aria-invalid={!!errors.item}>
+          <option value="">{tr('pickOne')}</option>
+          {items.map((x) => <option key={x.key} value={x.key}>{stockName(tr, x)} ({tr('inStockShort', { n: n(balances[x.key]) })})</option>)}
+        </select>
+        {errors.item && <span className="tp-error">{tr('e_required')}</span>}
+      </label>
+      <div className="ad-fields ad-fields2">
+        <label>{tr('inv_qty')}{it && <small> ({tr(`u_${it.unit}`)})</small>}
+          <input inputMode="decimal" value={f.qty} onChange={(e) => set({ qty: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.qty} />
+          {errors.qty && <span className="tp-error">{tr(`e_${errors.qty}`)}</span>}
+        </label>
+        {!machine && (
+          <label>{tr('machineCol')}
+            <select value={f.machine} onChange={(e) => set({ machine: e.target.value })}>
+              <option value="">{tr('issueGeneral')}</option>
+              {allMachines(store).map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="sv-sheet-actions"><button type="button" className="tp-primary" onClick={submit}>{tr('issue')}</button></div>
+    </div>
+  );
+}

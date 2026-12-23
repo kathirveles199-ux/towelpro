@@ -1,10 +1,8 @@
-import { useMemo, useState } from 'react';
-import { Pencil, UserCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { Pencil, UserCheck } from 'lucide-react';
 import Sheet from './Sheet.jsx';
-import { toHHMM, validateCorrection, dateKey, attendanceDay } from '../shared/attendance.js';
-import { floorForDay } from './floor.js';
+import { toHHMM, validateCorrection, dateKey } from '../shared/attendance.js';
 import { shiftOnDay, people } from '../shared/settings.js';
-import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { formatTime } from '../tailor/rules.js';
 
 const ROLES = ['all', 'tailor', 'helper', 'supervisor'];
@@ -50,6 +48,7 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
                   <th scope="row"><b>{r.name}</b><small>{r.id} · {tr(`r_${r.role}`)}</small></th>
                   <td>
                     <span className={`sv-att-st is-${r.present ? 'present' : r.unmarked ? 'unmarked' : 'absent'}`}>{label(r)}</span>
+                    {r.mismatch && <small className="sv-reg-flag">{tr('rg_f_odd')}</small>}
                     {r.corrected && <small className="sv-att-fix">{tr('att_correctedBy', { by: r.corrected.by, t: formatTime(r.corrected.at) })}</small>}
                   </td>
                   <td>{r.in ? formatTime(r.in) : '—'}</td>
@@ -142,27 +141,6 @@ function CorrectSheet({ ctx, row, dayStart, onClose, onSave }) {
           <button type="submit" className="tp-primary">{tr('att_save')}</button>
         </div>
       </div>
-    </Sheet>
-  );
-}
-
-// Supervisor: today's attendance in a pop-up, with the last 7 days for forgotten sign-outs (S-16, S-17).
-export function AttendanceSheet({ ctx, now, floor, tailorState, overlay, jobsOn, actions, onClose, selfId }) {
-  const { tr, lang } = ctx;
-  const [back, setBack] = useState(0);
-  const day = atHour(now, 0) - back * 24 * HOUR_MS;
-  const rows = useMemo(() => attendanceDay(day, {
-    now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections: overlay.attendance ?? {}, moves: overlay.moves ?? [], staffShifts: overlay.staffShifts ?? {},
-  }), [day, now, floor, tailorState, overlay, jobsOn]);
-  const label = back === 0 ? tr('today') : new Date(day).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-  return (
-    <Sheet title={tr('attendance')} sub={label} onClose={onClose} closeLabel={tr('close')} wide>
-      <div className="sv-att-step">
-        <button type="button" className="tp-outline tp-icon" disabled={back >= 7} onClick={() => setBack(back + 1)} aria-label={tr('prevDay')}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <b>{label}</b>
-        <button type="button" className="tp-outline tp-icon" disabled={back === 0} onClick={() => setBack(back - 1)} aria-label={tr('nextDay')}><ChevronRight size={18} aria-hidden="true" /></button>
-      </div>
-      <AttendanceDay ctx={ctx} rows={rows} dayStart={day} now={now} actions={actions} selfId={selfId} />
     </Sheet>
   );
 }

@@ -5,8 +5,7 @@
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { lists, DEFAULT_LISTS } from './settings.js';
 
-const PERIOD_DAYS = { today: 1, d7: 7, d15: 15, d30: 30, d90: 90 };
-const periodStart = (now, period) => atHour(now, 0) - ((PERIOD_DAYS[period] ?? 30) - 1) * 24 * HOUR_MS;
+import { periodRange } from './period.js';
 
 const DAY_MS = 24 * HOUR_MS;
 
@@ -51,12 +50,12 @@ export function addPartChanges(list = [], machine, lines, kind, now, by, { alert
 
 // Every part change for a machine in the period (sample ones included), newest first.
 export function partsFor(machine, now, period, overlay = {}) {
-  const from = periodStart(now, period);
+  const { from, to } = periodRange(now, period);
   const sample = SAMPLE.filter((s) => s.machine === machine).map((s) => ({
     id: `PCS-${s.machine}-${s.daysAgo}`, machine, part: s.part, qty: s.qty, costPaise: s.costPaise, kind: 'maintenance',
     at: atHour(now, 0) - s.daysAgo * DAY_MS + s.hour * HOUR_MS, by: 'S01', sample: true,
   }));
-  return [...sample, ...(overlay.partChanges ?? [])].filter((p) => p.machine === machine && p.at >= from && p.at <= now).sort((a, b) => b.at - a.at);
+  return [...sample, ...(overlay.partChanges ?? [])].filter((p) => p.machine === machine && p.at >= from && p.at <= to).sort((a, b) => b.at - a.at);
 }
 
 // Every part fitted on any machine since a time (for stock).

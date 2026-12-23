@@ -49,6 +49,8 @@ export const DEFAULT_LISTS = {
   sizes: ['30 × 60 in', '27 × 54 in', '16 × 24 in', '12 × 12 in'],
   colours: ['White', 'Navy', 'Maroon', 'Grey', 'Blue', 'Beige'],
   companies: ['Sample Textiles', 'Sample Home Linen'],
+  // Factory expenses counted in the cost of a piece (owner's change, 22 Dec 2026).
+  expenses: ['EB bill', 'Rent', 'Tea', 'Fuel'],
   // Machine parts that get changed, maintained or repaired (owner's notes, page 4).
   parts: ['Bobbin', 'Bobbin case', 'Presser foot', 'Feed dogs', 'Needle plate', 'Thread tension spring set',
     'Needle clamp screw', 'Thread guide', 'Drive belt', 'Rotary hook assembly', 'Oil filter', 'Needle bar',
