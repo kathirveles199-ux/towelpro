@@ -171,6 +171,19 @@ export function setShift(store, f, now, by, shiftId = 'D') {
   }
   return next;
 }
+// The latest overtime time for a shift (owner, 23 Dec 2026). '' = no limit. Applies from today; hours a
+// tailor has already added stay.
+export function setOvertimeLimit(store, value, now, by, shiftId = 'D') {
+  const hour = value === '' || value == null ? null : Number(value);
+  if (hour != null) {
+    const sch = scheduleOn(now, store, shiftId);
+    // From the end of the shift (no overtime) to 2 hours before it starts again.
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || (hour - sch.endHour + 24) % 24 > 22 - shiftHours(sch)) throw new Error('Invalid overtime limit');
+  }
+  const from = dayKey(now);
+  const otLimits = [...(S(store).otLimits ?? []).filter((x) => !(x.from === from && x.shiftId === shiftId)), { from, shiftId, hour, at: now, by }];
+  return withSettings(store, { otLimits }, { at: now, by, action: 'setOvertimeLimit', shiftId, from, hour });
+}
 // A new shift: its timings apply from tomorrow (it starts with them as its defaults).
 export function addShift(store, f, now, by) {
   if (Object.keys(validateShift({ ...f, name: f.name ?? '' })).length) throw new Error('Invalid shift');

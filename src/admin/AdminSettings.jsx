@@ -5,7 +5,7 @@ import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Plus, X, Archive, Pencil, Ke
 import Sheet from '../supervisor/Sheet.jsx';
 import StockSettings from './StockSettings.jsx';
 import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
-import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn, shiftList, shiftHours } from '../shared/settings.js';
+import { floorColumns, people, roster, lists, LIST_KEYS, scheduleOn, overtimeLimitOn, shiftList, shiftHours } from '../shared/settings.js';
 import { formatRupees } from '../tailor/rules.js';
 import { pinProblem } from '../shared/pin.js';
 import { payOf } from './rules.js';
@@ -13,7 +13,7 @@ import { payText } from './Employees.jsx';
 import { afterPinReset } from '../shared/session.js';
 import {
   addListValue, removeListValue, validateListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn,
-  assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift, addShift, removeShift, tailorsOnShift,
+  assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift, addShift, removeShift, tailorsOnShift, setOvertimeLimit,
 } from './settingsRules.js';
 
 const PARTS = ['shift', 'floor', 'people', 'stock', 'lists', 'recovery'];
@@ -59,6 +59,7 @@ function ShiftPart({ ctx, store, now, run, by }) {
         {shifts.map((x) => (
           <ShiftRow key={x.id} ctx={ctx} store={store} now={now} shift={x} canRemove={shifts.length > 1 && tailorsOnShift(store, x.id) === 0}
             onSave={(f) => run(() => setShift(store, f, now, by, x.id), tr('shiftSaved'))}
+            onLimit={(v) => run(() => setOvertimeLimit(store, v, now, by, x.id), tr('otLimitSaved'))}
             onRemove={() => run(() => removeShift(store, x.id, now, by), tr('shiftRemoved', { name: x.name }))} />
         ))}
       </ul>
@@ -72,11 +73,13 @@ function ShiftPart({ ctx, store, now, run, by }) {
   );
 }
 
-function ShiftRow({ ctx, store, now, shift, canRemove, onSave, onRemove }) {
+function ShiftRow({ ctx, store, now, shift, canRemove, onSave, onLimit, onRemove }) {
   const { tr, lang } = ctx;
   const today = scheduleOn(now, store, shift.id);
   const tomorrow = scheduleOn(now + DAY, store, shift.id);
   const n = tailorsOnShift(store, shift.id);
+  const limit = overtimeLimitOn(now, store, shift.id);
+  const otHoursAllowed = Array.from({ length: 23 - shiftHours(today) }, (_, i) => (today.endHour + i) % 24);
   const span = (x) => `${hourLabel(x.startHour, lang)} – ${hourLabel(x.endHour, lang)}${x.endHour <= x.startHour ? ` ${tr('shiftNextDay')}` : ''}`;
   return (
     <li className="ad-shift-row">
@@ -86,6 +89,12 @@ function ShiftRow({ ctx, store, now, shift, canRemove, onSave, onRemove }) {
         {(tomorrow.startHour !== today.startHour || tomorrow.endHour !== today.endHour) && <small><b>{tr('shiftTomorrow', { from: hourLabel(tomorrow.startHour, lang), to: hourLabel(tomorrow.endHour, lang) })}</b></small>}
       </div>
       <ShiftForm ctx={ctx} init={{ name: shift.name, startHour: String(tomorrow.startHour), endHour: String(tomorrow.endHour) }} submitLabel={tr('saveShift')} onSave={onSave} compact />
+      <label className="ad-ot-limit">{tr('otLimit')}
+        <select value={limit ?? ''} onChange={(e) => onLimit(e.target.value)}>
+          <option value="">{tr('otNoLimit')}</option>
+          {otHoursAllowed.map((h, i) => <option key={h} value={h}>{i === 0 ? tr('otNone') : `${hourLabel(h, lang)}${h < today.endHour ? ` ${tr('shiftNextDay')}` : ''}`}</option>)}
+        </select>
+      </label>
       {canRemove && <button className="tp-link ad-danger-link" onClick={onRemove}><X size={14} aria-hidden="true" /> {tr('removeShift')}</button>}
     </li>
   );

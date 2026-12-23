@@ -16,8 +16,10 @@ const at = (t) => (t == null ? null : new Date(t));
 async function shiftStore(db) {
   const { rows: shifts } = await db.query("select id, name from shifts where removed_at is null and id <> 'D'");
   const { rows: times } = await db.query('select shift_id, valid_from, start_hour, end_hour, created_at from shift_timings');
+  const { rows: limits } = await db.query('select shift_id, valid_from, latest_hour, created_at from overtime_limits');
   return {
     settings: {
+      otLimits: limits.map((l) => ({ shiftId: l.shift_id, from: l.valid_from, hour: l.latest_hour, at: l.created_at.getTime() })),
       shiftList: shifts.map((s) => ({ ...s, startHour: 9, endHour: 18 })),
       shifts: times.map((t) => ({ shiftId: t.shift_id, from: t.valid_from, startHour: t.start_hour, endHour: t.end_hour, at: t.created_at.getTime() })),
     },

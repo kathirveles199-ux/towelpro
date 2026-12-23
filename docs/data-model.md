@@ -1,7 +1,7 @@
 # TOWEL PRO data model
 
 All data lives in one PostgreSQL database on the factory PC. The tables are created by the scripts in
-`server/migrations` (001 to 005). Money is stored in paise (₹1 = 100 paise). Every record says who and when.
+`server/migrations` (001 to 006). Money is stored in paise (₹1 = 100 paise). Every record says who and when.
 
 **Rule:** facts are added, not overwritten. A changed rate, price, count, mark or time is a new record, and the
 latest one counts. Things are cancelled or removed with a date, not deleted. The exceptions, changed in place,
@@ -45,6 +45,7 @@ touch work already entered.
 | `pin_requests` | A "Forgot PIN" request and the admin's decision |
 | `admin_recovery` | The admin's one-time recovery code, scrambled |
 | `shifts`, `shift_timings` | A shift, and its hours from a date |
+| `overtime_limits` | The latest overtime time the admin allows for a shift, from a date |
 | `machines` | A machine and its place on the floor |
 | `pick_lists` | Towel types, sizes, colours, companies, parts, expense kinds |
 | `audit_log` | Every change: who, what, before and after |
