@@ -103,8 +103,9 @@ export function reducer(state, action) {
     case 'ADD_OVERTIME': {
       const s = advance(state, now);
       if (!s.shift.afterHours || runningSlot(s.shift) || s.shift.ending) return s;
-      if (s.shift.otEnd && now >= s.shift.otEnd) return s; // too close to the next start of this shift
-      return withShift(s, { afterHours: false, slots: [...s.shift.slots, newSlot(capOvertime(overtimeWindow(now), s.shift.otEnd), true)] });
+      const otEnd = action.otEnd ?? s.shift.otEnd;
+      if (otEnd && now >= otEnd) return s; // too close to the next start of this shift
+      return withShift(s, { afterHours: false, slots: [...s.shift.slots, newSlot(capOvertime(overtimeWindow(now), otEnd), true)] });
     }
 
     // T-08: pausing does not stop the clock slot; it only reduces working hours.
@@ -138,7 +139,7 @@ export function reducer(state, action) {
     case 'LOG_MAINT': {
       const slot = runningSlot(state.shift) ?? state.shift.slots.at(-1);
       if (!slot) return state;
-      return mapSlot(state, slot.id, (s) => ({ ...s, maint: [...s.maint, { id: newId('MT'), kind: action.kind, amount: action.amount, at: now }] }));
+      return mapSlot(state, slot.id, (s) => ({ ...s, maint: [...s.maint, { id: newId('MT'), kind: action.kind, amount: action.amount, ...(action.unit ? { unit: action.unit } : {}), at: now }] }));
     }
 
     // T-10: ending early closes the running slot now, as a part slot to be entered.

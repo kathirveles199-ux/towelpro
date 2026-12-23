@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Plus, Minus, Trash2 } from 'lucide-react';
-import { validateLine, balanceWarning, enteredForItem, formatRate, rateFor, slotLabel, stitchLabel } from './rules.js';
+import { validateLine, balanceWarning, enteredForItem, formatRate, rateFor, itemRates, slotLabel, stitchLabel } from './rules.js';
 import { earlierEntered } from '../shared/adminData.js';
 
-const blank = (billNo = '') => ({ billNo, towelType: '', dimensions: '', stitch: '', colour: '', qty: '' });
+const blank = (billNo = '') => ({ billNo, towelType: '', dimensions: '', stitch: '', colour: '', qty: '', itemId: '' });
 
+// Two items of an order can have the same towel type and size (another design). Their rates can differ, so the
+// tailor then picks the item.
+const matches = (line, job) => (line.towelType && line.dimensions ? (job?.items ?? []).filter((i) => i.towelType === line.towelType && i.dimensions === line.dimensions) : []);
 function resolveItem(line, job) {
-  return job?.items.find((i) => i.towelType === line.towelType && i.dimensions === line.dimensions);
+  const m = matches(line, job);
+  return m.length > 1 ? m.find((i) => i.id === line.itemId) : m[0];
 }
 
 // Entry for one finished slot (T-06, T-11, T-12). Several job orders can be active at once (20 Dec 2026):
 // each line names its order (the one the supervisor assigned is pre-selected; the tailor can pick another
-// active order). Towel type and size come from that order's items, stitch size and rate from its rates.
+// active order). Towel type and size come from that order's items, stitch size and rate from the chosen item (22 Dec 2026).
 // jobs = the active orders; myBill = the tailor's assigned order (or null).
 export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlots, remaining, ending, onSubmit, onClose }) {
   const { tr, lang } = ctx;
@@ -35,6 +39,8 @@ export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlot
       if ('billNo' in patch && patch.billNo !== l.billNo) { next.towelType = ''; next.dimensions = ''; next.colour = ''; next.stitch = ''; }
       if ('towelType' in patch) { next.dimensions = ''; next.colour = ''; }
       if ('dimensions' in patch) next.colour = '';
+      if ('towelType' in patch || 'dimensions' in patch) next.itemId = '';
+      if ('itemId' in patch) next.colour = '';
       return next;
     }));
     setErrors((es) => es.map((e, i) => (i === idx ? {} : e)));
@@ -45,7 +51,7 @@ export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlot
     if (!jobs.length) { onSubmit([]); return; } // no order active: the hour is recorded with no pieces
     const built = lines.map((l) => {
       const job = jobOf(l);
-      return { billNo: job?.billNo, itemId: resolveItem(l, job)?.id, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: job ? rateFor(job, l.stitch) : undefined };
+      return { billNo: job?.billNo, itemId: resolveItem(l, job)?.id, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: job ? rateFor(job, l.stitch, resolveItem(l, job)?.id) : undefined };
     });
     const errs = built.map((b, i) => {
       const job = jobOf(lines[i]);
@@ -107,19 +113,32 @@ export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlot
                   </select>
                 </label>
               </div>
+              {matches(l, job).length > 1 && (
+                <div className="tp-field">
+                  <span>{tr('whichItem')}</span>
+                  <div className="tp-chips" role="radiogroup" aria-label={tr('whichItem')}>
+                    {matches(l, job).map((i) => (
+                      <button type="button" key={i.id} role="radio" aria-checked={l.itemId === i.id} className={l.itemId === i.id ? 'on' : ''} onClick={() => update(idx, { itemId: i.id })}>
+                        {i.name}<small>{i.design || i.colours.join(', ')}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {err.itemId && <p className="tp-error">{tr(err.itemId)}</p>}
 
               <div className="tp-field">
                 <span>{tr('stitchType')}</span>
                 <div className="tp-chips" role="radiogroup" aria-label={tr('stitchType')}>
-                  {(job?.stitchRates ?? []).map((r) => (
+                  {!item && <p className="tp-muted">{tr('chooseItemFirst')}</p>}
+                  {(item ? itemRates(job, item) : []).map((r) => (
                     <button type="button" key={r.stitch} role="radio" aria-checked={l.stitch === r.stitch}
                       className={l.stitch === r.stitch ? 'on' : ''} onClick={() => update(idx, { stitch: r.stitch })}>
                       {stitchLabel(r.stitch, lang)}<small>{formatRate(r.ratePaise, lang)}</small>
                     </button>
                   ))}
                 </div>
-                {err.stitch && <p className="tp-error">{tr(err.stitch)}</p>}
+                {item && err.stitch && <p className="tp-error">{tr(err.stitch)}</p>}
               </div>
 
               <div className="tp-grid2">

@@ -403,3 +403,67 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-chips-label { font-size: 13px; font-weight: 700; color: var(--muted); margin-right: 4px; }
 .sv-bars li.is-ot .sv-bar { background: var(--tp-amber); }
 .sv-bars li.is-ot small { color: var(--tp-amber-text); }
+
+/* The supervisor's own shift (21 Dec 2026): clock screen with Start, and the End shift bar. */
+.sv-start { max-width: 520px; margin: 24px auto; padding: 28px 24px 24px; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.sv-start-who { margin: 0; font-size: 18px; font-weight: 700; color: var(--muted); }
+.sv-start-clock { margin: 4px 0 0; display: flex; align-items: baseline; gap: 8px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sv-start-clock b { font-size: clamp(56px, 18vw, 88px); line-height: 1; font-weight: 700; letter-spacing: -0.02em; }
+.sv-start-clock small { font-size: 22px; font-weight: 700; color: var(--muted); }
+.sv-start-date { margin: 0; font-size: 18px; font-weight: 600; }
+.sv-start-shift { margin: 0; font-size: 16px; color: var(--muted); }
+.sv-start-hint { margin: 14px 0 4px; font-size: 16px; max-width: 42ch; }
+.sv-start-btn { width: 100%; min-height: 64px; font-size: 22px; margin-top: 8px; }
+.sv-shiftbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 12px;
+  padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); font-weight: 600; }
+.sv-shiftbar .tp-outline { min-height: 44px; }
+
+/* Attendance register (22 Dec 2026) */
+.sv-att-step h2 { font-size: 19px; min-width: 7em; text-align: center; margin: 0; }
+.sv-reg-sum { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 2px 4px; font-size: 15px; font-variant-numeric: lining-nums tabular-nums; }
+.sv-tsh { display: inline-flex; gap: 10px; font-size: 20px; }
+.sv-reg-flag { color: var(--tp-amber-text); font-weight: 700; display: inline-flex; gap: 5px; align-items: center; }
+.sv-reg { margin-top: 10px; }
+.sv-reg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 28px; }
+@media (min-width: 900px) { .sv-reg-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sv-reg-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 9px 0; border-top: 1px solid var(--wash); align-content: center; }
+.sv-reg-who { display: grid; flex: 1 1 130px; min-width: 0; }
+.sv-reg-who small { color: var(--muted); font-size: 13px; }
+.sv-reg-btns { display: inline-flex; gap: 6px; }
+.sv-reg-btns button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--paper); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.sv-reg-btns .is-p { background: var(--ok); border-color: var(--ok); color: #fff; }
+.sv-reg-btns .is-a { background: var(--bad); border-color: var(--bad); color: #fff; }
+.sv-reg-own { color: var(--muted); }
+.sv-reg-odd { flex-basis: 100%; margin: 0; padding: 7px 10px; border-radius: 10px; background: var(--tp-amber-050); color: var(--tp-amber-text); font-size: 14px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.sv-reg-odd span { flex: 1 1 180px; }
+.sv-reg-odd .tp-link { min-height: 32px; padding: 0; }
+
+.sv-seg4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
+.sv-seg4 button { min-width: 0; padding: 0 4px; font-size: 14px; line-height: 1.15; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .sv-seg4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Counting in one step */
+.sv-counting { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.sv-counting li { border: 2px solid var(--wash); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.sv-counting-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.sv-counting-ok { color: var(--ok); font-variant-numeric: lining-nums tabular-nums; }
+.sv-counting label { display: grid; gap: 3px; font-size: 14px; font-weight: 600; align-content: end; }
+.sv-counting label small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.sv-counting .is-short { color: var(--bad); }
+.sv-counting input { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; font-size: 18px; width: 100%; min-width: 0; background: var(--paper); }
+.sv-counting input:focus { border-color: var(--indigo); outline: none; }
+.sv-counting input[aria-invalid="true"] { border-color: var(--bad); }
+.sv-counting input:disabled { background: var(--wash); }
+.sv-form2 select { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); font-size: 16px; width: 100%; min-width: 0; }
+.sv-parts-form .sv-issue { gap: 10px; }
+
+.sv-reg .sv-chips { margin-top: 10px; }
+.sv-issue select, .sv-issue input { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); font-size: 16px; width: 100%; min-width: 0; }
+/* Six tabs on a phone: long Tamil words get a smaller size and may wrap, never overlap. */
+@media (max-width: 559px) {
+  .sv-app .tp-tabs button { overflow: hidden; }
+  :root:lang(ta) .sv-app .tp-tabs button { font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; text-align: center; }
+}
+@media (max-width: 380px) { .sv-app .tp-tabs button { font-size: 10px; } :root:lang(ta) .sv-app .tp-tabs button { font-size: 9px; } }
+
+.sv-bottle { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; min-height: 44px; }

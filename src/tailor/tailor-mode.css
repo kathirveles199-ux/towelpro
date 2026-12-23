@@ -292,3 +292,5 @@ button.tm-cell-in:active { transform: translateY(1px); }
 .tm-ot-title { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--tp-amber-text, #8a5a00); }
 .tm-ot-row { grid-auto-columns: calc((100% - (var(--n) - 1) * 3px) / var(--n)); }
 @media (max-width: 380px) { .tm-ot-row { grid-auto-columns: minmax(30px, calc((100% - (var(--n) - 1) * 3px) / var(--n))); } }
+.tm-main, .tm-panel { grid-template-columns: minmax(0, 1fr); }
+.tm-panel, .tm-main > * { min-width: 0; }

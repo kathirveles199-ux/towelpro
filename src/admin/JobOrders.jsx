@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, PlayCircle, Pencil, ListTree, Undo2, XCircle, RotateCcw, CheckCircle2, IndianRupee } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { handoverFlow } from '../supervisor/stage2.js';
-import { formatRate, stitchLabel } from '../tailor/rules.js';
+import { stitchLabel, formatRupees } from '../tailor/rules.js';
+import RateTable from '../shared/RateTable.jsx';
 import { lists as pickLists } from '../shared/settings.js';
 import {
   STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
-  canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
+  setCustomerPrices, validatePrices, pricesText, orderValue, missingPrices, canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
 } from './rules.js';
 
 const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3, cancelled: 4 };
@@ -23,6 +24,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
   const [confirm, setConfirm] = useState(null); // bill number to make active
   const [undo, setUndo] = useState(null);       // { kind: 'moveBack' | 'cancel' | 'finish', billNo }
   const [reason, setReason] = useState('');
+  const [priceFor, setPriceFor] = useState(null); // bill number
   const when = (t) => `${new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} ${new Date(t).toLocaleTimeString(lang === 'ta' ? 'ta-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}`;
   const fmt = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
   const date = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -73,11 +75,11 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                     <span>{fmt(flow.totals.approved)} / {fmt(flow.totals.quantity)} · {tr('dispatchedLabel')} {fmt(flow.totals.dispatched)}</span>
                   </div>
                 )}
-                <ul className="ad-rates" aria-label={tr('ratesTitle')}>
-                  {j.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, lang)} <b>{formatRate(r.ratePaise, lang)}</b></li>)}
-                </ul>
+                <RateTable ctx={ctx} job={j} caption={tr('ratesTitle')} />
+                {status !== 'cancelled' && <OrderValue ctx={ctx} job={j} />}
                 <div className="ad-job-actions">
                   <button className="tp-outline" onClick={() => setDetail(j.billNo)}><ListTree size={16} aria-hidden="true" /> {tr('details')}</button>
+                  {status !== 'cancelled' && <button className="tp-outline" onClick={() => setPriceFor(j.billNo)}><IndianRupee size={16} aria-hidden="true" /> {tr('customerPrice')}</button>}
                   {status === 'active' && canMoveBack(store, j.billNo) && (
                     <button className="tp-outline" onClick={() => setUndo({ kind: 'moveBack', billNo: j.billNo })}><Undo2 size={16} aria-hidden="true" /> {tr('moveBack')}</button>
                   )}
@@ -112,6 +114,10 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
           }} />
       )}
       {detailRow && <JobDetail ctx={ctx} row={detailRow} date={date} fmt={fmt} onClose={() => setDetail(null)} />}
+      {priceFor && (
+        <PriceSheet ctx={ctx} job={store.jobOrders.find((j) => j.billNo === priceFor)} onClose={() => setPriceFor(null)}
+          onSave={(p) => { save(setCustomerPrices(store, priceFor, p, now, by), tr('priceSaved', { b: priceFor })); setPriceFor(null); }} />
+      )}
       {undo?.kind === 'moveBack' && (
         <Sheet title={tr('moveBackTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr('moveBackBody', { b: undo.billNo })}</p>
@@ -174,7 +180,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
   );
 }
 
-// A-03 + A-04: the order, its rates per stitch size, and one or more items.
+// A-03 + A-04: the order, its one or more items, each with a rate per stitch size.
 function JobForm({ ctx, store, now, editing, onClose, onSave }) {
   const { tr } = ctx;
   const [d, setD] = useState(() => (editing ? jobToDraft(editing) : blankJob(iso(now))));
@@ -185,8 +191,8 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
 
   const check = (next) => (tried ? setErrors(validateJobOrder(next, others)) : null);
   const set = (k, v) => { const next = { ...d, [k]: v }; setD(next); check(next); };
-  const setRate = (s, v) => set('rates', { ...d.rates, [s]: v.replace(/[^\d.]/g, '') });
   const setItem = (i, k, v) => set('items', d.items.map((it, n) => (n === i ? { ...it, [k]: v } : it)));
+  const setRate = (i, s, v) => setItem(i, 'rates', { ...d.items[i].rates, [s]: v.replace(/[^\d.]/g, '') });
   const err = (k) => errors[k] && <span className="tp-error" id={`e-${k}`}>{tr(`e_${errors[k]}`)}</span>;
   const inv = (k) => ({ 'aria-invalid': !!errors[k], 'aria-describedby': errors[k] ? `e-${k}` : undefined });
 
@@ -233,20 +239,6 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
             {err('deadline')}
           </label>
         </div>
-
-        <fieldset className="ad-fs">
-          <legend>{tr('ratesTitle')}</legend>
-          <p className="tp-muted sv-small">{tr('ratesHelp')}</p>
-          <div className="ad-rate-row">
-            {STITCHES.map((s) => (
-              <label key={s}>{stitchLabel(s, ctx.lang)}
-                <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={d.rates[s]} placeholder="0.00"
-                  onChange={(e) => setRate(s, e.target.value)} {...inv(`rate.${s}`)} /></span>
-                {err(`rate.${s}`)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
 
         <fieldset className="ad-fs">
           <legend>{tr('itemsTitle')}</legend>
@@ -300,6 +292,24 @@ function JobForm({ ctx, store, now, editing, onClose, onSave }) {
                     {err(`items.${i}.colours`)}
                   </fieldset>
                 </div>
+                <fieldset className="ad-item-rates">
+                  <legend>{tr('itemRatesTitle')}</legend>
+                  <div className="ad-rate-row">
+                    {STITCHES.map((s) => (
+                      <label key={s}>{stitchLabel(s, ctx.lang)}
+                        <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={it.rates[s]} placeholder="0.00"
+                          onChange={(e) => setRate(i, s, e.target.value)} {...inv(`items.${i}.rate.${s}`)} /></span>
+                        {err(`items.${i}.rate.${s}`)}
+                      </label>
+                    ))}
+                  </div>
+                  {i === 0 && <p className="tp-muted sv-small">{tr('ratesHelp')}</p>}
+                  {i === 0 && d.items.length > 1 && STITCHES.every((s) => it.rates[s]) && (
+                    <button type="button" className="tp-link" onClick={() => set('items', d.items.map((x) => ({ ...x, rates: { ...it.rates } })))}>{tr('copyRates')}</button>
+                  )}
+                </fieldset>
+                <PriceFields ctx={ctx} legend={<>{tr('customerPriceEach')} <small>({tr('optional')})</small></>} value={it.customerPrices} onChange={(v) => setItem(i, 'customerPrices', v)}
+                  errorOf={(s) => errors[`items.${i}.price.${s}`]} help={i === 0 ? tr('customerPriceHelp') : null} />
               </li>
             ))}
           </ol>
@@ -350,7 +360,55 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
         </table>
       </div>
       <h3 className="sv-h3">{tr('ratesTitle')}</h3>
-      <ul className="ad-rates">{j.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, ctx.lang)} <b>{formatRate(r.ratePaise, ctx.lang)}</b></li>)}</ul>
+      <RateTable ctx={ctx} job={j} caption={tr('ratesTitle')} />
+    </Sheet>
+  );
+}
+
+// Customer price for each stitch size of one item (admin only).
+function PriceFields({ ctx, legend, value, onChange, errorOf, help = null }) {
+  const { tr, lang } = ctx;
+  return (
+    <fieldset className="ad-item-rates ad-item-price">
+      <legend>{legend}</legend>
+      <div className="ad-rate-row">
+        {STITCHES.map((s) => (
+          <label key={s}>{stitchLabel(s, lang)}
+            <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={value[s]} aria-invalid={!!errorOf(s)} onChange={(e) => onChange({ ...value, [s]: e.target.value.replace(/[^\d.]/g, '') })} /></span>
+            {errorOf(s) && <span className="tp-error">{tr(`e_${errorOf(s)}`)}</span>}
+          </label>
+        ))}
+      </div>
+      {help && <p className="tp-muted sv-small">{help}</p>}
+    </fieldset>
+  );
+}
+
+// Order value (a range, since the bill does not split pieces by stitch size), or how many prices are missing.
+function OrderValue({ ctx, job }) {
+  const { tr, lang } = ctx;
+  const v = orderValue(job);
+  if (!v) return <p className="ad-job-sub ad-value">{tr('priceMissing', { n: missingPrices(job) })}</p>;
+  return <p className="ad-job-sub ad-value">{tr('orderValue')}: <b>{formatRupees(v.low, lang)}{v.high !== v.low && ` – ${formatRupees(v.high, lang)}`}</b>{v.high !== v.low && <> ({tr('orderValueNote')})</>}</p>;
+}
+
+function PriceSheet({ ctx, job, onSave, onClose }) {
+  const { tr, lang } = ctx;
+  const [p, setP] = useState(() => Object.fromEntries(job.items.map((i) => [i.id, pricesText(i)])));
+  const [errors, setErrors] = useState({});
+  return (
+    <Sheet title={`${tr('customerPrice')} · ${tr('bill')} ${job.billNo}`} sub={tr('customerPriceHelp')} onClose={onClose} closeLabel={tr('close')}
+      onSubmit={() => { const e = validatePrices(p); setErrors(e); if (!Object.keys(e).length) onSave(p); }}>
+      <div className="ad-form">
+        {job.items.map((it) => (
+          <PriceFields key={it.id} ctx={ctx} value={p[it.id]} onChange={(v) => { setP({ ...p, [it.id]: v }); setErrors({}); }} errorOf={(s) => errors[`${it.id}.${s}`]}
+            legend={<>{it.towelType} {it.dimensions}{it.design ? ` · ${it.design}` : ''} <small>({it.quantity.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} {tr('pcs')})</small></>} />
+        ))}
+        <div className="sv-sheet-actions">
+          <button type="button" className="tp-outline" onClick={onClose}>{tr('cancel')}</button>
+          <button type="submit" className="tp-primary">{tr('savePrices')}</button>
+        </div>
+      </div>
     </Sheet>
   );
 }

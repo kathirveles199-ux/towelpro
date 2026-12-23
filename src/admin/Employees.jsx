@@ -1,9 +1,19 @@
 import { useMemo, useState } from 'react';
+import PeriodPicker from '../shared/PeriodPicker.jsx';
+import { periodText } from '../shared/period.js';
 import { Plus, LayoutGrid, List, Search, Phone } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import PhotoPicker, { Avatar } from './PhotoPicker.jsx';
 import { formatRupees, formatRate, stitchLabel } from '../tailor/rules.js';
 import { staffList, employeeCard, nextId, validateEmployee, addEmployee, ROLE_PREFIX } from './rules.js';
+
+// Helpers: daily wage; supervisors: monthly salary; tailors: per piece (21 Dec 2026).
+export function payText(tr, money, pay) {
+  if (!pay) return tr('notHelper');
+  if (!pay.paise) return tr('wageNotSet');
+  return tr(pay.per === 'day' ? 'perDay' : 'perMonth', { a: money(pay.paise) });
+}
+const earnedText = (tr, money, c) => (c.role === 'tailor' ? money(c.earningsPaise) : c.wageEarnedPaise != null ? tr('wageEarned', { a: money(c.wageEarnedPaise), n: c.presentDays }) : '—');
 
 const PERIODS = ['today', 'd7', 'd30'];
 const isoDay = (t) => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -37,9 +47,7 @@ export default function Employees({ ctx, floor, now, overlay, store, save, by, a
             <button type="button" role="radio" aria-checked={view === 'grid'} className={view === 'grid' ? 'on' : ''} onClick={() => setView('grid')}><LayoutGrid size={16} aria-hidden="true" /> {tr('grid')}</button>
             <button type="button" role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><List size={16} aria-hidden="true" /> {tr('list')}</button>
           </div>
-          <div className="sv-chips" role="group" aria-label={tr('history')}>
-            {PERIODS.map((p) => <button key={p} className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{tr(`p_${p}`)}</button>)}
-          </div>
+          <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />
           <button className="tp-primary ad-push" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" /> {tr('createEmployee')}</button>
         </div>
         <div className="ad-bar-row">
@@ -78,10 +86,10 @@ export default function Employees({ ctx, floor, now, overlay, store, save, by, a
                     <th scope="row"><button type="button" className="ad-mbtn" onClick={() => setOpenId(c.id)}><b>{c.name}</b><small>{c.id}</small></button></th>
                     <td>{tr(`r_${c.role}`)}</td>
                     <td>{c.phone ?? tr('noPhone')}</td>
-                    <td className="num">{c.role === 'tailor' ? fmt(c.presentDays) : <>{fmt(c.presentDays)}<sup title={tr('attendanceBySupervisor')}>*</sup></>}</td>
+                    <td className="num">{c.role === 'helper' ? <>{fmt(c.presentDays)}<sup title={tr('attendanceBySupervisor')}>*</sup></> : fmt(c.presentDays)}</td>
                     <td className="num">{c.role === 'tailor' ? fmt(c.submitted) : '—'}</td>
                     <td className="num">{c.role === 'tailor' ? fmt(c.approved) : '—'}</td>
-                    <td className="num">{c.role === 'tailor' ? money(c.earningsPaise) : c.salaryPaise ? tr('perMonth', { a: money(c.salaryPaise) }) : '—'}</td>
+                    <td className="num">{c.role === 'helper' ? earnedText(tr, money, c) : c.role === 'tailor' ? money(c.earningsPaise) : payText(tr, money, c.pay)}</td>
                     <td>{c.machines.join(', ') || '—'}</td>
                     <td className="num">{c.repairs.length || '—'}</td>
                   </tr>
@@ -125,14 +133,14 @@ function EmpCard({ ctx, c, fmt, money, onDetails }) {
         <span className={`ad-tag${c.sample ? '' : ' is-new'}`}>{c.sample ? tr('sampleEmployee') : tr('newTag')}</span>
       </div>
       <dl className="ad-emp-items">
-        <div><dt>{tr('presentDays')}</dt><dd>{fmt(c.presentDays)}{!tailor && <small>{tr('attendanceBySupervisor')}</small>}</dd></div>
+        <div><dt>{tr('presentDays')}</dt><dd>{fmt(c.presentDays)}{c.role === 'helper' && <small>{tr('attendanceBySupervisor')}</small>}{c.role === 'supervisor' && <small>{tr('attendanceOwnStart')}</small>}</dd></div>
         <div><dt>{tr('piecesStitched')}</dt><dd>{tailor ? (c.submitted ? tr('submittedApproved', { s: fmt(c.submitted), a: fmt(c.approved) }) : tr('noWorkYet')) : '—'}</dd></div>
         <div><dt>{tr('ratesWorked')}</dt><dd>{tailor && rates.length ? (
           <ul className="ad-rgroup">{rates.map((g) => <li key={g.stitch}><span>{stitchLabel(g.stitch, lang)}</span> {g.rates.map((p) => formatRate(p, lang)).join(', ')}</li>)}</ul>
         ) : '—'}</dd></div>
         <div className="is-later"><dt>{tr('bonus')}</dt><dd>{tr('laterPhase')}</dd></div>
-        <div><dt>{tr('helperSalary')}</dt><dd>{c.role !== 'tailor' && c.salaryPaise ? tr('perMonth', { a: money(c.salaryPaise) }) : tr('notHelper')}</dd></div>
-        <div className="is-strong"><dt>{tr('earnings')}</dt><dd>{tailor ? money(c.earningsPaise) : '—'}</dd></div>
+        <div><dt>{tr('helperSalary')}</dt><dd>{payText(tr, money, c.pay)}</dd></div>
+        <div className="is-strong"><dt>{tr('earnings')}</dt><dd>{earnedText(tr, money, c)}{c.role === 'helper' && c.wageEarnedPaise != null && <small>{tr('wageNote')}</small>}</dd></div>
         <div><dt>{tr('machinesWorked')}</dt><dd>{c.machines.join(', ') || '—'}</dd></div>
         <div><dt>{tr('repairsInfo')}</dt><dd>{c.repairs.length ? tr('repairsN', { n: c.repairs.length, c: money(repairCost) }) : tr('noRepairs')}</dd></div>
       </dl>
@@ -153,7 +161,7 @@ function EmpDetail({ ctx, c, period, fmt, money, onClose }) {
   const { tr, lang } = ctx;
   const day = (t) => new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   return (
-    <Sheet title={`${c.name} · ${c.id}`} sub={`${tr(`r_${c.role}`)} · ${tr(`p_${period}`)}`} onClose={onClose} closeLabel={tr('close')} wide>
+    <Sheet title={`${c.name} · ${c.id}`} sub={`${tr(`r_${c.role}`)} · ${periodText(tr, lang, period)}`} onClose={onClose} closeLabel={tr('close')} wide>
       <dl className="sv-sum sv-sum4">
         <div><dt>{tr('presentDays')}</dt><dd>{fmt(c.presentDays)}</dd></div>
         <div><dt>{tr('submitted')}</dt><dd>{fmt(c.submitted)}</dd></div>
@@ -248,8 +256,8 @@ function CreateEmployee({ ctx, staff, onClose, onSave }) {
             {err('pin')}
           </label>
           {d.role !== 'tailor' && (
-            <label>{tr('salary')}
-              <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={d.salary} onChange={(e) => set({ salary: e.target.value.replace(/[^\d.]/g, '') })} placeholder="12000" {...inv('salary')} /></span>
+            <label>{tr(d.role === 'helper' ? 'payDaily' : 'payMonthly')}
+              <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={d.salary} onChange={(e) => set({ salary: e.target.value.replace(/[^\d.]/g, '') })} placeholder={d.role === 'helper' ? '500' : '20000'} {...inv('salary')} /></span>
               {err('salary')}
             </label>
           )}

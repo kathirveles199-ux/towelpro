@@ -22,6 +22,9 @@ Demo sign-in: `S01` / `567809` (sample account only).
 | Tap a tailor to see their day slot by slot | S-04 |
 | Tamil / English switch; built for tablets and phones | – |
 
+## Changes of 22–23 Dec 2026
+New **Attendance** tab (mark everyone, compared with Start), **Count and mark ready** in one step, delivery with sender and receiver, order summary PDF, custom dates, bobbin thread, and issuing oil bottles and other store items. Details: `docs/admin-mode.md`, "Client decisions (22–23 Dec 2026)".
+
 ## Stage 2 screens
 
 ### Machines tab – Machine Management (S-08 to S-10)
@@ -75,6 +78,8 @@ Across **different** phones and tablets this needs the backend (each mode will r
 - **Parts (owner's notes):** Mark fixed asks for the parts replaced (part, quantity, cost) and the labour charge; service cost = labour + parts. The machine pop-up lists the machine's parts and has **Record parts changed** for routine maintenance.
 - **Parts from stock (19 Dec):** the part list shows how many are in stock and fills in the cost from the stock price (editable). A part cannot be saved if stock is short; **Received now** records a part bought on the spot (quantity, price, shop) into Inventory, then it can be fitted.
 - **Handover:** **Count on arrival** (pieces received vs the bill, who checked) and **Record damaged pieces** (item, pieces, reason, checked by). Damaged pieces are not good pieces and cannot be dispatched.
+- **Start your shift (client's decision, 21 Dec 2026):** after signing in, the supervisor sees a clock screen with the date, their shift and a **Start** button. Nothing else opens until they press Start: that is their in time. **End shift** (top of the Dashboard, with a confirmation) is their out time. **Start again** after ending keeps the first in time. If they never press End, the out time becomes the end of the shift once overtime can no longer run (marked "auto").
+- **Own attendance:** a supervisor cannot mark or correct their own attendance ("Your own: the owner corrects it"). They still mark helpers and the other supervisor.
 - **Attendance (S-16, S-17):** tap **Attendance** on the Present card. Today and the last 7 days: mark helpers and supervisors present or absent, correct a forgotten sign-out. Each change shows who made it and keeps the earlier version. The Present card counts everyone.
 - The floor map, hours and sign-in follow the owner's Settings (shift timings, layout, who is on which machine, PINs). A machine with no tailor shows as an empty tile.
 - On earlier sample days, the sample breakdowns (T04, T15) now count as fixed after 40 minutes. Before, those two tailors lost the rest of every earlier day, so their Team history was too low.

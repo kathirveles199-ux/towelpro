@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import {
-  Play, Pause, Wrench, Flag, ClipboardPen, Scissors, Cylinder, Droplet, Check, Moon, ArrowLeftRight, X, AlertTriangle, CircleCheck,
+  Play, Pause, Wrench, Flag, ClipboardPen, Scissors, Cylinder, CircleDot, Droplet, Check, Moon, ArrowLeftRight, X, AlertTriangle, CircleCheck,
 } from 'lucide-react';
 import {
-  todaysTotals, earningsPaise, shiftHours, formatClock, formatRate, formatRupees, formatDuration,
-  dueSlots, runningSlot, slotLabel, formatTime, stitchLabel, maintToday } from './rules.js';
+  todaysTotals, earningsPaise, shiftHours, formatClock, formatRupees, formatDuration,
+  dueSlots, runningSlot, slotLabel, formatTime, maintToday } from './rules.js';
 import SlotTimeline from './SlotTimeline.jsx';
+import RateTable from '../shared/RateTable.jsx';
+import { threadUnit } from '../shared/stock.js';
+import { liveStore } from '../shared/settings.js';
 
 // Home (tailor mode). Sections, top to bottom:
 // 1. Production panel: hours to enter, the running hour with its timer, pause and repair, and today's hour timeline.
@@ -171,17 +174,19 @@ function MachineAlerts({ ctx, state, running, dispatch }) {
 // Thread, oil and needle logging, with today's count beside each (client's request, 20 Dec 2026).
 function Maintenance({ ctx, needleOpen, dispatch, shift }) {
   const { tr, lang } = ctx;
-  const today = maintToday(shift);
+  const unit = threadUnit(liveStore()); // needle thread: kg or metres, the admin's choice in Settings
+  const today = maintToday(shift, unit);
   const num = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 });
   const Today = ({ text }) => <small className="tm-maint-today">{tr('todayCount', { t: text })}</small>;
   const [thread, setThread] = useState('');
+  const [bobbin, setBobbin] = useState('');
   const [oil, setOil] = useState('');
   const [flash, setFlash] = useState('');
 
   function log(kind, value, reset) {
     const n = Number(value);
     if (!value || !(n > 0)) return;
-    dispatch({ type: 'LOG_MAINT', kind, amount: n });
+    dispatch({ type: 'LOG_MAINT', kind, amount: n, ...(kind === 'thread' ? { unit } : {}) });
     reset('');
     setFlash(kind);
     setTimeout(() => setFlash(''), 1600);
@@ -198,10 +203,17 @@ function Maintenance({ ctx, needleOpen, dispatch, shift }) {
         </button>
       </div>
       <div className="tm-maint-row">
-        <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> <span>{tr('threadChange')}<Today text={tr(today.thread.times === 1 ? 'kgOnce' : 'kgTimes', { kg: num(today.thread.amount), n: num(today.thread.times) })} /></span></label>
+        <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> <span>{tr('threadChange')}<Today text={tr(`${unit}${today.thread.times === 1 ? 'Once' : 'Times'}`, { [unit]: num(today.thread.amount), n: num(today.thread.times) })} /></span></label>
         <div className="tm-inline">
-          <input id="thread" inputMode="decimal" value={thread} onChange={(e) => setThread(e.target.value.replace(/[^\d.]/g, ''))} placeholder={tr('kg')} />
+          <input id="thread" inputMode="decimal" value={thread} onChange={(e) => setThread(e.target.value.replace(unit === 'm' ? /\D/g : /[^\d.]/g, ''))} placeholder={tr(unit === 'm' ? 'metres' : 'kg')} />
           <button className="tm-small-btn" onClick={() => log('thread', thread, setThread)}>{flash === 'thread' ? tr('logged') : tr('log')}</button>
+        </div>
+      </div>
+      <div className="tm-maint-row">
+        <label className="tm-maint-label" htmlFor="bobbin"><CircleDot size={18} aria-hidden="true" /> <span>{tr('bobbinChange')}<Today text={tr(today.bobbin.times === 1 ? 'kgOnce' : 'kgTimes', { kg: num(today.bobbin.amount), n: num(today.bobbin.times) })} /></span></label>
+        <div className="tm-inline">
+          <input id="bobbin" inputMode="decimal" value={bobbin} onChange={(e) => setBobbin(e.target.value.replace(/[^\d.]/g, ''))} placeholder={tr('kg')} />
+          <button className="tm-small-btn" onClick={() => log('bobbin', bobbin, setBobbin)}>{flash === 'bobbin' ? tr('logged') : tr('log')}</button>
         </div>
       </div>
       <div className="tm-maint-row">
@@ -230,16 +242,12 @@ export function Totals({ ctx, totals }) {
 }
 
 function Rates({ ctx, job, inline = false }) {
-  const { tr, lang } = ctx;
+  const { tr } = ctx;
   if (!job) return <p className="tm-note">{tr('noOrderYet')}</p>;
   return (
     <div className={inline ? 'tm-rates is-inline' : 'tm-rates'}>
       <h3 className={inline ? 'tm-sub' : 'tm-h'}>{tr('ratesTitle')}{ctx.multiOrder && <small className="tm-rates-bill"> · {tr('bill')} {job.billNo}</small>}</h3>
-      <ul>
-        {job.stitchRates.map((r) => (
-          <li key={r.stitch}><span>{stitchLabel(r.stitch, lang)}</span><b>{formatRate(r.ratePaise, lang)}</b></li>
-        ))}
-      </ul>
+      <RateTable ctx={ctx} job={job} caption={tr('ratesTitle')} />
     </div>
   );
 }

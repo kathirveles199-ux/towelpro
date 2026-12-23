@@ -50,3 +50,5 @@ The same steps, except:
 - **no dev-seed**: `npm run server:create-admin` asks the admin to type their own ID, name and PIN on the factory PC
 
 The full install checklist is in the backend plan.
+
+Cross-role checks with other AI models: see `docs/cross-model-testing.md`.

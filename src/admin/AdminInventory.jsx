@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { PackagePlus, AlertTriangle } from 'lucide-react';
+import { PackagePlus, PackageMinus, AlertTriangle, Droplet } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
-import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel } from '../shared/stock.js';
+import IssueForm, { stockName, BottleSheet, hasIssueItems, isOil } from '../supervisor/IssueForm.jsx';
+import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel, DOZEN } from '../shared/stock.js';
 import { formatRupees, formatTime } from '../tailor/rules.js';
 
 const FILTERS = ['all', 'low', 'consumable', 'part'];
@@ -9,16 +10,18 @@ const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 // Admin tab 5: stock in and out for consumables (thread, needles, oil) and machine parts.
-export default function AdminInventory({ ctx, store, save, overlay, floor, now, by }) {
+export default function AdminInventory({ ctx, store, save, overlay, floor, now, by, actions }) {
   const { tr, lang } = ctx;
   const [filter, setFilter] = useState('all');
   const [receive, setReceive] = useState(null); // item key or ''
+  const [bottle, setBottle] = useState(null); // oil bottle finished: item key or ''
   const [openKey, setOpenKey] = useState(null);
+  const [issue, setIssue] = useState(null); // item key or ''
   const rows = useMemo(() => stockSummary(store, overlay, floor, now),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store.stock, store.settings, overlay.partChanges, overlay.consumableAdds, overlay.consumableEdits, floor]);
+    [store.stock, store.settings, overlay.partChanges, overlay.consumableAdds, overlay.consumableEdits, overlay.stockOuts, overlay.stockIns, floor]);
   const money = (p) => formatRupees(p, lang);
-  const name = (r) => (r.kind === 'consumable' ? tr(r.key) : r.name);
+  const name = (r) => stockName(tr, r);
   const qty = (r, n) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(`u_${r.unit}`)}`;
   const shown = rows.filter((r) => filter === 'all' || (filter === 'low' ? r.low : r.kind === filter))
     .sort((a, b) => (b.low - a.low) || (b.tracked - a.tracked) || 0);
@@ -39,7 +42,9 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
           <div className="sv-chips" role="group" aria-label={tr('tab_inventory')}>
             {FILTERS.map((f) => <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{tr(`inv_f_${f}`)}</button>)}
           </div>
-          <button className="tp-primary ad-push" onClick={() => setReceive('')}><PackagePlus size={18} aria-hidden="true" /> {tr('inv_receive')}</button>
+          <button className="tp-outline ad-push" onClick={() => setBottle('')}><Droplet size={18} aria-hidden="true" /> {tr('bottleTitle')}</button>
+          {hasIssueItems() && <button className="tp-outline" onClick={() => setIssue('')}><PackageMinus size={18} aria-hidden="true" /> {tr('issueTitle')}</button>}
+          <button className="tp-primary" onClick={() => setReceive('')}><PackagePlus size={18} aria-hidden="true" /> {tr('inv_receive')}</button>
         </div>
       </section>
 
@@ -65,7 +70,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
                   <td className="num">{r.tracked ? qty(r, r.received) : '—'}</td>
                   <td className="num">{r.tracked ? qty(r, r.used) : '—'}</td>
                   <td className="num">{r.lastUnitPaise != null ? money(r.lastUnitPaise) : '—'}</td>
-                  <td><button className="tp-link" onClick={() => setReceive(r.key)} aria-label={`${tr('inv_receive')}: ${name(r)}`}>{tr('inv_in')}</button></td>
+                  <td><button className="tp-link" onClick={() => setReceive(r.key)} aria-label={`${tr('inv_receive')}: ${name(r)}`}>{tr('inv_in')}</button>{r.issue && <button className="tp-link ad-issue-link" onClick={() => (isOil(r.key) ? setBottle : setIssue)(r.key)} aria-label={`${tr(isOil(r.key) ? 'bottleShort' : 'issue')}: ${name(r)}`}>− {tr(isOil(r.key) ? 'bottleShort' : 'issue')}</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -74,6 +79,12 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
         <p className="tp-muted sv-small">{tr('inv_help')}</p>
       </section>
 
+      {bottle !== null && <BottleSheet ctx={ctx} overlay={overlay} floor={floor} now={now} item={bottle} actions={actions} onClose={() => setBottle(null)} />}
+      {issue !== null && (
+        <Sheet title={tr('issueTitle')} sub={tr('issueHelp')} onClose={() => setIssue(null)} closeLabel={tr('close')}>
+          <IssueForm ctx={ctx} overlay={overlay} floor={floor} now={now} item={issue} onIssue={actions.issueStock} onDone={() => setIssue(null)} />
+        </Sheet>
+      )}
       {receive !== null && (
         <ReceiveSheet ctx={ctx} store={store} now={now} initial={receive} name={name} onClose={() => setReceive(null)}
           onSave={(f) => { save(addReceipt(store, f, stockItems(store), now, by), tr('inv_received_toast', { q: f.qty, item: name(stockItems(store).find((x) => x.key === f.item)) })); setReceive(null); }} />
@@ -87,8 +98,8 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
                 <li key={i} className={m.t === 'in' ? 'is-in' : ''}>
                   <span className="sv-hist-when">{new Date(m.at).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' })} {formatTime(m.at)}</span>
                   {m.t === 'in'
-                    ? <span><b>+{qty(open, m.r.qty)}</b> · {money(m.r.unitPaise)} {tr('inv_each')}{m.r.supplier && ` · ${m.r.supplier}`}{m.r.billNo && ` · ${tr('bill')} ${m.r.billNo}`}{m.r.atMachine && ` · ${tr('inv_atMachine', { m: m.r.atMachine })}`} · {m.r.by}</span>
-                    : <span>−{qty(open, m.u.qty)} · {m.u.machine}{m.u.by && ` · ${m.u.by}`}</span>}
+                    ? <span><b>+{qty(open, m.r.qty)}</b> · {money(m.r.pricePaise ?? m.r.unitPaise)} {tr(m.r.priceBy ? 'si_dozen' : 'inv_each')}{m.r.supplier && ` · ${m.r.supplier}`}{m.r.billNo && ` · ${tr('bill')} ${m.r.billNo}`}{m.r.atMachine && ` · ${tr('inv_atMachine', { m: m.r.atMachine })}`} · {m.r.by}</span>
+                    : <span>−{qty(open, m.u.qty)} · {m.u.machine ?? tr('issueGeneral')}{m.u.by && ` · ${m.u.by}`}</span>}
                 </li>
               ))}
             </ul>
@@ -99,7 +110,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
   );
 }
 
-function MinInput({ ctx, row, onSave }) {
+export function MinInput({ ctx, row, onSave }) {
   const { tr } = ctx;
   const [v, setV] = useState(row.min == null ? '' : String(row.min));
   const changed = v !== (row.min == null ? '' : String(row.min));
@@ -138,8 +149,9 @@ function ReceiveSheet({ ctx, store, now, initial, name, onSave, onClose }) {
         <div className="ad-fields ad-fields2">
           <label>{tr('inv_qty')} {it && <small>({tr(`u_${it.unit}`)})</small>}
             <input inputMode="decimal" value={f.qty} onChange={(e) => set({ qty: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.qty} />{err('qty')}
+            {it?.priceBy > 1 && Number(f.qty) > 0 && <small className="tp-muted">{tr('inv_dozenHelp', { n: Math.round((Number(f.qty) / DOZEN) * 100) / 100 })}</small>}
           </label>
-          <label>{tr('inv_unitPrice')}
+          <label>{it?.priceBy > 1 ? tr('inv_priceDozen') : it ? tr('inv_pricePer', { u: tr(`u_${it.unit}`) }) : tr('inv_unitPrice')}
             <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.unitPrice} onChange={(e) => set({ unitPrice: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.unitPrice} /></span>{err('unitPrice')}
           </label>
           <label>{tr('inv_supplier')} <small>({tr('optional')})</small>

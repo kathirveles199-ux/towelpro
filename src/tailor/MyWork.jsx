@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CircleCheck, RotateCcw, Hourglass, ChevronRight, ClipboardPen } from 'lucide-react';
-import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel, formatRate, stitchLabel } from './rules.js';
+import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel } from './rules.js';
 import { tailorDays, lastMonthSummary } from '../supervisor/stage2.js';
 import { dayKey } from '../supervisor/floor.js';
+import RateTable from '../shared/RateTable.jsx';
 import { HourPopup } from './SlotTimeline.jsx';
 
 // "My work": what needs the tailor's attention first, then the job order, today's hours with
@@ -61,9 +62,7 @@ export default function MyWork({ ctx, state, now, job, active = [], jobs = [], o
           <ul className="tm-job-items">
             {job.items.map((it) => <li key={it.id}><b>{it.towelType}</b> {it.dimensions}<small>{it.colours.join(', ')}</small></li>)}
           </ul>
-          <ul className="tm-rate-pills">
-            {job.stitchRates.map((r) => <li key={r.stitch}>{stitchLabel(r.stitch, lang)} <b>{formatRate(r.ratePaise, lang)}</b></li>)}
-          </ul>
+          <RateTable ctx={ctx} job={job} caption={tr('ratesTitle')} />
         </>}
         {active.filter((j) => j.billNo !== job?.billNo).length > 0 && (
           <p className="tm-note tm-also">{tr('otherOrders')}: {active.filter((j) => j.billNo !== job?.billNo).map((j) => `${tr('bill')} ${j.billNo} · ${j.company}`).join('; ')}</p>

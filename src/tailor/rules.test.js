@@ -11,7 +11,7 @@ const at = (h, m = 0) => new Date(2026, 11, 15, h, m).getTime();
 const MIN = 60000;
 const run = (state, ...actions) => actions.reduce((s, a) => reducer(s, a), state);
 const start = (t) => reducer({ ...initialState, tailorId: 'T07' }, { type: 'START_SHIFT', now: t });
-const line = (itemId, stitch, qty, colour = 'White') => ({ itemId, stitch, colour, qty: String(qty), ratePaise: rateFor(job, stitch) });
+const line = (itemId, stitch, qty, colour = 'White') => ({ itemId, stitch, colour, qty: String(qty), ratePaise: rateFor(job, stitch, itemId) });
 
 describe('clock slots (T-05)', () => {
   it('a late start gets a short slot ending on the clock hour', () => {
@@ -108,8 +108,13 @@ describe('line validation (T-11, T-12): any towel, any stitch', () => {
     expect(validateLine({ itemId: 'i1', stitch: '1/2', colour: 'White', qty: '2.5' }, job)).toMatchObject({ qty: 'wholeNumber' });
     expect(validateLine({ itemId: 'i1', stitch: '1/2', colour: 'White', qty: '5000' }, job)).toMatchObject({ qty: 'tooMany' });
   });
-  it('maps stitch size to the job order rate: ¼ = 30p, ½ = 80p, ¾ = ₹1', () => {
-    expect([rateFor(job, '1/4'), rateFor(job, '1/2'), rateFor(job, '3/4')]).toEqual([30, 80, 100]);
+  it('each item has its own rate for each stitch size (22 Dec 2026); older orders keep one set', () => {
+    const of = (j, id) => ['1/4', '1/2', '3/4'].map((s) => rateFor(j, s, id));
+    expect(of(job, 'i1')).toEqual([30, 80, 100]);
+    expect(of(job, 'i3')).toEqual([20, 60, 80]);
+    const old = { stitchRates: [{ stitch: '1/2', ratePaise: 75 }], items: [{ id: 'x1', colours: ['White'] }] };
+    expect(rateFor(old, '1/2', 'x1')).toBe(75);
+    expect(validateLine({ itemId: 'x1', stitch: '1/4', colour: 'White', qty: '5' }, old)).toEqual({ stitch: 'chooseStitch' });
   });
 });
 
@@ -146,7 +151,7 @@ describe('entry, end of shift and earnings', () => {
     expect(earningsPaise(s.shift.slots)).toBe(0);
     s = reducer(s, { type: 'SUPERVISOR_REVIEW', now: at(10) });
     const [a, b] = s.shift.slots[0].lines;
-    expect(earningsPaise(s.shift.slots)).toBe(a.approved * 100 + b.approved * 30);
+    expect(earningsPaise(s.shift.slots)).toBe(a.approved * 100 + b.approved * 25);
     expect(todaysTotals(s.shift.slots)).toMatchObject({ stitched: 60, net: 60 - a.returned - b.returned });
   });
 });
@@ -195,7 +200,7 @@ describe('hour labels and daily maintenance counts (20 Dec 2026)', () => {
       { maint: [{ kind: 'thread', amount: 0.25 }, { kind: 'oil', amount: 1 }] },
       { maint: [{ kind: 'thread', amount: 0.5 }, { kind: 'needle', amount: 1 }, { kind: 'oil', amount: 2 }] },
     ] };
-    expect(maintToday(shift)).toEqual({ thread: { times: 2, amount: 0.75 }, oil: { times: 2, amount: 3 }, needle: { times: 1, amount: 1 } });
+    expect(maintToday(shift)).toEqual({ thread: { times: 2, amount: 0.75 }, bobbin: { times: 0, amount: 0 }, oil: { times: 2, amount: 3 }, needle: { times: 1, amount: 1 } });
     expect(maintToday(null).thread).toEqual({ times: 0, amount: 0 });
   });
 });

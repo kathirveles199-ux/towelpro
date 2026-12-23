@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { Wrench } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import PeriodPicker from '../shared/PeriodPicker.jsx';
+import { Wrench, Droplet } from 'lucide-react';
 import { machineTable } from '../supervisor/stage2.js';
 import { MachineSheet } from '../supervisor/Machines.jsx';
+import { BottleSheet } from '../supervisor/IssueForm.jsx';
 import { formatRupees } from '../tailor/rules.js';
-import { CONSUMABLES, receipts, partStock } from '../shared/stock.js';
+import { CONSUMABLES, OIL_BOTTLES, receipts, partStock, threadUnit } from '../shared/stock.js';
 
 const PERIODS = ['today', 'd7', 'd30'];
-const PRICE_LABEL = { thread: 'priceThread', needle: 'priceNeedle', oil: 'priceOil' };
+const PRICE_LABEL = { thread: 'priceThread', bobbin: 'priceBobbin', needle: 'priceNeedle', oil_half: 'priceOilHalf', oil_one: 'priceOilOne' };
 
 // A-06: the supervisor's machine table with every cost column. Material is costed at the prices paid
 // in Inventory (client's decision 19 Dec 2026: Inventory is the one price source; no separate price table).
@@ -14,13 +16,16 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
   const { tr, lang } = ctx;
   const [period, setPeriod] = useState('today');
   const [openM, setOpenM] = useState(null);
-  const rows = machineTable(floor, now, period, overlay, prices);
+  const [bottle, setBottle] = useState(false);
+  const rows = useMemo(() => machineTable(floor, now, period, overlay, prices),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [floor, period, store, overlay.consumableAdds, overlay.consumableEdits, overlay.partChanges, overlay.fixedAlerts, overlay.stockOuts, overlay.stockIns]);
   const money = (p) => formatRupees(p, lang);
   const cost = (r) => r.materialPaise + r.servicePaise;
   const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
   const open = rows.find((r) => r.machine === openM);
   const cols = [
-    ['thread', (r) => r.costByKind.thread], ['needle', (r) => r.costByKind.needle], ['oil', (r) => r.costByKind.oil],
+    ['thread', (r) => r.costByKind.thread], ['bobbin', (r) => r.costByKind.bobbin], ['needle', (r) => r.costByKind.needle], ['oil', (r) => r.costByKind.oil], ['otherCol', (r) => r.costByKind.other],
     ['material', (r) => r.materialPaise], ['partsCol', (r) => r.partsPaise], ['labourCol', (r) => r.labourPaise], ['costPerMachine', cost],
   ];
 
@@ -29,9 +34,7 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
       <section className="tp-section ad-machines">
         <div className="ad-sec-head">
           <h2>{tr('machineMgmt')}</h2>
-          <div className="sv-chips" role="group" aria-label={tr('history')}>
-            {PERIODS.map((p) => <button key={p} className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{tr(`p_${p}`)}</button>)}
-          </div>
+          <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />
         </div>
         <div className="ad-table-wrap">
           <table className="ad-table ad-mtable">
@@ -63,17 +66,19 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
             </tfoot>
           </table>
         </div>
+        <button type="button" className="tp-outline sv-bottle" onClick={() => setBottle(true)}><Droplet size={18} aria-hidden="true" /> {tr('bottleTitle')}</button>
         <p className="tp-muted sv-small">{tr('materialHelp')}</p>
       </section>
 
       <StockPrices ctx={ctx} store={store} overlay={overlay} now={now} />
 
+      {bottle && <BottleSheet ctx={ctx} overlay={overlay} floor={floor} now={now} actions={actions} onClose={() => setBottle(false)} />}
       {open && (
-        <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} onClose={() => setOpenM(null)}
+        <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} overlay={overlay} floor={floor} onClose={() => setOpenM(null)}
           stock={partStock(store, overlay, floor, now)}
           extra={(
             <dl className="sv-sum ad-split">
-              {['thread', 'needle', 'oil'].map((k) => <div key={k}><dt>{tr(k)}</dt><dd>{money(open.costByKind[k])}</dd></div>)}
+              {['thread', 'bobbin', 'needle', 'oil', 'other'].map((k) => <div key={k}><dt>{tr(k === 'other' ? 'otherCol' : k)}</dt><dd>{money(open.costByKind[k])}</dd></div>)}
             </dl>
           )} />
       )}
@@ -85,18 +90,19 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
 function StockPrices({ ctx, store, overlay, now }) {
   const { tr, lang } = ctx;
   const all = receipts(store, now, overlay);
+  const unit = threadUnit(store);
   const day = (t) => new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' });
   return (
     <section className="tp-section ad-prices">
       <h2>{tr('prices')}</h2>
       <ul className="ad-plog">
-        {CONSUMABLES.map((c) => {
-          const last = all.filter((r) => r.item === c.key).sort((a, b) => b.at - a.at)[0];
+        {[...CONSUMABLES, ...OIL_BOTTLES].map((c) => {
+          const last = all.filter((r) => r.item === c.key && (c.key !== 'thread' || (r.unit ?? 'kg') === unit)).sort((a, b) => b.at - a.at)[0];
           return (
             <li key={c.key}>
-              <span>{tr(PRICE_LABEL[c.key])}</span>
+              <span>{tr(PRICE_LABEL[c.key], { u: tr(`u_${unit}`) })}</span>
               <b>{last ? formatRupees(last.unitPaise, lang) : '—'}</b>
-              {last && <span className="sv-hist-when">{tr('receivedOn', { d: day(last.at), s: last.supplier || '—' })}</span>}
+              {last && <span className="sv-hist-when">{tr('priceFrom', { d: day(last.at), s: last.supplier || '—' })}</span>}
             </li>
           );
         })}

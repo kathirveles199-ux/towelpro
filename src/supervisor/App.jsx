@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck } from 'lucide-react';
+import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck, Flag, UserCheck } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
 import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
-import { signInCheck, liveStore } from '../shared/settings.js';
+import { signInCheck, liveStore, people } from '../shared/settings.js';
+import { staffShiftKey, staffShiftOf, startStaffShift, endStaffShift } from '../shared/staffShift.js';
+import StartScreen from './StartScreen.jsx';
+import Sheet from './Sheet.jsx';
 import { goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 
 import { attendanceDay } from '../shared/attendance.js';
-import { AttendanceSheet } from './Attendance.jsx';
+import AttendanceTab from './Register.jsx';
 import { useAdminData } from '../shared/adminData.js';
 import { stockPrices, partStock } from '../shared/stock.js';
 import { withStatus, jobsOnDay } from './stage2.js';
@@ -45,7 +48,7 @@ export default function App() {
   const [approveMode, setApproveMode] = useState(false);
   const [pickFor, setPickFor] = useState(null);
   const [fixFor, setFixFor] = useState(null);
-  const [attOpen, setAttOpen] = useState(false);
+  const [endAsk, setEndAsk] = useState(false);
   const [toast, setToast] = useState('');
   const ctx = useMemo(() => ({ lang: sv.lang, tr: (k, v) => t(sv.lang, k, v) }), [sv.lang]);
   // Job orders and which are active come from the admin and update live. Several orders can be
@@ -75,7 +78,7 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: sv.assignments ?? [] };
+  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: sv.assignments ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {}, stockOuts: sv.stockOuts ?? [] };
   // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
   const prices = stockPrices(liveStore(), overlay, now);
   const handover = sv.handover ?? emptyHandover();
@@ -85,9 +88,9 @@ export default function App() {
     [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, sv.assignments, tailorState, activeKey, admin.jobs]);
   const alerts = openAlerts(floor);
   // Everyone present today (tailors by sign-in, helpers and supervisors as marked).
-  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [] }),
+  const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {} }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [floor, sv.attendance]);
+    [floor, sv.attendance, sv.staffShifts, sv.register]);
   const peopleNow = { present: todayAtt.filter((r) => r.present).length, total: todayAtt.length };
 
   // New alerts make a sound: urgent repeating tone for a repair, single ping for a needle.
@@ -108,6 +111,20 @@ export default function App() {
 
   // One sign-in page for everyone (21 Dec 2026): without a session, go back to it.
   if (!sv.supervisorId) { goToSignIn(); return null; }
+
+  // The supervisor's own shift (21 Dec 2026): a clock screen with Start before work; End shift on the dashboard.
+  const me = people().find((p) => p.id === sv.supervisorId);
+  const shiftKey = staffShiftKey(now, me?.shiftId ?? 'D');
+  const own = staffShiftOf(sv.staffShifts, shiftKey, sv.supervisorId);
+  const working = !!own && !own.out;
+  const startShift = () => {
+    setSv((s) => ({ ...s, staffShifts: startStaffShift(s.staffShifts ?? {}, shiftKey, s.supervisorId, now) }));
+    play('saved'); setToast(tr('st_startedToast', { t: formatTime(now) }));
+  };
+  const endShift = () => {
+    setSv((s) => ({ ...s, staffShifts: endStaffShift(s.staffShifts ?? {}, shiftKey, s.supervisorId, now) }));
+    setEndAsk(false); play('saved'); setToast(tr('st_endedToast', { t: formatTime(now) }));
+  };
 
   const actions = floorActions({
     floor, now, by: sv.supervisorId, tr, toast: setToast,
@@ -140,21 +157,32 @@ export default function App() {
       </header>
 
       <main className="tp-main sv-main">
-        {tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setAttOpen(true) }} jobs={active} people={peopleNow} />}
-        {tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
-        {tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={prices} />}
-        {tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
-        {tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs} />}
+        {!working && <StartScreen ctx={ctx} now={now} name={me?.name ?? sv.supervisorId} shiftId={me?.shiftId ?? 'D'} own={own} onStart={startShift} />}
+        {working && tab === 'dashboard' && (
+          <div className="sv-shiftbar">
+            <span>{tr('st_started', { t: formatTime(own.in) })}</span>
+            <button className="tp-outline" onClick={() => setEndAsk(true)}><Flag size={16} aria-hidden="true" /> {tr('st_end')}</button>
+          </div>
+        )}
+        {working && tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setTab('attendance') }} jobs={active} people={peopleNow} />}
+        {working && tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
+        {working && tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={prices} />}
+        {working && tab === 'attendance' && <AttendanceTab ctx={ctx} now={now} floor={floor} tailorState={tailorState} overlay={overlay} jobsOn={jobsOn} actions={actions} selfId={sv.supervisorId} />}
+        {working && tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
+        {working && tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs} by={sv.supervisorId} />}
         <SoundPicker lang={sv.lang} />
         <p className="tp-muted sv-note">{tr('sampleNote')}</p>
       </main>
 
-      <nav className="tp-tabs" aria-label="Tabs">
+      {working && <nav className="tp-tabs" aria-label="Tabs">
         <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => setTab('dashboard')} aria-current={tab === 'dashboard'}>
           <LayoutDashboard size={22} aria-hidden="true" /> {tr('dashboard')}
         </button>
         <button className={tab === 'floor' ? 'on' : ''} onClick={() => setTab('floor')} aria-current={tab === 'floor'}>
           <Factory size={22} aria-hidden="true" /> {tr('floorShort')}
+        </button>
+        <button className={tab === 'attendance' ? 'on' : ''} onClick={() => setTab('attendance')} aria-current={tab === 'attendance'}>
+          <UserCheck size={22} aria-hidden="true" /> {tr('attTab')}
         </button>
         <button className={tab === 'machines' ? 'on' : ''} onClick={() => setTab('machines')} aria-current={tab === 'machines'}>
           <Cog size={22} aria-hidden="true" /> {tr('machinesTab')}
@@ -165,7 +193,17 @@ export default function App() {
         <button className={tab === 'handover' ? 'on' : ''} onClick={() => setTab('handover')} aria-current={tab === 'handover'}>
           <Truck size={22} aria-hidden="true" /> {tr('handoverTab')}
         </button>
-      </nav>
+      </nav>}
+
+      {endAsk && (
+        <Sheet title={tr('st_end')} onClose={() => setEndAsk(false)} closeLabel={tr('close')}>
+          <p className="ad-confirm">{tr('st_endConfirm', { t: formatTime(now) })}</p>
+          <div className="sv-sheet-actions">
+            <button className="tp-outline" onClick={() => setEndAsk(false)}>{tr('cancel')}</button>
+            <button className="tp-primary" onClick={endShift}>{tr('st_end')}</button>
+          </div>
+        </Sheet>
+      )}
 
       {openTailor && (
         <TailorSheet key={openTailor.id} ctx={ctx} tailor={openTailor} approveMode={approveMode} jobs={admin.jobs}
@@ -177,9 +215,6 @@ export default function App() {
       {pickTailor && (
         <MachinePicker ctx={ctx} tailor={pickTailor} floor={floor} brokenMachines={brokenMachines}
           onConfirm={(id, to) => { actions.changeMachine(id, to); setOpenId(null); }} onClose={() => setPickFor(null)} />
-      )}
-      {attOpen && (
-        <AttendanceSheet ctx={ctx} now={now} floor={floor} tailorState={tailorState} overlay={overlay} jobsOn={jobsOn} actions={actions} onClose={() => setAttOpen(false)} />
       )}
       {fixFor && (
         <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(liveStore(), overlay, floor, now)} onReceive={actions.receiveStock}

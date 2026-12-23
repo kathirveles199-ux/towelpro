@@ -1,6 +1,6 @@
 // Settings & Masters rules (A-15). Pure functions over the admin store; each change is logged (BR-13).
 import { DEFAULT_COLUMNS, DEFAULT_LISTS, LIST_KEYS, DEFAULT_SHIFT, DEFAULT_SHIFTS, people, roster, floorColumns, scheduleOn, shiftList, shiftHours, validatePersonExtras } from '../shared/settings.js';
-import { rupeesToPaise } from './rules.js';
+import { validatePay, payFields } from './rules.js';
 import { pinProblem } from '../shared/pin.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -103,7 +103,7 @@ export function validateUserEdit(p, form) {
   else if (form.name.trim().length > 40) e.name = 'tooLong';
   const phone = (form.phone ?? '').replace(/[\s-]/g, '').replace(/^\+?91/, '');
   if (phone && !/^[6-9]\d{9}$/.test(phone)) e.phone = 'phoneFormat';
-  if (p.role !== 'tailor') { const r = rupeesToPaise(form.salary, 200000); if (r.error) e.salary = r.error; }
+  { const bad = validatePay(p.role, form.salary); if (bad) e.salary = bad; }
   return { ...e, ...validatePersonExtras({ joinedOn: form.joinedOn ?? p.joinedOn ?? '', designation: form.designation, photo: form.photo }, form.today ?? '9999-12-31') };
 }
 const patchUser = (store, id, patch, entry) => withSettings(store, { users: { ...(S(store).users ?? {}), [id]: { ...(S(store).users?.[id] ?? {}), ...patch } } }, entry);
@@ -112,7 +112,7 @@ export function updateUser(store, id, form, now, by) {
   if (!p || Object.keys(validateUserEdit(p, form)).length) throw new Error('Invalid details');
   const phone = (form.phone ?? '').replace(/[\s-]/g, '').replace(/^\+?91/, '');
   return patchUser(store, id, {
-    name: form.name.trim(), phone: phone || null, ...(p.role !== 'tailor' ? { salaryPaise: rupeesToPaise(form.salary, 200000).paise } : {}),
+    name: form.name.trim(), phone: phone || null, ...payFields(p.role, form.salary),
     ...(form.joinedOn ? { joinedOn: form.joinedOn } : {}), ...(form.designation !== undefined ? { designation: form.designation.trim() } : {}),
     ...(form.photo !== undefined ? { photo: form.photo || null } : {}),
     ...(form.shiftId && shiftList(store).some((x) => x.id === form.shiftId) ? { shiftId: form.shiftId } : {}),

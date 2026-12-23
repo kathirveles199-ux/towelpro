@@ -1,16 +1,17 @@
 // The floor actions shared by supervisor and admin (the owner can do everything the supervisor can).
 // Each change is recorded with who made it: the supervisor's ID (S01) or the admin's (A01).
 import { approveBatch, fixAlert, changeMachine, emptyOverlay } from './floor.js';
-import { addConsumable, editConsumable, recordReady, recordDispatch, recordCount, recordDamage, emptyHandover } from './stage2.js';
+import { addConsumable, editConsumable, recordDispatch, recordCounting, recordDamage, emptyHandover } from './stage2.js';
 import { addPartChanges } from '../shared/parts.js';
-import { addStockIn, stockItems } from '../shared/stock.js';
+import { addStockIn, addIssue, stockItems, threadUnit } from '../shared/stock.js';
 import { assignOrder } from '../shared/orders.js';
 import { liveStore } from '../shared/settings.js';
 import { play } from '../shared/sounds.js';
 import { setAttendance } from '../shared/attendance.js';
+import { markRegister } from '../shared/register.js';
 
 // The parts of the supervisor record that are shared floor data (not one person's settings).
-export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance', 'partChanges', 'stockIns', 'assignments'];
+export const OVERLAY_KEYS = ['approvals', 'fixedAlerts', 'moves', 'consumableAdds', 'consumableEdits', 'handover', 'attendance', 'partChanges', 'stockIns', 'assignments', 'staffShifts', 'register', 'stockOuts'];
 export const pickOverlay = (s) => Object.fromEntries(OVERLAY_KEYS.filter((k) => s?.[k] !== undefined).map((k) => [k, s[k]]));
 
 // update(fn): fn gets the current floor record and returns the parts that change.
@@ -46,12 +47,29 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       toast(tr('assignedToast', { name: tailor.name, b: billNo }));
     },
     receiveStock: (form, machine = null) => {
-      update((s) => ({ stockIns: addStockIn(s, form, stockItems(liveStore()), now, by, machine).stockIns }));
+      update((s) => ({ stockIns: addStockIn(s, form, stockItems(liveStore()).map((i) => ({ ...i, priceBy: 1 })), now, by, machine).stockIns }));
       play('saved');
       toast(tr('receivedToast', { n: form.qty, p: form.name }));
     },
-    recordCount: (flow, entries, checkedBy) => {
-      update((s) => ({ handover: recordCount(s.handover ?? emptyHandover(), flow, entries, checkedBy, now, by) }));
+    // An oil bottle is finished: it leaves the stock now (owner, 23 Dec 2026).
+    finishBottle: (form) => {
+      update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
+      play('saved');
+      toast(tr('bottleToast', { n: form.qty, p: form.name }));
+    },
+    // The admin's own store items: issued to a machine, or for the floor in general.
+    issueStock: (form) => {
+      update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
+      play('saved');
+      toast(tr('issuedToast', { n: form.qty, p: form.name }));
+    },
+    // The supervisor's manual attendance: present or absent, seen on the floor.
+    markRegister: (key, row, present) => {
+      update((s) => ({ register: markRegister(s.register ?? {}, key, row.id, present, now, by) }));
+    },
+    // Arrival count and ready to dispatch in one step (22 Dec 2026).
+    recordCounting: (flow, form) => {
+      update((s) => ({ handover: recordCounting(s.handover ?? emptyHandover(), flow, form, now, by) }));
       play('saved');
       toast(tr('countSaved', { b: flow.job.billNo }));
     },
@@ -60,13 +78,8 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       play('saved');
       toast(tr('damageSaved', { n: form.pieces }));
     },
-    addConsumable: (machine, kind, amount) => update((s) => addConsumable(s, machine, kind, amount, now, by)),
+    addConsumable: (machine, kind, amount) => update((s) => addConsumable(s, machine, kind, amount, now, by, threadUnit(liveStore()))),
     editConsumable: (log, amount) => update((s) => editConsumable(s, log, amount, now, by)),
-    markReady: (flow, entries) => {
-      update((s) => ({ handover: recordReady(s.handover ?? emptyHandover(), flow, entries, now, by) }));
-      play('saved');
-      toast(tr('readyToast', { n: Object.values(entries).reduce((a, v) => a + (Number(v) || 0), 0) }));
-    },
     dispatch: (flow, form) => {
       update((s) => ({ handover: recordDispatch(s.handover ?? emptyHandover(), flow, form, now, by) }));
       play('approved');

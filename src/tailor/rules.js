@@ -82,17 +82,24 @@ export function runningSlot(shift) {
   return shift?.slots.find((s) => s.status === 'running') ?? null;
 }
 
-export function rateFor(job, stitch) {
-  return job.stitchRates.find((r) => r.stitch === stitch)?.ratePaise;
+// Tailor rates: each item of a job order has its own rate for each stitch size (owner's change, 22 Dec 2026).
+// Orders saved before that have one set of rates for the whole order (stitchRates): used when an item has none.
+export function itemRates(job, item) {
+  if (item?.rates) return STITCHES.filter((s) => item.rates[s] != null).map((s) => ({ stitch: s, ratePaise: item.rates[s] }));
+  return job?.stitchRates ?? [];
+}
+export function rateFor(job, stitch, itemId) {
+  const item = job.items.find((i) => i.id === itemId);
+  return itemRates(job, item).find((r) => r.stitch === stitch)?.ratePaise;
 }
 
 // Validate one production line before saving a slot (T-11, T-12).
-// Any towel item can be stitched with any of the job order's stitch sizes.
+// The stitch size must have a rate on the chosen item.
 export function validateLine(line, job) {
   const errors = {};
   const item = job.items.find((i) => i.id === line.itemId);
   if (!item) errors.itemId = 'chooseItem';
-  if (rateFor(job, line.stitch) == null) errors.stitch = 'chooseStitch';
+  if (rateFor(job, line.stitch, line.itemId) == null) errors.stitch = 'chooseStitch';
   if (item && !item.colours.includes(line.colour)) errors.colour = 'chooseColour';
   const qty = Number(line.qty);
   if (line.qty === '' || line.qty == null) errors.qty = 'enterQty';
@@ -176,14 +183,15 @@ export function hourRange(h) {
 }
 
 // A tailor's thread, oil and needle logs for the shift (today), summed per kind.
-export function maintToday(shift) {
-  const out = { thread: { times: 0, amount: 0 }, oil: { times: 0, amount: 0 }, needle: { times: 0, amount: 0 } };
+// `unit`: needle thread is counted in kg or metres (Settings); only entries in that unit are added up.
+export function maintToday(shift, unit = 'kg') {
+  const out = { thread: { times: 0, amount: 0 }, bobbin: { times: 0, amount: 0 }, oil: { times: 0, amount: 0 }, needle: { times: 0, amount: 0 } };
   for (const sl of shift?.slots ?? []) for (const m of sl.maint ?? []) {
-    if (!out[m.kind]) continue;
+    if (!out[m.kind] || (m.kind === 'thread' && (m.unit ?? 'kg') !== unit)) continue;
     out[m.kind].times += 1;
     out[m.kind].amount += Number(m.amount) || 0;
   }
-  out.thread.amount = Math.round(out.thread.amount * 100) / 100;
+  for (const k of ['thread', 'bobbin']) out[k].amount = Math.round(out[k].amount * 100) / 100;
   return out;
 }
 

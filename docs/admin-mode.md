@@ -38,7 +38,7 @@ All 10 tabs agreed in the requirements are in the menu. Stage 2 tabs are marked 
 |---|---|
 | List of all job orders with status: **Active** (being stitched; several can be active at once since 20 Dec), **Queued** (waiting), **Stitching done** (was active; packing and dispatch carry on), **Complete** (all dispatched). Filter by status | A-05, BR-06, BR-11 |
 | **Create job order**: bill number, company, date received, time received (optional), received by, deadline | A-03 |
-| **Rate per stitch size** (¼, ½, ¾ inch) on the order, in rupees with up to 2 decimals; used for every item in the order | A-04, BR-02, T-13 |
+| **Rate per stitch size** (¼, ½, ¾ inch) on each item, in rupees with up to 2 decimals | A-04, BR-02, T-13 |
 | One or more **items**: item name or number (optional), towel type, dimensions, colours (comma separated), quantity | A-04 |
 | Checks: bill number required, unique (whatever the letter case), letters, numbers, `/` and `-` only; deadline on or after the date received; rates above zero and at most ₹10 a piece; quantities whole numbers; at least one item. Every problem is shown next to its field and the cursor goes to the first one | A-03, A-04 |
 | A new order **waits in the queue** (client's choice). It can still be edited while queued; the bill number stays fixed | BR-06 |
@@ -184,6 +184,15 @@ Changes to shared files:
 - `src/supervisor/Floor.jsx` and `TailorSheet.jsx` gained a read-only switch, used only for earlier days in the admin's floor history.
 - The supervisor and tailor screens now take the job orders and prices from `src/shared/adminData.js` instead of fixed sample values.
 - `src/supervisor/floor.js`: earlier sample days now count their sample breakdowns as fixed (after 40 minutes; a needle change after 10). Before this, the two sample tailors with a breakdown (T04, T15) lost the rest of every earlier day, which under-counted their history in the supervisor's Team tab too.
+
+## Supervisors' Start, helpers' daily wage (client's decisions, 21 Dec 2026)
+- **Supervisors start and end their own shift.** After signing in they see a clock screen with **Start**; Start is their in time and **End shift** their out time, like tailors. Their attendance now comes from this, not from marking.
+- **Nobody corrects their own attendance.** Only the owner corrects a supervisor's record; a supervisor still marks helpers and the other supervisor. *This rule was proposed by the developer; tell us if the client wants supervisors to correct each other too, or not.*
+- **Helpers are paid a daily wage, attendance only.** Create employee and Settings → People ask helpers for a **Daily wage (₹)** (up to ₹5,000) and supervisors for a **Monthly salary (₹)**. The Employees card shows "₹500 / day" and **Earnings = present days × daily wage** (for example "₹2,000 for 4 days"). The supervisor or owner still marks helpers present.
+- **No payroll module in this release** (21 Dec 2026). The card's helper figure is only present days × daily wage, labelled "Overtime and payroll come later".
+- **Helpers are paid for overtime** (client's answer, 21 Dec 2026). The overtime hours are already recorded in Attendance (Overtime column, from the out time the supervisor or owner marks); paying them belongs to the later payroll module.
+- Half days and late arrival: to be decided after the first release. Today a present day counts as one full day.
+- Tested: 7 automatic tests (Start once, End, Start again; attendance in, out and overtime; automatic out time; own attendance refused, owner allowed; wage per role, a month's pay typed as a day's wage refused; earnings = days × wage). Walked through at 1366px, 390px (Tamil) and 320px: Start screen with no tabs, Start, End with confirmation, Start again; the supervisor's own row locked; the owner sees and can correct it; Pavithra's card shows ₹500 / day and ₹2,000 for 4 days.
 
 ## PINs and "Forgot PIN" (client's decisions, 21 Dec 2026)
 - **Everyone signs in with a 6-digit PIN**: owner, supervisor and tailors. PINs that are easy to guess (like 111111, 123456 or 654321) are refused.
@@ -357,11 +366,30 @@ The owner is taking more customers, so stitching is no longer one order at a tim
 3. Overtime is possible up to about a day from the shift's start, never into the same shift's next start.
 4. Hour labels show ranges with am/pm ("9–10 am"), not just "9 am".
 
+## Client decisions (22–23 Dec 2026, owner's list)
+1. **Tailor rates per item:** every item of a job order has its own rate for ¼, ½ and ¾ inch. Entries keep the rate they were saved with. Orders saved earlier keep their one set of rates. If two items share a towel type and size, the tailor picks the item.
+2. **Full cost of a piece** (Dashboard): tailor wages (approved) + helper wages (days present × daily wage) + supervisor salaries + materials + parts and labour + expenses, divided by approved pieces. Overtime pay is not included until payroll.
+3. **Expenses** (new tab): EB bill, rent, tea, fuel and other kinds from Settings → Lists. Each entry has the days it covers and is spread evenly over them. An entry is cancelled, never deleted. If a regular bill has not come yet, the screen says the cost is too low.
+4. **Monthly salaries** are spread evenly over the days of the month (confirmed 23 Dec). Helpers cost their daily wage for each day present.
+5. **Two threads:** needle thread counted in kg or metres (one or the other, never both: Settings → Stock items; confirmed 23 Dec); bobbin thread in kg. Changing the unit starts a separate balance; nothing is converted.
+6. **Oil** is stocked in ½ L and 1 L bottles. When a bottle is empty it is recorded with **Oil bottle finished** (supervisor: Machines; admin: Machines or Inventory), for a machine or for general use. Only then does it leave the stock and count as cost. Oil top-ups stay in the machine history and carry no price (confirmed 23 Dec).
+7. **Stock items** the owner adds: counted by number, weight or length; priced per piece or per dozen; with a low-stock level.
+8. **Custom dates** (up to 92 days) on Dashboard cost, Expenses, Machines, Employees and the supervisor's Machines and Team.
+9. **Attendance register:** the supervisor marks everyone present or absent. For helpers the mark is their attendance. For tailors and supervisors, Start still counts, and a mark that differs is flagged until the times are corrected. Nobody marks themselves: the admin marks supervisors.
+10. **Calendar** shows T (tailors), S (supervisors) and H (helpers) present; an amber dot = marks that do not match.
+11. **Counting in one step:** counted on arrival and ready for delivery, beside the approved pieces of each item.
+12. **Delivery** records who sent it (employee ID), the receiver's name and phone. **Order summary** downloads as a PDF with no rates or prices.
+13. **Calculator** (new tab, admin only): fills in approved pieces and costs for any dates, or the admin types everything. Prices come from the job orders (see 16) and can be changed for a trial; no net revenue until every row has a price. Shows cost per piece, net revenue or loss, pieces needed to cover all costs, and the price for a wanted share. It changes no records. Formulas: `src/admin/calc.js`.
+14. **Later (Android app):** blocking screenshots, performance of newcomers.
+15. **Tamil wording** from the client's words sheet: தைப்பவர் (tailor), ஷிப்ட் (shift), மணி நேரம் (hour), நிர்வாகி (admin), டெலிவரி (delivery), கூலி (tailor rate). `src/shared/words.test.js` stops the old words coming back.
+16. **Customer price per piece** for each stitch size (¼, ½, ¾ inch) of each item, without GST, optional, set or changed at any time (each change is logged). Only the admin sees it: supervisor and tailor screens never receive it and the order summary leaves it out. The bill does not say how many pieces are stitched at each size, so the order value is shown as the lowest and highest it can be.
+17. **Charged separately, not in this release:** the admin chooses the basis, per item or per stitch size, for the customer price and for the tailor's pay (client, 23 Dec).
+
 ## Client decisions (20 Dec 2026, parallel job orders)
 1. Several job orders can be active at the same time; no limit.
 2. The supervisor assigns each tailor to an order; the tailor can switch to another active order when entering pieces.
 3. One hour slot can mix orders; each line carries its order.
-4. Tailor rates stay per job order.
+4. Tailor rates stay per job order. (Replaced on 22 Dec: per item.)
 
 ## Client decisions (19 Dec 2026, Inventory and Machines)
 1. A part fitted to a machine is costed from the Inventory price; it can be changed if that purchase cost differently.

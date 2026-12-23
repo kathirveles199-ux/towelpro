@@ -5,7 +5,7 @@ import { rateFor } from '../tailor/rules.js';
 import { ACTIVE_JOB_ORDER as job } from '../tailor/sampleData.js';
 
 const at = (h, m = 0) => new Date(2026, 11, 15, h, m).getTime();
-const line = { itemId: 'i1', stitch: '1/2', colour: 'White', qty: '30', ratePaise: rateFor(job, '1/2') };
+const line = { itemId: 'i1', stitch: '1/2', colour: 'White', qty: '30', ratePaise: rateFor(job, '1/2', 'i1') };
 const step = (s, a) => { const n = reducer(s, a); return [n, tailorEventSounds(s, n)]; };
 
 describe('event sounds', () => {

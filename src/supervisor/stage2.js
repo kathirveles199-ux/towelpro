@@ -2,6 +2,8 @@
 // and Production Handover (S-13 to S-15). Pure functions: no React, no storage.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.2).
 import { partsFor } from '../shared/parts.js';
+import { periodRange } from '../shared/period.js';
+import { issuedIn } from '../shared/stock.js';
 import { ROSTER, pastSampleDay, tailorTotals, emptyOverlay, dayKey } from './floor.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
@@ -58,23 +60,30 @@ function sampleLogs(machine, dayStart, until) {
   if (r() < 0.45) add('thread', [0.25, 0.5][Math.floor(r() * 2)], 9 + Math.floor(r() * 8), Math.floor(r() * 60));
   if (r() < 0.35) add('needle', 1, 9 + Math.floor(r() * 8), Math.floor(r() * 60));
   if (r() < 0.3) add('oil', 1, 9 + Math.floor(r() * 8), Math.floor(r() * 60));
+  if (r() < 0.35) add('bobbin', [0.1, 0.2][Math.floor(r() * 2)], 9 + Math.floor(r() * 8), Math.floor(r() * 60));
   return logs;
 }
 
 // ---------- Period helpers ----------
 
-export const PERIODS = { today: 1, d7: 7, d15: 15, d30: 30 };
-export function periodStart(now, period) { return atHour(now, 0) - (PERIODS[period] - 1) * DAY_MS; }
+// Today, the last N days, or custom dates: src/shared/period.js.
 const daysAgo = (now, t) => Math.round((atHour(now, 0) - atHour(t, 0)) / DAY_MS);
 
 // ---------- Consumables (S-09, BR-12, BR-13) ----------
 
 // Rules for a quantity the supervisor enters or corrects.
-export function validateAmount(kind, value) {
+// Consumables logged at the machine. Needle thread is counted in kg or metres (the owner's choice in
+// Settings → Stock items); bobbin thread in kg (owner's change, 22 Dec 2026).
+export const LOG_KINDS = ['thread', 'bobbin', 'needle', 'oil'];
+export const isWeighed = (kind, unit = 'kg') => kind === 'bobbin' || (kind === 'thread' && unit === 'kg');
+export function validateAmount(kind, value, unit = 'kg') {
   if (value === '' || value == null) return 'enterAmount';
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return 'positiveAmount';
-  if (kind === 'thread') {
+  if (kind === 'thread' && unit === 'm') {
+    if (!Number.isInteger(n)) return 'wholeNumber';
+    if (n > 50000) return 'tooManyMetres';
+  } else if (isWeighed(kind, unit)) {
     if (n > 5) return 'tooMuchThread';
     if (Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return 'twoDecimals';
   } else {
@@ -87,32 +96,32 @@ export function validateAmount(kind, value) {
 // Every consumable log for one machine in the period: sample tailors' logs, the live tailor's logs,
 // the supervisor's own entries, with the supervisor's corrections applied (each correction keeps who/when/was).
 export function consumableLogs(machine, now, period, overlay = emptyOverlay(), floor = []) {
-  const from = periodStart(now, period);
+  const { from, to, days } = periodRange(now, period);
   const logs = [];
-  for (let d = from; d <= now; d += DAY_MS) logs.push(...sampleLogs(machine, atHour(d, 0), now));
+  for (const d of days) logs.push(...sampleLogs(machine, d, now));
   // The live tailor's own logs (tailor mode), on whatever machine they were on at the time.
   for (const t of floor.filter((x) => x.live)) {
     for (const s of t.slots) for (const m of s.maint ?? []) {
-      if (m.at >= from && machineAt(t.id, t.homeMachine ?? t.machine, todaysMoves(overlay.moves, now), m.at) === machine) {
-        logs.push({ id: m.id, machine, kind: m.kind, amount: m.amount, at: m.at, by: t.id, source: 'tailor' });
+      if (m.at >= from && m.at <= to && machineAt(t.id, t.homeMachine ?? t.machine, todaysMoves(overlay.moves, now), m.at) === machine) {
+        logs.push({ id: m.id, machine, kind: m.kind, amount: m.amount, ...(m.unit ? { unit: m.unit } : {}), at: m.at, by: t.id, source: 'tailor' });
       }
     }
   }
-  for (const a of overlay.consumableAdds ?? []) if (a.machine === machine && a.at >= from && a.at <= now) logs.push({ ...a, source: 'supervisor' });
+  for (const a of overlay.consumableAdds ?? []) if (a.machine === machine && a.at >= from && a.at <= to) logs.push({ ...a, source: 'supervisor' });
   return logs.map((l) => {
     const e = overlay.consumableEdits?.[l.id];
     return e ? { ...l, amount: e.amount, edited: { at: e.at, by: e.by, was: e.was } } : l;
   }).sort((a, b) => b.at - a.at);
 }
 
-export function addConsumable(overlay, machine, kind, amount, now, by) {
-  if (validateAmount(kind, amount)) throw new Error('Invalid amount');
-  const entry = { id: `CS-${machine}-${now}-${kind}`, machine, kind, amount: Number(amount), at: now, by };
+export function addConsumable(overlay, machine, kind, amount, now, by, unit = 'kg') {
+  if (validateAmount(kind, amount, unit)) throw new Error('Invalid amount');
+  const entry = { id: `CS-${machine}-${now}-${kind}`, machine, kind, amount: Number(amount), ...(kind === 'thread' ? { unit } : {}), at: now, by };
   return { ...overlay, consumableAdds: [...(overlay.consumableAdds ?? []), entry] };
 }
 
 export function editConsumable(overlay, log, amount, now, by) {
-  if (validateAmount(log.kind, amount)) throw new Error('Invalid amount');
+  if (validateAmount(log.kind, amount, log.unit)) throw new Error('Invalid amount');
   if (Number(amount) === log.amount) return overlay;
   const first = overlay.consumableEdits?.[log.id]?.was ?? log.amount; // keep the original tailor figure
   return { ...overlay, consumableEdits: { ...(overlay.consumableEdits ?? {}), [log.id]: { amount: Number(amount), at: now, by, was: first } } };
@@ -121,7 +130,7 @@ export function editConsumable(overlay, log, amount, now, by) {
 // prices: a price list, or a function giving the prices in force at a time (admin's price history).
 export function materialPaise(logs, prices = SAMPLE_PRICES) {
   const at = typeof prices === 'function' ? prices : () => prices;
-  return Math.round(logs.reduce((a, l) => a + l.amount * (at(l.at)[l.kind] ?? 0), 0));
+  return Math.round(logs.reduce((a, l) => a + l.amount * (at(l.at)[l.unit === 'm' ? `${l.kind}@m` : l.kind] ?? 0), 0));
 }
 
 // ---------- Repairs and service cost (BR-05, S-10) ----------
@@ -138,7 +147,7 @@ export function parseCost(value) {
 
 // Repairs on one machine in the period: earlier ones (sample) and today's alerts, with downtime and cost.
 export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()) {
-  const from = periodStart(now, period);
+  const { from, to } = periodRange(now, period);
   const past = PAST_REPAIRS.filter((r) => r.machine === machine).map((r) => {
     const at = atHour(now, 0) - r.daysAgo * DAY_MS + (r.from[0] * 60 + r.from[1]) * 60000;
     return { id: `PR-${machine}-${r.daysAgo}`, at, fixedAt: at + r.mins * 60000, costPaise: r.costPaise, labourPaise: r.costPaise, note: r.note, status: 'closed' };
@@ -147,16 +156,20 @@ export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()
     const f = overlay.fixedAlerts?.[a.id];
     return { id: a.id, at: a.at, fixedAt: f?.at ?? null, costPaise: f?.costPaise ?? 0, labourPaise: f?.labourPaise ?? null, note: f?.note ?? '', status: f ? 'closed' : 'open' };
   });
-  return [...past, ...today].filter((r) => r.at >= from && r.at <= now)
+  return [...past, ...today].filter((r) => r.at >= from && r.at <= to)
     .map((r) => ({ ...r, downtimeMs: (r.fixedAt ?? now) - r.at })).sort((a, b) => b.at - a.at);
 }
 
 // One line per machine for the Machine Management table (S-08). The supervisor sees material and
 // service cost; the split into thread and needle cost is for the admin only.
 export function machineTable(floor, now, period, overlay = emptyOverlay(), prices = SAMPLE_PRICES) {
+  const issues = issuedIn(overlay, periodRange(now, period));
   return [...floor].sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
     const logs = consumableLogs(t.machine, now, period, overlay, floor);
     const repairs = repairsFor(t.machine, now, period, floor, overlay);
+    // Store items issued to this machine (oil bottles and the owner's own items), at the price when issued.
+    const issued = issues.filter((o) => o.machine === t.machine);
+    const issuedPaise = (oil) => issued.filter((o) => o.item.startsWith('oil_') === oil).reduce((a, o) => a + o.costPaise, 0);
     // Service = labour + every part fitted (at repair or as maintenance). A repair's cost already holds the
     // parts fitted during it, so its labour is kept apart (or worked out) and parts are counted once.
     const parts = partsFor(t.machine, now, period, overlay);
@@ -165,14 +178,18 @@ export function machineTable(floor, now, period, overlay = emptyOverlay(), price
     const labourPaise = repairs.reduce((a, r) => a + (r.labourPaise ?? Math.max(0, r.costPaise - repairParts(r.id))), 0);
     return {
       machine: t.machine, status: t.status, tailorId: t.id, tailorName: t.name,
-      logs, repairs,
-      materialPaise: materialPaise(logs, prices),
+      logs, repairs, issued,
+      materialPaise: materialPaise(logs, prices) + issuedPaise(true) + issuedPaise(false),
       // Admin only (A-06): the split by consumable.
-      costByKind: Object.fromEntries(['thread', 'needle', 'oil'].map((k) => [k, materialPaise(logs.filter((l) => l.kind === k), prices)])),
+      costByKind: {
+        ...Object.fromEntries(LOG_KINDS.map((k) => [k, materialPaise(logs.filter((l) => l.kind === k), prices) + (k === 'oil' ? issuedPaise(true) : 0)])),
+        other: issuedPaise(false),
+      },
       parts, partsPaise, labourPaise,
       servicePaise: labourPaise + partsPaise,
       downtimeMs: repairs.reduce((a, r) => a + r.downtimeMs, 0),
-      qty: ['thread', 'needle', 'oil'].reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k).reduce((a, l) => a + l.amount, 0) }), {}),
+      qty: LOG_KINDS.reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k && l.unit !== 'm').reduce((a, l) => a + l.amount, 0) }),
+        { threadM: logs.filter((l) => l.kind === 'thread' && l.unit === 'm').reduce((a, l) => a + l.amount, 0) }),
     };
   });
 }
@@ -184,13 +201,13 @@ const workingMs = (t) => t.slots.filter((s) => s.closedAt).reduce((a, s) => a + 
 // Each tailor's production and approval history for the filters, most approved pieces first.
 // Today comes from the live floor; earlier days are full sample days.
 export function teamHistory(floor, now, { period = 'd7', billNo = '', company = '' } = {}, jobs = JOB_ORDERS) {
-  const days = PERIODS[period] ?? 7;
+  const range = periodRange(now, period);
   const jobOf = (b) => jobs.find((j) => j.billNo === b);
   // Orders run in parallel, so the filters apply to each entry line, not to the whole day.
   const okLine = (l) => { const b = lineBill(l, jobs); return (!billNo || b === billNo) && (!company || jobOf(b)?.company === company); };
   const rows = floor.map((t) => {
     const perDay = [];
-    for (let n = 0; n < days; n++) {
+    for (let n = range.endAgo; n <= range.startAgo; n++) {
       const whole = n === 0 ? t : pastSampleDay(ROSTER.find((r) => r.id === t.id) ?? t, atHour(now, 0) - n * DAY_MS, jobsOnDay(n, jobs));
       if (!whole.present) continue;
       const day = { ...whole, slots: whole.slots.map((sl) => ({ ...sl, lines: sl.lines.filter(okLine) })) };
@@ -325,9 +342,13 @@ function checkQty(entries, items, limitKey) {
 export function validateReady(entries, flow) { return checkQty(entries, flow.items, 'canMarkReady'); }
 
 // S-15: a dispatch (partial allowed) with the date and who received it.
-export function validateDispatch({ date, receivedBy, items }, flow, now) {
+// Since 22 Dec 2026 (owner): also who sent it (employee ID) and the receiver's phone number.
+export const cleanPhone = (s) => String(s ?? '').replace(/[\s-]/g, '').replace(/^\+?91(?=\d{10}$)/, '');
+export function validateDispatch({ date, sentBy, receivedBy, phone, items }, flow, now) {
   const errors = checkQty(items, flow.items, 'canDispatch');
   if (!receivedBy || !receivedBy.trim()) errors.receivedBy = 'enterReceivedBy';
+  if (!sentBy) errors.sentBy = 'enterSentBy';
+  if (!/^[6-9]\d{9}$/.test(cleanPhone(phone))) errors.phone = 'enterPhone';
   if (!date) errors.date = 'enterDate';
   else if (new Date(`${date}T00:00`).getTime() > atHour(now, 0)) errors.date = 'futureDate';
   return errors;
@@ -343,7 +364,7 @@ export function recordReady(handover, flow, entries, now, by) {
 
 export function recordDispatch(handover, flow, form, now, by) {
   if (Object.keys(validateDispatch(form, flow, now)).length) throw new Error('Invalid dispatch');
-  const rec = { id: `DS-${flow.job.billNo}-${now}`, billNo: flow.job.billNo, at: now, date: form.date, by, receivedBy: form.receivedBy.trim(), items: clean(form.items) };
+  const rec = { id: `DS-${flow.job.billNo}-${now}`, billNo: flow.job.billNo, at: now, date: form.date, by, sentBy: form.sentBy, receivedBy: form.receivedBy.trim(), phone: cleanPhone(form.phone), items: clean(form.items) };
   return { ...handover, dispatches: [...handover.dispatches, rec] };
 }
 
@@ -373,6 +394,32 @@ export function recordCount(handover, flow, entries, checkedBy, now, by) {
     cur[id] = { counted: Number(v), checkedBy: checkedBy.trim(), at: now, by, ...(cur[id] ? { was: { counted: cur[id].counted, at: cur[id].at, by: cur[id].by } } : {}) };
   }
   return { ...handover, counts: { ...(handover.counts ?? {}), [bill]: cur } };
+}
+
+// One step for counting (owner's change, 22 Dec 2026): pieces counted on arrival and pieces ready to dispatch,
+// item by item, beside the approved pieces. Either column can be left empty.
+const hasAny = (o) => Object.values(o ?? {}).some((v) => v !== '' && v != null && Number(v) !== 0);
+export function validateCounting({ counts = {}, ready = {}, checkedBy }, flow) {
+  const e = { counts: {}, ready: {} };
+  const anyCount = Object.values(counts).some((v) => v !== '' && v != null);
+  if (anyCount) { const { checkedBy: who, _: none, ...items } = validateCount(counts, flow, checkedBy || 'x'); e.counts = items; }
+  if (hasAny(ready)) { const { _: none, ...items } = validateReady(ready, flow); e.ready = items; }
+  if (!checkedBy?.trim()) e.checkedBy = 'enterCheckedBy';
+  if (!anyCount && !hasAny(ready)) e._ = 'enterSomePieces';
+  return e;
+}
+export const countingOk = (e) => !e._ && !e.checkedBy && !Object.keys(e.counts).length && !Object.keys(e.ready).length;
+export function recordCounting(handover, flow, f, now, by) {
+  if (!countingOk(validateCounting(f, flow))) throw new Error('Invalid count');
+  let next = handover;
+  // Only items whose count changed are recorded again.
+  const counts = Object.fromEntries(Object.entries(f.counts ?? {}).filter(([id, v]) => v !== '' && v != null && Number(v) !== flow.items.find((i) => i.id === id)?.count?.counted));
+  if (Object.keys(counts).length) next = recordCount(next, flow, counts, f.checkedBy, now, by);
+  if (hasAny(f.ready)) {
+    next = recordReady(next, flow, f.ready, now, by);
+    next = { ...next, ready: next.ready.map((r, i, a) => (i === a.length - 1 ? { ...r, checkedBy: f.checkedBy.trim() } : r)) };
+  }
+  return next;
 }
 
 export const DAMAGE_REASONS = ['cloth', 'stitching', 'cutting', 'other'];

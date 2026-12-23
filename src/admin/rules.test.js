@@ -8,10 +8,10 @@ import { buildFloor, emptyOverlay, ROSTER } from '../supervisor/floor.js';
 import { adminData } from '../shared/adminData.js';
 
 const NOW = new Date('2026-12-18T15:30:00').getTime();
+const RATES = { '1/4': '0.30', '1/2': '0.85', '3/4': '1.10' };
 const goodJob = () => ({
   ...blankJob('2026-12-18'), billNo: '2501', company: 'Sample Mills', receivedTime: '10:00', receivedBy: 'Owner', deadline: '2026-12-30',
-  rates: { '1/4': '0.30', '1/2': '0.85', '3/4': '1.10' },
-  items: [{ name: 'Bath towel', towelType: 'Terry', dimensions: '70 x 140 cm', colours: 'White, Navy', quantity: '4000' }],
+  items: [{ rates: RATES, name: 'Bath towel', towelType: 'Terry', dimensions: '70 x 140 cm', colours: 'White, Navy', quantity: '4000' }],
 });
 
 describe('money', () => {
@@ -32,14 +32,14 @@ describe('job orders', () => {
     expect(validateJobOrder(goodJob(), store.jobOrders)).toEqual({});
   });
   it('lists every missing or wrong field', () => {
-    const d = { ...goodJob(), billNo: '2481', deadline: '2026-12-01', rates: { '1/4': '', '1/2': '20', '3/4': '1' },
-      items: [{ name: '', towelType: '', dimensions: '', colours: ' , ', quantity: '12.5' }] };
+    const d = { ...goodJob(), billNo: '2481', deadline: '2026-12-01',
+      items: [{ rates: { '1/4': '', '1/2': '20', '3/4': '1' }, name: '', towelType: '', dimensions: '', colours: ' , ', quantity: '12.5' }] };
     const e = validateJobOrder(d, store.jobOrders);
     expect(e.billNo).toBe('billTaken');
     expect(e.deadline).toBe('deadlineBeforeReceived');
-    expect(e['rate.1/4']).toBe('required');
-    expect(e['rate.1/2']).toBe('rateTooHigh');
-    expect(e['rate.3/4']).toBeUndefined();
+    expect(e['items.0.rate.1/4']).toBe('required');
+    expect(e['items.0.rate.1/2']).toBe('rateTooHigh');
+    expect(e['items.0.rate.3/4']).toBeUndefined();
     expect(e['items.0.towelType']).toBe('required');
     expect(e['items.0.colours']).toBe('required');
     expect(e['items.0.quantity']).toBe('wholeNumber');
@@ -55,7 +55,7 @@ describe('job orders', () => {
     const j = s.jobOrders.at(-1);
     expect(s.activeBills).toEqual(['2481', '2490']);
     expect(jobStatus(j, s.activeBills)).toBe('queued');
-    expect(j.stitchRates).toEqual([{ stitch: '1/4', ratePaise: 30 }, { stitch: '1/2', ratePaise: 85 }, { stitch: '3/4', ratePaise: 110 }]);
+    expect(j.items[0].rates).toEqual({ '1/4': 30, '1/2': 85, '3/4': 110 });
     expect(j.items[0]).toMatchObject({ id: '2501-1', colours: ['White', 'Navy'], quantity: 4000 });
     expect(s.log.at(-1)).toMatchObject({ action: 'createJob', by: 'A01' });
     expect(() => createJobOrder(store, { ...goodJob(), company: '' }, NOW, 'A01')).toThrow();
@@ -145,9 +145,9 @@ describe('employee card and costs', () => {
     const c = employeeCard({ id: 'T21', name: 'Priya', role: 'tailor' }, floor, NOW, 'd7');
     expect(c).toMatchObject({ presentDays: 0, submitted: 0, earningsPaise: 0 });
   });
-  it('cost per piece = wages + materials + service, divided by approved pieces', () => {
+  it('cost per piece = wages, salaries, materials, service and expenses, divided by approved pieces', () => {
     const c = costSummary(floor, NOW, emptyOverlay(), emptyStore().prices);
-    expect(c.totalPaise).toBe(c.wagesPaise + c.materialPaise + c.servicePaise);
+    expect(c.totalPaise).toBe(c.wagesPaise + c.helperPaise + c.salaryPaise + c.materialPaise + c.servicePaise + c.expensePaise);
     expect(c.perPiecePaise).toBe(Math.round(c.totalPaise / c.approved));
     const dearer = costSummary(floor, NOW, emptyOverlay(), { thread: 64000, needle: 1600, oil: 3000 });
     expect(dearer.materialPaise).toBeGreaterThan(c.materialPaise);
@@ -161,11 +161,11 @@ describe('editing a queued job order', () => {
     const queued = s0.jobOrders.find((j) => j.billNo === '2493');
     const draft = jobToDraft(queued);
     expect(validateJobOrder(draft, s0.jobOrders.filter((j) => j.billNo !== '2493'))).toEqual({});
-    const s = updateQueuedJob(s0, '2493', { ...draft, deadline: '2027-01-15', items: [...draft.items, { name: 'Hand towel', towelType: 'Terry', dimensions: '40 x 60 cm', colours: 'Grey', quantity: '900' }] }, NOW, 'A01');
+    const s = updateQueuedJob(s0, '2493', { ...draft, deadline: '2027-01-15', items: [...draft.items, { rates: RATES, name: 'Hand towel', towelType: 'Terry', dimensions: '40 x 60 cm', colours: 'Grey', quantity: '900' }] }, NOW, 'A01');
     const j = s.jobOrders.find((x) => x.billNo === '2493');
     expect(j.deadline).toBe('2027-01-15');
     expect(j.items).toHaveLength(draft.items.length + 1);
-    expect(j.stitchRates.map((r) => r.ratePaise)).toEqual(queued.stitchRates.map((r) => r.ratePaise));
+    expect(j.items.slice(0, 2).map((i) => i.rates)).toEqual(queued.items.map((i) => i.rates));
     expect(s.jobOrders).toHaveLength(s0.jobOrders.length);
     expect(() => updateQueuedJob(s0, '2481', jobToDraft(s0.jobOrders[0]), NOW, 'A01')).toThrow();
   });
@@ -202,7 +202,7 @@ describe('made active by mistake (move back, cancel, restore)', () => {
   });
   it('a moved-back order keeps its item ids when edited, and its items cannot be removed', async () => {
     const { moveBackToQueue, updateQueuedJob, jobToDraft } = await import('./rules.js');
-    const two = { ...goodJob(), items: [...goodJob().items, { name: 'Hand', towelType: 'Terry', dimensions: '40 x 60 cm', colours: 'Grey', quantity: '900' }] };
+    const two = { ...goodJob(), items: [...goodJob().items, { rates: RATES, name: 'Hand', towelType: 'Terry', dimensions: '40 x 60 cm', colours: 'Grey', quantity: '900' }] };
     const s = moveBackToQueue(makeActive(createJobOrder(emptyStore(), two, NOW, 'A01'), '2501', NOW, 'A01'), '2501', NOW + 1, 'A01');
     const d = jobToDraft(s.jobOrders.find((j) => j.billNo === '2501'));
     expect(() => updateQueuedJob(s, '2501', { ...d, items: d.items.slice(1) }, NOW, 'A01')).toThrow();

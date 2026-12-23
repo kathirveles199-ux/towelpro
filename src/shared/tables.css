@@ -39,3 +39,27 @@
 .ad-colours button.on { background: var(--tp-blue); border-color: var(--tp-blue); color: #fff; }
 .ad-colours[aria-invalid="true"] button:not(.on) { border-color: var(--bad); }
 .ad-colours .tp-error { flex-basis: 100%; }
+
+/* Tailor rates: items down, stitch sizes across (22 Dec 2026) */
+.tp-rt-wrap { overflow-x: auto; }
+.tp-rt { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: lining-nums tabular-nums; }
+.tp-rt th, .tp-rt td { padding: 7px 6px; border-top: 1px solid var(--wash); text-align: right; white-space: nowrap; }
+.tp-rt th:first-child { text-align: left; padding-left: 0; white-space: normal; }
+.tp-rt thead th { border-top: 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+.tp-rt tbody th { font-weight: 600; }
+.tp-rt tbody td { font-weight: 700; }
+.tp-rt th small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+
+/* Periods with custom dates */
+.tp-period { display: grid; gap: 8px; min-width: 0; }
+.tp-range { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.tp-range label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; flex: 1 1 130px; max-width: 200px; }
+.tp-range input { min-height: 44px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); font-size: 16px; width: 100%; min-width: 0; }
+.tp-range input[aria-invalid="true"] { border-color: var(--bad); }
+.tp-range .tp-error { flex-basis: 100%; margin: 0; }
+.tp-rt thead th { white-space: normal; line-height: 1.2; }
+.tp-rt-wrap { min-width: 0; max-width: 100%; }
+@media (max-width: 400px) { .tp-rt { font-size: 13px; } .tp-rt th, .tp-rt td { padding: 6px 4px; } .tp-rt td { white-space: normal; } .tp-rt thead th { font-size: 12px; } }
+
+/* Hidden labels inside a wide table stay inside its scroll area, so the page itself never gets wider. */
+.ad-table-wrap, .sv-scroll, .tp-rt-wrap { position: relative; }
