@@ -10,9 +10,11 @@ import { downloadSummary } from '../shared/orderSummary.js';
 // ready to dispatch → dispatched. The supervisor marks packed pieces ready, and records dispatches.
 export default function Handover({ ctx, floor, now, handover, actions, jobs = JOB_ORDERS, by = null }) {
   const { tr, lang } = ctx;
-  const [billNo, setBillNo] = useState((jobs.find((j) => j.active) ?? jobs[0]).billNo);
+  const [billNo, setBillNo] = useState((jobs.find((j) => j.active) ?? jobs[0])?.billNo);
   const [sheet, setSheet] = useState(null); // 'counting' | 'dispatch' | 'damage'
   const job = jobs.find((j) => j.billNo === billNo) ?? jobs[0];
+  // A new factory has no job orders yet: say so instead of failing.
+  if (!job) return <section className="tp-section"><h2>{ctx.tr('handover')}</h2><p className="tp-muted">{ctx.tr('noJobsYet')}</p></section>;
   const flow = handoverFlow(job, floor, now, handover);
   const loc = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const fmt = (n) => n.toLocaleString(loc);

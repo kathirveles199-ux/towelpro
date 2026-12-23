@@ -76,7 +76,8 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [],
           {columns().flat().filter((m) => !floor.some((x) => x.machine === m)).map((m) => (
             <li key={m} style={placeStyle(m)}><span className="sv-mc is-empty" aria-label={`${m}: ${tr('noTailor')}`}><b>{m.replace('M', '')}</b><small>{tr('noTailor')}</small></span></li>
           ))}
-          {[...floor].sort((a, b) => a.machine.localeCompare(b.machine)).map((x) => {
+          {/* A tailor without a machine yet (Settings → Floor) has no place on the map. */}
+          {floor.filter((x) => x.machine).sort((a, b) => a.machine.localeCompare(b.machine)).map((x) => {
             const tot = tailorTotals(x);
             return (
               <li key={x.id} style={placeStyle(x.machine)}>

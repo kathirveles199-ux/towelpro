@@ -18,7 +18,7 @@ export default function MachinePicker({ ctx, tailor, floor, brokenMachines, onCo
   }, [onClose]);
   useEffect(() => { if (target) confirmRef.current?.focus(); }, [target]);
 
-  const machines = [...floor].sort((a, b) => a.machine.localeCompare(b.machine));
+  const machines = floor.filter((x) => x.machine).sort((a, b) => a.machine.localeCompare(b.machine));
   return (
     <div className="tp-sheet-backdrop sv-over" role="presentation">
       <div className="tp-sheet sv-sheet" role="dialog" aria-modal="true" aria-labelledby="mp-title">

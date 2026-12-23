@@ -175,7 +175,8 @@ export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()
 // service cost; the split into thread and needle cost is for the admin only.
 export function machineTable(floor, now, period, overlay = emptyOverlay(), prices = SAMPLE_PRICES) {
   const issues = issuedIn(overlay, periodRange(now, period));
-  return [...floor].sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
+  return floor.filter((t) => t.machine) // a tailor may not have a machine yet
+    .sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
     const logs = consumableLogs(t.machine, now, period, overlay, floor);
     const repairs = repairsFor(t.machine, now, period, floor, overlay);
     // Store items issued to this machine (oil bottles and the owner's own items), at the price when issued.
