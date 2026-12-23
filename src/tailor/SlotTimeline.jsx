@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Pause, AlertTriangle } from 'lucide-react';
-import { scheduleOn, slotLabel, stitchLabel, hourState, repairHit, hourRange, rangeLines, occurrenceFor, HOUR_MS } from './rules.js';
+import { scheduleOn, slotLabel, stitchLabel, hourState, repairHit, hourRange, rangeLines, occurrenceFor, HOUR_MS, canCorrect } from './rules.js';
 import { findItem, readAdmin } from '../shared/adminData.js';
 
 // The shift's hours as one compact strip (T-05, T-07, T-20): 9–10 am … 5–6 pm (a night shift 9–10 pm … 5–6 am),
 // plus overtime hours.
 // States: entered · now · paused · missed (finished, pieces not entered) · later · no work.
 // A red strip along the bottom marks an hour in which a machine repair stopped work. Tap any past hour for its details.
-export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
+export default function SlotTimeline({ ctx, shift, now, jobs = [], unlocked = false, onCorrect }) {
   const { tr } = ctx;
   const [open, setOpen] = useState(null);
   const rowRef = useRef(null);
@@ -100,13 +100,14 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
         ))}
         {anyRepair && <li className="is-repairkey"><i />{tr('st_repair')}</li>}
       </ul>
-      {selected && <HourPopup ctx={ctx} title={selected.label} slot={selected.slot} jobs={jobs} onClose={() => setOpen(null)} />}
+      {selected && <HourPopup ctx={ctx} title={selected.label} slot={selected.slot} jobs={jobs} onClose={() => setOpen(null)}
+        onCorrect={canCorrect(selected.slot, shift, now, unlocked) ? () => { setOpen(null); onCorrect(selected.slot.id); } : null} />}
     </div>
   );
 }
 
-// Read-only view of one hour (T-07). Saved entries cannot be edited by the tailor.
-export function HourPopup({ ctx, title, slot, jobs = [], onClose }) {
+// One hour (T-07). Saved entries can be edited only while the admin has entries unlocked (canCorrect).
+export function HourPopup({ ctx, title, slot, jobs = [], onClose, onCorrect = null }) {
   const { tr } = ctx;
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
@@ -125,7 +126,9 @@ export function HourPopup({ ctx, title, slot, jobs = [], onClose }) {
         {slot ? (
           <>
             <SlotDetails ctx={ctx} slot={slot} jobs={jobs} />
-            {slot.status === 'submitted' && <p className="tp-readonly">{tr('readOnlyNote')}</p>}
+            {slot.status === 'submitted' && (onCorrect
+              ? <><p className="tp-readonly">{tr('unlockedNote')}</p><button type="button" className="tp-primary tp-wide" onClick={onCorrect}>{tr('correctHour')}</button></>
+              : <p className="tp-readonly">{tr('readOnlyNote')}</p>)}
             {slot.status === 'due' && <p className="tp-readonly">{tr('notEnteredYet')}</p>}
           </>
         ) : (

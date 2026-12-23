@@ -1,7 +1,8 @@
+import { ADMIN_KEY } from '../shared/adminData.js';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { House, ClipboardList, LogOut, Languages } from 'lucide-react';
 import { reducer, loadState, saveState, clockNow } from './state.js';
-import { dueSlots, runningSlot, formatTime, atHour, scheduleOn } from './rules.js';
+import { dueSlots, runningSlot, formatTime, atHour, scheduleOn, canCorrect } from './rules.js';
 import { t } from './i18n.js';
 import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
 import { play, tailorEventSounds } from '../shared/sounds.js';
@@ -27,6 +28,7 @@ export default function App() {
   const [realNow, setRealNow] = useState(Date.now());
   const [tab, setTab] = useState('home');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [fixId, setFixId] = useState(null); // a saved hour being corrected
   const seenDue = useRef(new Set());
   const { lang, shift, clock } = state;
   const now = USES_SERVER ? realNow + (state.skew ?? 0) : clockNow(clock, realNow);
@@ -118,6 +120,10 @@ export default function App() {
   // When a slot becomes due, open the entry sheet (the sound is played by the event-sound effect).
   const due = dueSlots(shift);
   const oldestDue = due[0];
+  // Factory build: the server says whether entries are unlocked; the demo reads the admin's setting.
+  const unlocked = USES_SERVER ? !!state.unlocked : !!readJSON(ADMIN_KEY)?.settings?.unlockEntries;
+  const found = shift?.slots.find((s) => s.id === fixId);
+  const fixSlot = found && canCorrect(found, shift, now, unlocked) ? found : null; // closes if locked or approved meanwhile
   useEffect(() => {
     const fresh = due.filter((d) => !seenDue.current.has(d.id));
     if (fresh.length) {
@@ -167,8 +173,8 @@ export default function App() {
       <main className="tp-main tm-main">
         {tab === 'home'
           ? <Home ctx={ctx} state={shownState} now={now} dispatch={dispatch} job={job} jobs={admin.jobs}
-              onOpenSheet={() => setSheetOpen(true)} />
-          : <MyWork ctx={ctx} state={state} now={now} job={job} active={active} jobs={admin.jobs} onOpenSheet={() => setSheetOpen(true)} />}
+              onOpenSheet={() => setSheetOpen(true)} unlocked={unlocked} onCorrect={setFixId} />
+          : <MyWork ctx={ctx} state={state} now={now} job={job} active={active} jobs={admin.jobs} onOpenSheet={() => setSheetOpen(true)} unlocked={unlocked} onCorrect={setFixId} />}
         <SoundPicker lang={lang} />
         {!USES_SERVER && <DemoPanel ctx={ctx} state={state} dispatch={rawDispatch} now={now} />}
         {problem && <p className="tm-problem" role="alert">{tr(problem)}</p>}
@@ -183,7 +189,14 @@ export default function App() {
         </button>
       </nav>
 
-      {sheetOpen && oldestDue && (
+      {fixSlot && (
+        <SlotSheet key={`fix-${fixSlot.id}`} ctx={ctx} slot={fixSlot} jobs={jobsForSlot(admin.jobs, active, fixSlot)} correcting
+          myBill={billAt(tailor, fixSlot.startsAt, assignments, jobsForSlot(admin.jobs, active, fixSlot))} allSlots={shift.slots.filter((s) => s.id !== fixSlot.id)}
+          remaining={0} ending={false}
+          onSubmit={async (lines) => { if (await dispatch({ type: 'SUBMIT_SLOT', slotId: fixSlot.id, lines }) !== false) setFixId(null); }}
+          onClose={() => setFixId(null)} />
+      )}
+      {sheetOpen && oldestDue && !fixSlot && (
         <SlotSheet key={oldestDue.id} ctx={ctx} slot={oldestDue} jobs={jobsForSlot(admin.jobs, active, oldestDue)}
           myBill={billAt(tailor, oldestDue.startsAt, assignments, jobsForSlot(admin.jobs, active, oldestDue))} allSlots={shift.slots}
           remaining={due.length - 1} ending={shift.ending}

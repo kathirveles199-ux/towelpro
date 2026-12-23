@@ -15,7 +15,7 @@ import { liveStore } from '../shared/settings.js';
 // 2. Machine & alerts: open repair or needle requests, machine change, maintenance logging.
 // 3. Today's total with the rate per piece.
 // job = the order the supervisor put this tailor on (or null); jobs = all orders, to describe entries.
-export default function Home({ ctx, state, now, dispatch, job, jobs = [], onOpenSheet }) {
+export default function Home({ ctx, state, now, dispatch, job, jobs = [], onOpenSheet, unlocked, onCorrect }) {
   const { tr } = ctx;
   const { shift, alerts } = state;
 
@@ -68,7 +68,7 @@ export default function Home({ ctx, state, now, dispatch, job, jobs = [], onOpen
             </div>
           </div>
         )}
-        <SlotTimeline ctx={ctx} shift={shift} now={now} jobs={jobs} />
+        <SlotTimeline ctx={ctx} shift={shift} now={now} jobs={jobs} unlocked={unlocked} onCorrect={onCorrect} />
       </section>
 
       <MachineAlerts ctx={ctx} state={state} running={!!slot} dispatch={dispatch} />

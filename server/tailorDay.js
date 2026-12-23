@@ -2,7 +2,7 @@
 // day, so the two cannot differ. The time is the server's clock and the rate is the order's: a phone sends neither.
 import { randomUUID } from 'node:crypto';
 import { reducer, advance } from '../src/tailor/state.js';
-import { validateLine, rateFor, runningSlot } from '../src/tailor/rules.js';
+import { validateLine, rateFor, runningSlot, canCorrect } from '../src/tailor/rules.js';
 import { shiftAt, shiftOnDay, shiftList } from '../src/shared/settings.js';
 import { loadStore } from './orders.js';
 import { jobsForSlot, hourWaits, activeJobs } from '../src/shared/orders.js';
@@ -71,7 +71,11 @@ export async function loadDay(db, tailorId, closedOn = null) {
   return { rowId: r.id, state: { tailorId, shift, alerts: alerts.map((a) => ({ id: a.id, kind: a.kind, at: ms(a.at), status: a.status, slotId: a.slot_id, closedAt: ms(a.closed_at), leftMachine: a.left_machine })) } };
 }
 
-// Write what the rules changed. Pieces and maintenance logs are only ever added.
+// The admin's switch: may tailors correct today's saved hours?
+const entriesUnlocked = async (db) => (await db.query("select value from factory_settings where key = 'unlockEntries'")).rows[0]?.value === true;
+
+// Write what the rules changed. Pieces and maintenance logs are only ever added; a correction first removes
+// the hour's unapproved lines and leaves the old ones in the audit log.
 export async function saveDay(db, tailorId, rowId, state, machine) {
   const s = state.shift;
   if (!s) return;
@@ -154,15 +158,16 @@ const ACTIONS = {
     if (!working(state.shift)) return no('notWorking');
     return reducer(state, { type: 'END_SHIFT', now });
   },
-  async entry({ db, state, now, body, slotId }) {
+  async entry({ db, state, now, body, slotId, session }) {
     const slot = state.shift?.slots.find((x) => x.id === slotId);
     if (!slot) return no('notFound', 404);
-    if (slot.status !== 'due') return no('notDue');
+    const correcting = canCorrect(slot, state.shift, now, await entriesUnlocked(db));
+    if (slot.status !== 'due' && !correcting) return no('notDue');
     const store = await loadStore(db);
     const open = jobsForSlot(store.jobOrders, activeJobs(store.jobOrders, store.activeBills), slot);
-    if (hourWaits(open, state.shift.ending)) return no('noOrder');
+    if (hourWaits(open, state.shift.ending && !correcting)) return no('noOrder');
     // With an order to enter on, the hour needs a line (0 pieces is allowed); a closing shift with none saves it empty.
-    if (open.length && !body.lines.length) return no('needLine', 400);
+    if ((open.length || correcting) && !body.lines.length) return no('needLine', 400); // a correction never just wipes the hour
     const lines = [], errors = [];
     for (const l of body.lines) {
       const job = open.find((j) => j.billNo === l.billNo);
@@ -170,6 +175,10 @@ const ACTIONS = {
       lines.push({ billNo: l.billNo, itemId: l.itemId, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: job && rateFor(job, l.stitch, l.itemId) });
     }
     if (errors.some((e) => Object.keys(e).length)) return { error: { status: 400, body: { code: 'invalid', errors } } };
+    if (correcting) {
+      await db.query('delete from piece_lines where slot_id = $1 and approved is null', [slotId]);
+      await audit(db, { personId: state.tailorId, sessionId: session.sessionId, action: 'correctHour', entity: 'hourSlot', entityId: slotId, before: slot.lines, after: lines });
+    }
     return reducer(state, { type: 'SUBMIT_SLOT', slotId, lines, now });
   },
 };
@@ -185,7 +194,7 @@ async function view(db, tailorId, state, machine, now) {
   // The last time overtime is allowed follows the owner's current timings.
   if (shift && !shift.endedAt && shift.shiftStart != null) shift = { ...shift, otEnd: shiftOnDay(shift.shiftStart, shift.shiftId, store).otEnd };
   return {
-    shift, alerts: state.alerts, machine, now,
+    shift, alerts: state.alerts, machine, now, unlocked: await entriesUnlocked(db),
     me: { id: tailorId, name: p.name, machine: p.home_machine, shiftId, shiftName: many ? p.shift_name : null, schedule: { startHour: occ.startHour, endHour: occ.endHour } },
   };
 }
@@ -202,7 +211,7 @@ export async function tailorDay(db, session, now, action = null, { body = {}, sl
     await db.query('update tailor_shifts set closed_at = $2 where id = $1', [rowId, at(now)]);
     return { status: 200, body: await view(db, tailorId, { shift: null, alerts: [] }, machine, now) };
   }
-  const next = action ? await ACTIONS[action]({ db, state, now, body, slotId }) : state;
+  const next = action ? await ACTIONS[action]({ db, state, now, body, slotId, session }) : state;
   if (next.error) {
     await saveDay(db, tailorId, rowId, state, machine); // the clock still moved on
     return next.error;

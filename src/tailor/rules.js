@@ -78,6 +78,14 @@ export function dueSlots(shift) {
   return shift ? shift.slots.filter((s) => s.status === 'due') : [];
 }
 
+// While the admin has entries unlocked (client, 23 Dec 2026), a tailor may correct an hour already saved:
+// today's only, and never once the supervisor has approved any of it.
+export function canCorrect(slot, shift, now, unlocked) {
+  const d = new Date(now);
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return !!unlocked && slot?.status === 'submitted' && shift?.date === today && slot.lines.every((l) => l.approved == null);
+}
+
 export function runningSlot(shift) {
   return shift?.slots.find((s) => s.status === 'running') ?? null;
 }

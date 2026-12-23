@@ -2,7 +2,7 @@
 // build sends the name to the server, which applies the same rule to what the database holds.
 import {
   addListValue, removeListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn, assignMachine,
-  updateUser, resetPin, setActive, setShift, addShift, removeShift, setOvertimeLimit,
+  updateUser, setUnlockEntries, resetPin, setActive, setShift, addShift, removeShift, setOvertimeLimit,
 } from './settingsRules.js';
 import { addEmployee } from './rules.js';
 import { stockItems, addStockItem, removeStockItem, setPriceBy, setThreadUnit, setItemCode, setMinLevel, addReceipt } from '../shared/stock.js';
@@ -15,6 +15,7 @@ const receive = (s, f, now, by) => {
 import { people } from '../shared/settings.js';
 
 const RULES = {
+  setUnlockEntries: (s, a, now, by) => setUnlockEntries(s, a.on, now, by),
   addEmployee: (s, a, now, by) => addEmployee(s, a.d, people(s), now, by),
   updateUser: (s, a, now, by) => updateUser(s, a.id, a.form, now, by),
   resetPin: (s, a, now, by) => resetPin(s, a.id, a.pin, now, by),

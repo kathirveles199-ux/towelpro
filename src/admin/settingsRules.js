@@ -107,6 +107,9 @@ export function validateUserEdit(p, form) {
   return { ...e, ...validatePersonExtras({ joinedOn: form.joinedOn ?? p.joinedOn ?? '', designation: form.designation, photo: form.photo }, form.today ?? '9999-12-31') };
 }
 const patchUser = (store, id, patch, entry) => withSettings(store, { users: { ...(S(store).users ?? {}), [id]: { ...(S(store).users?.[id] ?? {}), ...patch } } }, entry);
+// Lets tailors correct today's saved hours while they are still learning (client, 23 Dec 2026).
+export const setUnlockEntries = (store, on, now, by) => withSettings(store, { unlockEntries: !!on }, { at: now, by, action: on ? 'unlockEntries' : 'lockEntries' });
+
 export function updateUser(store, id, form, now, by) {
   const p = people(store).find((x) => x.id === id);
   if (!p || Object.keys(validateUserEdit(p, form)).length) throw new Error('Invalid details');
