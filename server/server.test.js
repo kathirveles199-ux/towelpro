@@ -4,7 +4,7 @@
 // Without it these tests are skipped (the app's own tests still run).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import pg from 'pg';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { makePool } from './db.js';
 import { migrate } from './migrate.js';
 import { buildApp, COOKIE } from './app.js';
@@ -71,7 +71,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
     expect(await migrate(pool)).toEqual([]);
     const { rows } = await pool.query('select s.name, t.start_hour, t.end_hour from shifts s join shift_timings t on t.shift_id = s.id');
     expect(rows).toEqual([{ name: 'Day', start_hour: 9, end_hour: 18 }]);
-    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '001_foundation.sql' });
+    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '002_orders.sql' });
   });
 
   it('refuses data that breaks the rules', async () => {
@@ -186,5 +186,85 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
   it('the first admin is created once, by hand, with a good PIN', async () => {
     await expect(createAdmin(pool, { id: 'A02', name: 'Second', pin: '482913' })).rejects.toThrow('An admin already exists');
     await expect(createAdmin(pool, { id: 'A02', name: 'Second', pin: '111111' })).rejects.toThrow('too easy');
+  });
+
+  // Job orders: admin -> supervisor -> tailor, on sample data (hand-offs H1, H2, H10, H12, H13).
+  describe('job orders between the three roles', () => {
+    let a, s, t;
+    const send = (method, url, cookie, body, requestId = randomUUID()) => app.inject({
+      method, url, payload: body, remoteAddress: FACTORY, headers: { cookie: `${COOKIE}=${cookie}`, 'x-request-id': requestId },
+    });
+    const list = async (cookie) => (await send('GET', '/api/job-orders', cookie)).json();
+    const event = (bill, name) => send('POST', `/api/job-orders/${encodeURIComponent(bill)}/events`, a, { event: name });
+    const draft = (billNo) => ({
+      billNo, company: 'Sample Textiles', received: '2026-12-23', receivedBy: 'Owner', deadline: '2027-01-05',
+      items: [{
+        name: '', towelType: 'Bath towel', dimensions: '30 x 60 in', colours: 'White, Navy', quantity: '1000',
+        rates: { '1/4': '0.30', '1/2': '0.80', '3/4': '1' }, customerPrices: { '1/2': '2.50' },
+      }],
+    });
+
+    beforeAll(async () => {
+      now = T0 + 86400000; // a day on, past any wrong-PIN lock left by the tests above
+      // the tests above change sample PINs and lock IDs: set them back
+      await pool.query('delete from signin_tries');
+      for (const [id, pin] of [['A01', '258036'], ['S01', '567809'], ['T07', '124680']]) {
+        await pool.query('update credentials set pin_hash = $2 where person_id = $1', [id, await hashSecret(pin)]);
+      }
+      await pool.query('update people set active = true');
+      a = (await signIn('A01', '258036')).cookie;
+      s = (await signIn('S01', '567809')).cookie;
+      t = (await signIn('T07', '124680')).cookie;
+      expect([a, s, t].every(Boolean)).toBe(true);
+    });
+
+    it('lets only the admin create an order, with the app\u2019s own checks', async () => {
+      expect((await send('POST', '/api/job-orders', s, draft('9001'))).statusCode).toBe(403);
+      expect((await send('POST', '/api/job-orders', t, draft('9001'))).statusCode).toBe(403);
+      const bad = draft('9001'); bad.items[0].rates['1/4'] = '';
+      expect((await send('POST', '/api/job-orders', a, bad)).json()).toMatchObject({ code: 'invalid', errors: { 'items.0.rate.1/4': 'required' } });
+      expect((await send('POST', '/api/job-orders', a, draft('9001'))).statusCode).toBe(201);
+      expect((await send('POST', '/api/job-orders', a, draft('9001'))).json().errors.billNo).toBe('billTaken');
+    });
+
+    it('saves once when the same request arrives twice, even at the same moment', async () => {
+      const id = randomUUID();
+      const both = await Promise.all([send('POST', '/api/job-orders', a, draft('A/9002'), id), send('POST', '/api/job-orders', a, draft('A/9002'), id)]);
+      expect(both.map((r) => r.statusCode)).toEqual([201, 201]);
+      expect((await list(a)).jobs.filter((j) => j.billNo === 'A/9002')).toHaveLength(1);
+    });
+
+    it('shows a tailor only active orders, and nobody but the admin a customer price', async () => {
+      expect((await list(t)).jobs).toEqual([]);
+      expect((await event('9001', 'makeActive')).statusCode).toBe(200);
+      expect((await event('9001', 'makeActive')).statusCode).toBe(409);
+      const mine = await list(t);
+      expect(mine.myBill).toBe('9001');
+      expect(mine.jobs.map((j) => j.billNo)).toEqual(['9001']);
+      expect(mine.jobs[0].items[0].rates).toEqual({ '1/4': 30, '1/2': 80, '3/4': 100 });
+      expect(JSON.stringify([mine, await list(s)])).not.toContain('customerPrice');
+      expect((await list(a)).jobs[0].items[0].customerPrices).toEqual({ '1/2': 250 });
+    });
+
+    it('keeps every price change', async () => {
+      const id = (await list(a)).jobs[0].items[0].id;
+      expect((await send('PUT', '/api/job-orders/9001/prices', s, { [id]: { '1/2': '3' } })).statusCode).toBe(403);
+      expect((await send('PUT', '/api/job-orders/9001/prices', a, { [id]: { '1/2': '3' } })).json()).toEqual({ changed: 1 });
+      expect((await send('PUT', '/api/job-orders/9001/prices', a, { [id]: {} })).json()).toEqual({ changed: 1 });
+      expect((await list(a)).jobs[0].items[0].customerPrices).toBeUndefined();
+      const { rows } = await pool.query("select price_paise from item_prices where item_id = $1 and stitch = '1/2' order by id", [id]);
+      expect(rows.map((r) => r.price_paise)).toEqual([250, 300, null]);
+    });
+
+    it('lets the supervisor put a tailor on one of several active orders', async () => {
+      expect((await send('POST', '/api/assignments', s, { tailorId: 'T07', billNo: 'A/9002' })).json()).toEqual({ code: 'orderNotActive' });
+      expect((await event('A/9002', 'makeActive')).statusCode).toBe(200);
+      expect((await list(t)).myBill).toBeNull(); // two orders and no assignment yet
+      expect((await send('POST', '/api/assignments', t, { tailorId: 'T07', billNo: 'A/9002' })).statusCode).toBe(403);
+      expect((await send('POST', '/api/assignments', s, { tailorId: 'T07', billNo: 'A/9002' })).statusCode).toBe(201);
+      expect((await list(t)).myBill).toBe('A/9002');
+      expect((await event('A/9002', 'finishStitching')).statusCode).toBe(200);
+      expect((await list(t)).myBill).toBe('9001');
+    });
   });
 });

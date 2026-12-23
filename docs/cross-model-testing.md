@@ -89,7 +89,7 @@ Every FAIL becomes an automated test in the repository (`src/**/*.test.js` for r
 
 ## Automated hand-off tests already in the repository
 
-`src/pipeline.test.js` runs the real tailor, supervisor and admin rules together on sample data: H3 (entry, approval, pay, and a double tap), H4 (rate change after entry), H5 (repair alert and fix), H7 (overtime and its limit) and H12 (customer prices removed from supervisor and tailor data). Each was checked by breaking the rule on purpose and seeing the test fail. H1, H2, H6, H8 to H11, H13 and H14 still need tests; add them as the matching server tables are built.
+`src/pipeline.test.js` runs the real tailor, supervisor and admin rules together on sample data: H3 (entry, approval, pay, and a double tap), H4 (rate change after entry), H5 (repair alert and fix), H7 (overtime and its limit) and H12 (customer prices removed from supervisor and tailor data). Each was checked by breaking the rule on purpose and seeing the test fail. `server/server.test.js` covers the job order side of H1, H2, H10, H12 and H13 through the API. H6, H8, H9, H11 and H14 still need tests; add them as the matching server tables are built.
 
 ## Results log
 

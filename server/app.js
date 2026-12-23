@@ -6,6 +6,7 @@ import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { networkChecker } from './config.js';
 import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signin.js';
+import { ordersFor, once, saveNewOrder, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
 
 export const COOKIE = 'tp_session';
 const COOKIE_DAYS = 7; // the browser keeps the cookie this long; the server also ends a session after SESSION_HOURS unused
@@ -86,6 +87,43 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
     if (r !== 'done') return reply.code(r.error === 'notOnFactoryNetwork' ? 403 : 400).send({ code: r.error, until: r.until });
     return { result: 'done' };
   });
+
+  // ---------- job orders ----------
+  const only = (...modes) => async (req, reply) => {
+    if (!req.session) return reply.code(401).send({ code: 'signedOut' });
+    if (!modes.includes(req.session.mode)) return reply.code(403).send({ code: 'noAccess' });
+  };
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // Every save carries an X-Request-Id the phone made up, so a retry is not saved twice.
+  const save = async (req, reply, fn) => {
+    const requestId = req.headers['x-request-id'];
+    if (!uuid.test(requestId ?? '')) return reply.code(400).send({ code: 'badRequest' });
+    const now = clock();
+    const r = await once(pool, { requestId, personId: req.session.person.id, now }, (db) => fn(db, now));
+    return reply.code(r.status).send(r.body);
+  };
+  const text = (maxLength) => ({ type: 'string', maxLength });
+  const object = (properties, required = Object.keys(properties)) => ({ type: 'object', additionalProperties: false, required, properties });
+  const sizes = object({ '1/4': text(12), '1/2': text(12), '3/4': text(12) }, []);
+  const item = object({
+    name: text(60), towelType: text(60), dimensions: text(40), colours: text(300), quantity: text(9), sides: text(1), design: text(40),
+    rates: sizes, customerPrices: sizes,
+  }, ['name', 'towelType', 'dimensions', 'colours', 'quantity', 'rates']);
+  const draft = object({
+    billNo: text(20), company: text(80), gstin: text(15), received: { type: 'string', format: 'date' }, receivedTime: text(8),
+    receivedBy: text(60), deadline: { type: 'string', format: 'date' }, items: { type: 'array', maxItems: 50, items: item },
+  }, ['billNo', 'company', 'received', 'receivedBy', 'deadline', 'items']);
+
+  app.get('/api/job-orders', { preHandler: needSession }, async (req) => ordersFor(pool, req.session, clock()));
+  app.post('/api/job-orders', { preHandler: only('admin'), schema: { body: draft } },
+    async (req, reply) => save(req, reply, (db, now) => saveNewOrder(db, req.session, { receivedTime: '', ...req.body }, now)));
+  app.put('/api/job-orders/:billNo/prices', { preHandler: only('admin'), schema: { body: { type: 'object', maxProperties: 50, additionalProperties: sizes } } },
+    async (req, reply) => save(req, reply, (db, now) => savePrices(db, req.session, req.params.billNo, req.body, now)));
+  app.post('/api/job-orders/:billNo/events', {
+    preHandler: only('admin'), schema: { body: object({ event: { type: 'string', enum: ['makeActive', 'moveBack', 'finishStitching'] } }) },
+  }, async (req, reply) => save(req, reply, (db, now) => saveOrderEvent(db, req.session, req.params.billNo, req.body.event, now)));
+  app.post('/api/assignments', { preHandler: only('supervisor', 'admin'), schema: { body: object({ tailorId: text(10), billNo: text(20) }) } },
+    async (req, reply) => save(req, reply, (db, now) => saveAssignment(db, req.session, req.body, now)));
 
   // Unknown API calls answer a code, not a page.
   app.setNotFoundHandler((req, reply) => (req.url.startsWith('/api/')

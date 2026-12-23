@@ -3,7 +3,7 @@
 The server keeps all data in PostgreSQL on one PC and serves the app to phones on the factory Wi-Fi.
 The full plan (architecture, data model, security, build days) is in the backend plan doc.
 
-## What is built so far (22 Dec 2026)
+## What is built so far (23 Dec 2026)
 
 - **Server foundation:** Node.js + Fastify, PostgreSQL, a settings file outside the code, table set-up scripts that run once each.
 - **Tables:** company, shifts and their timings, machines, pick lists, people, PINs (scrambled), wrong-try counts, sessions, Forgot-PIN requests, the admin's recovery code, the audit log, handled request ids. The Day shift (9 am to 6 pm) is the only default.
@@ -17,7 +17,12 @@ The full plan (architecture, data model, security, build days) is in the backend
   - "Forgot PIN" requests and the admin's one-time recovery code work as in the demo. Recovery is from the factory Wi-Fi only, and ends the admin's other sessions.
   - Every sign-in, failed try, sign-out and request is in the audit log.
 - **The app:** the factory build (`npm run build:factory`) signs in through the server. Sign-out also ends the server session. The public demo (`npm run build`) is unchanged: browser storage and sample data, with no server calls.
-- Not yet on the server: everything after sign-in (people, orders, the tailor's day, the floor, attendance, stock). See the build plan.
+- **Job orders on the server (tables and API, `server/orders.js`):** items, tailor rates and customer prices per stitch size (every change kept), make active / move back / finish stitching, and assigning tailors to orders. The server uses the app's own job order rules. Customer prices are sent to the admin only; a tailor receives only the orders being stitched. Every save carries an `X-Request-Id`, so a retry or a double tap is saved once.
+  - `GET /api/job-orders`, `POST /api/job-orders`, `PUT /api/job-orders/:billNo/prices`, `POST /api/job-orders/:billNo/events`, `POST /api/assignments`
+  - The screens do not use these yet: they still save in the browser.
+- Not yet on the server: the screens' connection to it, adding people, the tailor's day, the floor, attendance, stock. See the build plan.
+
+After updating the code on a PC that already has the database, run `npm run server:migrate` again.
 
 ## Run it on your laptop (development, sample data only)
 
