@@ -13,6 +13,7 @@ import { createAdmin } from './scripts/create-admin.js';
 import { hashSecret, verifySecret } from './secrets.js';
 import { parseSettings, networkChecker } from './config.js';
 
+process.env.TZ = 'Asia/Kolkata'; // the factory's clock
 const ADMIN_URL = process.env.TOWELPRO_TEST_DB;
 const FACTORY = '192.168.1.40', VPN = '10.8.0.5', OUTSIDE = '203.0.113.9';
 const T0 = new Date('2026-12-22T09:00:00+05:30').getTime();
@@ -71,7 +72,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
     expect(await migrate(pool)).toEqual([]);
     const { rows } = await pool.query('select s.name, t.start_hour, t.end_hour from shifts s join shift_timings t on t.shift_id = s.id');
     expect(rows).toEqual([{ name: 'Day', start_hour: 9, end_hour: 18 }]);
-    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '002_orders.sql' });
+    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '003_tailor_day.sql' });
   });
 
   it('refuses data that breaks the rules', async () => {
@@ -265,6 +266,105 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       expect((await list(t)).myBill).toBe('A/9002');
       expect((await event('A/9002', 'finishStitching')).statusCode).toBe(200);
       expect((await list(t)).myBill).toBe('9001');
+    });
+  });
+
+  // The tailor's day on the server (hand-offs H3, H4, H7, H13), on sample data.
+  describe('the tailor\u2019s day', () => {
+    let a, t, t2, item;
+    const on = (h, m = 0) => new Date(2026, 11, 28, h, m).getTime();
+    const post = (url, cookie, body, requestId = randomUUID()) => app.inject({
+      method: 'POST', url, payload: body, remoteAddress: FACTORY, headers: { cookie: `${COOKIE}=${cookie}`, 'x-request-id': requestId },
+    });
+    const day = async (cookie) => (await app.inject({ method: 'GET', url: '/api/my/day', remoteAddress: FACTORY, headers: { cookie: `${COOKIE}=${cookie}` } })).json();
+    const line = (qty, extra = {}) => ({ billNo: '9100', itemId: item, stitch: '1/2', colour: 'White', qty, ...extra });
+    const signInAll = async () => {
+      a = (await signIn('A01', '258036')).cookie;
+      t = (await signIn('T07', '124680')).cookie;
+      t2 = (await signIn('T12', '432197')).cookie;
+    };
+
+    beforeAll(async () => {
+      now = on(10, 5);
+      await pool.query('delete from signin_tries');
+      await pool.query('update credentials set pin_hash = $2 where person_id = $1', ['T12', await hashSecret('432197')]);
+      await signInAll();
+      expect((await post('/api/job-orders', a, {
+        billNo: '9100', company: 'Sample Textiles', received: '2026-12-28', receivedBy: 'Owner', deadline: '2027-01-10',
+        items: [{ name: '', towelType: 'Bath towel', dimensions: '30 x 60 in', colours: 'White', quantity: '1000', rates: { '1/4': '0.30', '1/2': '0.80', '3/4': '1' } }],
+      })).statusCode).toBe(201);
+      expect((await post('/api/job-orders/9100/events', a, { event: 'makeActive' })).statusCode).toBe(200);
+      item = '9100-1';
+    });
+
+    it('starts on the clock, once, and only for a tailor', async () => {
+      expect((await post('/api/my/day/start', a)).statusCode).toBe(403);
+      const id = randomUUID();
+      const first = (await post('/api/my/day/start', t, undefined, id)).json();
+      expect(first.shift.slots).toHaveLength(1);
+      expect(first.shift.slots[0]).toMatchObject({ startsAt: on(10, 5), endsAt: on(11), status: 'running' });
+      expect((await post('/api/my/day/start', t, undefined, id)).json()).toEqual(first); // a retry
+      expect((await post('/api/my/day/start', t)).json()).toEqual({ code: 'alreadyStarted' });
+      expect((await day(t2)).shift).toBeNull(); // another tailor sees only their own
+    });
+
+    it('records pauses, thread and a needle alert', async () => {
+      now = on(10, 10);
+      expect((await post('/api/my/day/pause', t)).statusCode).toBe(200);
+      now = on(10, 20);
+      expect((await post('/api/my/day/resume', t)).statusCode).toBe(200);
+      expect((await post('/api/my/maint', t, { kind: 'thread', amount: 0.25, unit: 'kg' })).statusCode).toBe(200);
+      expect((await post('/api/my/maint', t, { kind: 'oil', amount: 1.5 })).statusCode).toBe(400);
+      expect((await post('/api/my/alerts', t, { kind: 'needle' })).statusCode).toBe(200);
+      expect((await post('/api/my/alerts', t, { kind: 'needle' })).json()).toEqual({ code: 'alreadyRaised' });
+      const d = await day(t);
+      expect(d.shift.pauses).toEqual([{ since: on(10, 10), until: on(10, 20), reason: 'break' }]);
+      expect(d.shift.slots[0].maint.map((m) => m.kind)).toEqual(['thread', 'needle']);
+    });
+
+    it('takes the pieces for a finished hour at the order\u2019s rate, not the phone\u2019s', async () => {
+      const running = (await day(t)).shift.slots[0];
+      expect((await post(`/api/my/slots/${running.id}/entry`, t, { lines: [line(40)] })).json()).toEqual({ code: 'notDue' });
+      now = on(11, 2);
+      const d = await day(t);
+      expect(d.shift.slots.map((x) => x.status)).toEqual(['due', 'running']);
+      const url = `/api/my/slots/${d.shift.slots[0].id}/entry`;
+      expect((await post(url, t2, { lines: [line(40)] })).statusCode).toBe(404); // not their hour
+      expect((await post(url, t, { lines: [line(40, { ratePaise: 999 })] })).statusCode).toBe(400);
+      expect((await post(url, t, { lines: [line(40, { colour: 'Pink' })] })).json().errors).toEqual([{ colour: 'chooseColour' }]);
+      expect((await post(url, t, { lines: [] })).json()).toEqual({ code: 'needLine' });
+      const saved = (await post(url, t, { lines: [line(40)] })).json();
+      expect(saved.shift.slots[0].lines).toMatchObject([{ qty: 40, ratePaise: 80, approved: null }]);
+      expect((await post(url, t, { lines: [line(40)] })).json()).toEqual({ code: 'notDue' });
+    });
+
+    it('pauses work for a repair, which the tailor cannot resume', async () => {
+      expect((await post('/api/my/alerts', t, { kind: 'repair' })).statusCode).toBe(200);
+      expect((await day(t)).shift.pause).toMatchObject({ reason: 'repair' });
+      expect((await post('/api/my/day/resume', t)).json()).toEqual({ code: 'notAllowed' });
+      const { rows } = await pool.query("select machine_id, status from machine_alerts where kind = 'repair'");
+      expect(rows).toEqual([{ machine_id: 'M07', status: 'open' }]);
+    });
+
+    it('catches up after the shift, allows overtime, ends and closes the day', async () => {
+      now = on(18, 30);
+      await signInAll();
+      let d = await day(t);
+      expect(d.shift.afterHours).toBe(true);
+      expect(d.shift.slots).toHaveLength(8); // 10-11 ... 5-6 pm
+      d = (await post('/api/my/day/overtime', t)).json();
+      expect(d.shift.slots.at(-1)).toMatchObject({ overtime: true, startsAt: on(18, 30), endsAt: on(19) });
+      now = on(18, 45);
+      d = (await post('/api/my/day/end', t)).json();
+      expect(d.shift).toMatchObject({ ending: true, endedAt: null });
+      expect((await post('/api/my/day/close', t)).json()).toEqual({ code: 'notEnded' });
+      for (const s of d.shift.slots.filter((x) => x.status === 'due')) {
+        d = (await post(`/api/my/slots/${s.id}/entry`, t, { lines: [line(0)] })).json();
+      }
+      expect(d.shift.endedAt).toBe(on(18, 45));
+      expect((await post('/api/my/day/close', t)).json()).toEqual({ shift: null, alerts: [] });
+      const { rows: [n] } = await pool.query('select count(*)::int as slots from hour_slots');
+      expect(n.slots).toBe(9); // the record stays
     });
   });
 });
