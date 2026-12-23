@@ -386,3 +386,49 @@
 .ad-ex-preview { margin: 0; font-weight: 600; background: var(--tp-ok-050); color: var(--tp-ok); border-radius: 10px; padding: 8px 12px; }
 .ad-parts { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 960px; }
 @media (max-width: 760px) { .ad-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Calculator (23 Dec 2026) */
+.ad-calc { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1200px) { .ad-calc { grid-template-columns: minmax(0, 1fr) 360px; } .ad-calc-out { position: sticky; top: calc(var(--ad-top, 60px) + 16px); } }
+.ad-calc .tp-section { margin-top: 0; }
+.ad-calc-in { display: grid; gap: 14px; min-width: 0; }
+.ad-calc h2 { font-size: 18px; margin: 0; }
+.ad-calc .sv-small { margin: 4px 0 10px; }
+.ad-calc-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.ad-calc-btns button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; }
+.ad-calc-btns + p { margin: 10px 0 0; }
+.ad-calc input { min-height: 46px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--paper); font-size: 16px; width: 100%; min-width: 0; font-variant-numeric: tabular-nums lining-nums; }
+.ad-calc input:focus { border-color: var(--indigo); outline: none; }
+.ad-calc input[aria-invalid="true"] { border-color: var(--bad); }
+.ad-calc label { font-weight: 600; font-size: 14px; }
+.ad-calc-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ad-calc-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 6px 10px; align-items: end; padding-bottom: 10px; border-bottom: 1px solid var(--wash); }
+.ad-calc-rows .is-name { grid-column: 1 / -1; }
+.ad-calc-rows label { display: grid; gap: 3px; }
+@media (min-width: 700px) { .ad-calc-rows li { grid-template-columns: minmax(0, 1fr) 130px 160px 40px; } .ad-calc-rows .is-name { grid-column: auto; } }
+.ad-calc .tp-icon { width: 40px; min-height: 46px; padding: 0; color: var(--muted); }
+.ad-calc-add { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; justify-self: start; }
+.ad-calc-costs { display: grid; gap: 18px 32px; margin-top: 8px; }
+@media (min-width: 700px) { .ad-calc-costs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ad-calc-costs fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.ad-calc-costs legend { font-weight: 700; font-size: 16px; padding: 0; }
+.ad-calc-costs label { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; align-items: center; }
+.ad-calc-extra { display: grid; grid-template-columns: minmax(0, 1fr) 100px 40px; gap: 6px; align-items: center; }
+.ad-calc-big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.ad-calc-big div { background: var(--wash); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.ad-calc-big dt { font-size: 14px; color: var(--muted); }
+.ad-calc-big dd { margin: 0; font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere; }
+.ad-calc-big .is-gain { background: var(--tp-ok-050); } .ad-calc-big .is-gain dd { color: var(--tp-ok); }
+.ad-calc-big .is-loss { background: var(--tp-bad-050); } .ad-calc-big .is-loss dd { color: var(--bad); }
+.ad-calc-lines { margin: 0; }
+.ad-calc-lines div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--wash); font-size: 15px; }
+.ad-calc-lines dt { color: var(--muted); }
+.ad-calc-lines dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.ad-calc-lines .is-sum { border-top: 2px solid var(--ink); } .ad-calc-lines .is-sum dt { color: var(--ink); font-weight: 700; }
+.ad-calc-target { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 8px; }
+.ad-calc-target span { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.ad-calc-target input { width: 76px; text-align: right; }
+.ad-calc-how { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.ad-calc-how summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.ad-calc-how p { margin: 4px 0; }
+.ad-calc .ad-money input { min-height: 42px; }

@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest';
+import { blankCalc, calculate, fillFrom, toPaise } from './calc.js';
+import { costSummary, emptyStore } from './rules.js';
+import { buildFloor, emptyOverlay } from '../supervisor/floor.js';
+
+const typed = (over = {}) => ({
+  ...blankCalc(), rows: [{ id: 'a', label: '', pieces: '1000', price: '3' }, { id: 'b', label: '', pieces: '500', price: '2' }],
+  costs: { wages: { text: '0.80' }, materialCost: { text: '0.20' }, helperWages: { text: '400' }, supSalary: { text: '500' }, serviceCost: { text: '' }, expensesCost: { text: '100' } }, ...over,
+});
+
+describe('calculator', () => {
+  it('worked by hand: 1,500 pieces, ₹1 a piece plus ₹1,000 = ₹2,500; sold for ₹4,000', () => {
+    const r = calculate(typed());
+    expect(r).toMatchObject({ pieces: 1500, revenuePaise: 400000 });
+    expect(r.costPaise).toBeCloseTo(250000, 6);
+    expect(r.costPerPiece).toBeCloseTo(166.667, 2);
+    expect(r.netPaise).toBeCloseTo(150000, 6);
+    expect(r.netPct).toBeCloseTo(37.5, 6);
+    // average price ₹2.6667, so each piece leaves ₹1.6667 towards the ₹1,000: 600 pieces
+    expect(r.breakEven).toBe(600);
+  });
+  it('gives the cost but no net revenue until every row has a price', () => {
+    const r = calculate(typed({ rows: [{ id: 'a', pieces: '1000', price: '3' }, { id: 'b', pieces: '500', price: '' }] }));
+    expect(r.unpriced).toBe(1);
+    expect(r.costPerPiece).toBeGreaterThan(0);
+    expect(r.netPaise).toBeUndefined();
+    expect(calculate(blankCalc())).toEqual({ errors: {}, pieces: 0 });
+  });
+  it('shows a loss, and says when the price can never cover the cost of a piece', () => {
+    const r = calculate(typed({ rows: [{ id: 'a', pieces: '1000', price: '0.90' }] }));
+    expect(r.netPaise).toBeCloseTo(-110000, 6);
+    expect(r.breakEven).toBeNull();
+  });
+  it('extra costs, a target share of the price, and wrong entries', () => {
+    const r = calculate(typed({ extras: [{ id: 'x', per: 'piece', text: '0.10' }, { id: 'y', per: 'total', text: '350' }], target: '20' }));
+    expect(r.costPaise).toBeCloseTo(300000, 6);
+    expect(r.targetPrice).toBeCloseTo(250, 6); // ₹2.00 cost, 20% of ₹2.50 is ₹0.50
+    expect(calculate(typed({ target: '100' })).errors).toEqual({ target: true });
+    expect(toPaise('1.2.3')).toBeNaN();
+  });
+  it('filled from the app it gives exactly the dashboard cost, with every price left empty', () => {
+    const now = new Date(2026, 11, 18, 15, 30).getTime();
+    const s = costSummary(buildFloor(now, emptyOverlay(), null), now, emptyOverlay(), undefined, 'd7', emptyStore());
+    const d = fillFrom(s, { source: null, labelOf: (x) => x.itemId });
+    expect(s.byItem.reduce((a, x) => a + x.approved, 0)).toBe(s.approved);
+    expect(d.rows.every((r) => r.price === '')).toBe(true);
+    const r = calculate(d);
+    expect(r.costPaise).toBeCloseTo(s.totalPaise, 4);
+    expect(Math.round(r.costPerPiece)).toBe(s.perPiecePaise);
+    expect(r.netPaise).toBeUndefined();
+  });
+});

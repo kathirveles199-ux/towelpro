@@ -370,7 +370,7 @@ The owner is taking more customers, so stitching is no longer one order at a tim
 1. **Tailor rates per item:** every item of a job order has its own rate for ¼, ½ and ¾ inch. Entries keep the rate they were saved with. Orders saved earlier keep their one set of rates. If two items share a towel type and size, the tailor picks the item.
 2. **Full cost of a piece** (Dashboard): tailor wages (approved) + helper wages (days present × daily wage) + supervisor salaries + materials + parts and labour + expenses, divided by approved pieces. Overtime pay is not included until payroll.
 3. **Expenses** (new tab): EB bill, rent, tea, fuel and other kinds from Settings → Lists. Each entry has the days it covers and is spread evenly over them. An entry is cancelled, never deleted. If a regular bill has not come yet, the screen says the cost is too low.
-4. **Monthly salaries** are spread evenly over the days of the month (our proposal: confirm with the owner).
+4. **Monthly salaries** are spread evenly over the days of the month (confirmed 23 Dec). Helpers cost their daily wage for each day present.
 5. **Two threads:** needle thread counted in kg or metres (one or the other, never both: Settings → Stock items; confirmed 23 Dec); bobbin thread in kg. Changing the unit starts a separate balance; nothing is converted.
 6. **Oil** is stocked in ½ L and 1 L bottles. When a bottle is empty it is recorded with **Oil bottle finished** (supervisor: Machines; admin: Machines or Inventory), for a machine or for general use. Only then does it leave the stock and count as cost. Oil top-ups stay in the machine history and carry no price (confirmed 23 Dec).
 7. **Stock items** the owner adds: counted by number, weight or length; priced per piece or per dozen; with a low-stock level.
@@ -379,8 +379,9 @@ The owner is taking more customers, so stitching is no longer one order at a tim
 10. **Calendar** shows T (tailors), S (supervisors) and H (helpers) present; an amber dot = marks that do not match.
 11. **Counting in one step:** counted on arrival and ready for delivery, beside the approved pieces of each item.
 12. **Delivery** records who sent it (employee ID), the receiver's name and phone. **Order summary** downloads as a PDF with no rates or prices.
-13. **Later (Android app):** blocking screenshots, performance of newcomers.
-14. **Tamil wording** from the client's words sheet: தைப்பவர் (tailor), ஷிப்ட் (shift), மணி நேரம் (hour), நிர்வாகி (admin), டெலிவரி (delivery), கூலி (tailor rate). `src/shared/words.test.js` stops the old words coming back.
+13. **Calculator** (new tab, admin only): fills in approved pieces and costs for any dates, or the admin types everything. The customer's price is always typed: the app has none, and shows no net revenue until every row has a price. Shows cost per piece, net revenue or loss, pieces needed to cover all costs, and the price for a wanted share. It changes no records. Formulas: `src/admin/calc.js`.
+14. **Later (Android app):** blocking screenshots, performance of newcomers.
+15. **Tamil wording** from the client's words sheet: தைப்பவர் (tailor), ஷிப்ட் (shift), மணி நேரம் (hour), நிர்வாகி (admin), டெலிவரி (delivery), கூலி (tailor rate). `src/shared/words.test.js` stops the old words coming back.
 
 ## Client decisions (20 Dec 2026, parallel job orders)
 1. Several job orders can be active at the same time; no limit.

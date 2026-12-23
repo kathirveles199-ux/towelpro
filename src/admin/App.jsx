@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Factory, ClipboardList, Cog, Package, Truck, Users, CalendarClock, BarChart3, Settings,
   LogOut, Languages, Bell, Clock,
   Menu as MenuIcon, X as CloseIcon,
-  KeyRound, ReceiptIndianRupee,
+  KeyRound, ReceiptIndianRupee, Calculator as CalculatorIcon,
 } from 'lucide-react';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, emptyOverlay, movesFor } from '../supervisor/floor.js';
@@ -37,6 +37,7 @@ import { afterPinReset, declinePinReset } from '../shared/session.js';
 import { people as allPeople } from '../shared/settings.js';
 import AdminInventory from './AdminInventory.jsx';
 import AdminExpenses from './AdminExpenses.jsx';
+import Calculator from './Calculator.jsx';
 import { stockSummary, stockPrices, partStock } from '../shared/stock.js';
 import { setLiveStore } from '../shared/settings.js';
 import { attendanceDay } from '../shared/attendance.js';
@@ -46,7 +47,7 @@ import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 
 
-// The 10 tabs agreed in the requirements, plus Expenses (22 Dec 2026). Stage 1 builds 1–4 and 7.
+// The 10 tabs agreed in the requirements, plus Expenses (22 Dec 2026) and Calculator (23 Dec 2026). Stage 1 builds 1–4 and 7.
 const TABS = [
   { id: 'dashboard', Icon: LayoutDashboard },
   { id: 'floor', Icon: Factory },
@@ -54,6 +55,7 @@ const TABS = [
   { id: 'machines', Icon: Cog },
   { id: 'inventory', Icon: Package },
   { id: 'expenses', Icon: ReceiptIndianRupee },
+  { id: 'calculator', Icon: CalculatorIcon },
   { id: 'delivery', Icon: Truck },
   { id: 'employees', Icon: Users },
   { id: 'attendance', Icon: CalendarClock },
@@ -278,6 +280,7 @@ export default function App() {
             <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs.filter((j) => !j.cancelled)} by={session.adminId} />
           </>}
           {tab === 'employees' && <Employees {...shared} />}
+          {tab === 'calculator' && <Calculator ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} store={store} jobs={admin.jobs} />}
           {tab === 'expenses' && <AdminExpenses ctx={ctx} store={store} save={save} now={now} by={session.adminId} />}
           {tab === 'inventory' && <AdminInventory actions={actions} ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
           {tab === 'settings' && <AdminSettings key={settingsPart} ctx={ctx} store={store} save={save} now={now} by={session.adminId} initialPart={settingsPart} onRecoveryChange={() => setPinTick((n) => n + 1)} />}

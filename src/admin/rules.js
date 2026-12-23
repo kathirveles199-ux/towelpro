@@ -8,6 +8,7 @@ import { periodRange, daysBetween } from '../shared/period.js';
 import { issuedIn } from '../shared/stock.js';
 import { expenseShare, expensesOf, expenseGaps } from '../shared/expenses.js';
 import { people, validatePersonExtras } from '../shared/settings.js';
+import { lineBill } from '../shared/orders.js';
 import { attendanceDay } from '../shared/attendance.js';
 import { pinProblem } from '../shared/pin.js';
 import { machineTimeline, todaysMoves } from '../shared/machines.js';
@@ -278,6 +279,7 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
 export function costSummary(floor, now, overlay = emptyOverlay(), prices, period = 'today', store = {}, jobs = SAMPLE_JOB_ORDERS) {
   const range = periodRange(now, period);
   let submitted = 0; let approved = 0; let returned = 0; let wagesPaise = 0; let helperPaise = 0; let salary = 0;
+  const items = new Map(); // approved pieces of each item, for the calculator
   const staff = people(store);
   for (const d of range.days) {
     const n = daysBetween(d, now);
@@ -285,6 +287,10 @@ export function costSummary(floor, now, overlay = emptyOverlay(), prices, period
     for (const t of team) for (const s of t.slots) for (const l of s.lines) {
       submitted += Number(l.qty); approved += l.approved ?? 0; returned += l.returned ?? 0;
       wagesPaise += (l.approved ?? 0) * l.ratePaise;
+      if (l.approved) {
+        const billNo = lineBill(l, jobs); const k = `${billNo}|${l.itemId}`;
+        items.set(k, { billNo, itemId: l.itemId, approved: (items.get(k)?.approved ?? 0) + l.approved });
+      }
     }
     const att = attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {}, staffShifts: overlay.staffShifts ?? {}, register: overlay.register ?? {}, store });
     for (const r of att) if (r.role === 'helper' && r.present) helperPaise += staff.find((p) => p.id === r.id)?.dailyWagePaise ?? 0;
@@ -307,6 +313,7 @@ export function costSummary(floor, now, overlay = emptyOverlay(), prices, period
   const totalPaise = wagesPaise + helperPaise + salaryPaise + materialPaise + servicePaise + expensePaise;
   return {
     submitted, approved, returned, wagesPaise, helperPaise, salaryPaise, materialPaise, servicePaise, expensePaise, byExpense,
+    byItem: [...items.values()].sort((a, b) => b.approved - a.approved),
     gaps: expenseGaps(list, range), totalPaise, perPiecePaise: approved ? Math.round(totalPaise / approved) : null,
   };
 }
