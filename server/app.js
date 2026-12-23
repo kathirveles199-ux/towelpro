@@ -6,7 +6,7 @@ import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { networkChecker } from './config.js';
 import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signin.js';
-import { ordersFor, once, saveNewOrder, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
+import { ordersFor, once, saveNewOrder, saveOrderChange, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
 import { tailorDay } from './tailorDay.js';
 import { floorFor, approveLines, fixAlert, swapMachines } from './floor.js';
 
@@ -116,14 +116,16 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
     receivedBy: text(60), deadline: { type: 'string', format: 'date' }, items: { type: 'array', maxItems: 50, items: item },
   }, ['billNo', 'company', 'received', 'receivedBy', 'deadline', 'items']);
 
-  app.get('/api/job-orders', { preHandler: needSession }, async (req) => ordersFor(pool, req.session, clock()));
+  app.get('/api/job-orders', { preHandler: needSession }, async (req) => ({ mode: req.session.mode, ...await ordersFor(pool, req.session, clock()) }));
   app.post('/api/job-orders', { preHandler: only('admin'), schema: { body: draft } },
     async (req, reply) => save(req, reply, (db, now) => saveNewOrder(db, req.session, { receivedTime: '', ...req.body }, now)));
+  app.put('/api/job-orders/:billNo', { preHandler: only('admin'), schema: { body: draft } },
+    async (req, reply) => save(req, reply, (db, now) => saveOrderChange(db, req.session, req.params.billNo, { receivedTime: '', ...req.body }, now)));
   app.put('/api/job-orders/:billNo/prices', { preHandler: only('admin'), schema: { body: { type: 'object', maxProperties: 50, additionalProperties: sizes } } },
     async (req, reply) => save(req, reply, (db, now) => savePrices(db, req.session, req.params.billNo, req.body, now)));
   app.post('/api/job-orders/:billNo/events', {
-    preHandler: only('admin'), schema: { body: object({ event: { type: 'string', enum: ['makeActive', 'moveBack', 'finishStitching'] } }) },
-  }, async (req, reply) => save(req, reply, (db, now) => saveOrderEvent(db, req.session, req.params.billNo, req.body.event, now)));
+    preHandler: only('admin'), schema: { body: object({ event: { type: 'string', enum: ['makeActive', 'moveBack', 'finishStitching', 'cancel', 'restore'] }, reason: text(120) }, ['event']) },
+  }, async (req, reply) => save(req, reply, (db, now) => saveOrderEvent(db, req.session, req.params.billNo, req.body.event, now, req.body.reason)));
   app.post('/api/assignments', { preHandler: only('supervisor', 'admin'), schema: { body: object({ tailorId: text(10), billNo: text(20) }) } },
     async (req, reply) => save(req, reply, (db, now) => saveAssignment(db, req.session, req.body, now)));
 

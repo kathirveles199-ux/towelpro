@@ -1,6 +1,8 @@
 // Data the ADMIN owns and every mode reads: job orders (with items; each item has a rate per stitch size),
 // which job orders are active (several at once since 20 Dec 2026, see orders.js) and the staff list. Demo: kept in this browser under ADMIN_KEY and shared live between pages;
 // in production it comes from the server.
+import { USES_SERVER } from './api.js';
+import { useServerData } from './serverData.js';
 import { useEffect, useState } from 'react';
 import { readJSON, subscribe } from './bus.js';
 import { activeJobs } from './orders.js';
@@ -61,7 +63,8 @@ export const EARLIER_ENTERED = { 2481: { i1: 5200, i2: 1800, i3: 3400 }, 2490: {
 
 // ---------- reading ----------
 export function adminData(raw = null) {
-  const jobs = raw?.jobOrders?.length ? raw.jobOrders : SAMPLE_JOB_ORDERS;
+  // From the server, an empty list means no orders: the sample ones never stand in.
+  const jobs = raw?.jobOrders?.length || raw?.fromServer ? raw.jobOrders : SAMPLE_JOB_ORDERS;
   // Saved before 20 Dec: one `activeBill`; now a list.
   const activeBills = raw?.activeBills ?? (raw?.activeBill ? [raw.activeBill] : SAMPLE_ACTIVE_BILLS);
   return {
@@ -80,11 +83,17 @@ export const withoutPrices = (data) => {
   return { ...data, jobs: data.jobs.map(strip), activeJobs: data.activeJobs.map(strip) };
 };
 
+// In the factory build the orders come from the server, whatever this browser has saved.
+export const withServerOrders = (store, server) => (USES_SERVER
+  ? { ...store, fromServer: true, jobOrders: server?.jobOrders ?? [], activeBills: server?.activeBills ?? [] }
+  : store);
+
 // For the supervisor and tailor screens. Re-renders when the admin changes something in another tab or page.
 export function useAdminData() {
   const [raw, setRaw] = useState(() => readJSON(ADMIN_KEY));
   useEffect(() => subscribe(ADMIN_KEY, setRaw), []);
-  return withoutPrices(adminData(raw));
+  const server = useServerData();
+  return withoutPrices(adminData(withServerOrders(raw, server)));
 }
 
 // An entry line keeps its item id; find the item in whichever job order it belongs to.

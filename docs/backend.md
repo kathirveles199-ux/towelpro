@@ -64,3 +64,14 @@ The same steps, except:
 The full install checklist is in the backend plan.
 
 Cross-role checks with other AI models: see `docs/cross-model-testing.md`.
+
+## Screens connected to the server so far (factory build)
+
+| Connected | Still in the browser with sample data |
+|---|---|
+| Sign-in and sign-out | Tailor's hour entries and shift |
+| Job orders: create, edit, cancel, restore, make active, move back, finish stitching, customer prices | Supervisor's floor: approvals, repairs, machine moves |
+| Tailor assignments | Stock, attendance, expenses, delivery, people, settings |
+
+Screens re-read orders every 10 seconds. A save with no connection is refused with a message; nothing is queued.
+Do not enter real factory data until the floor and stock screens are connected: piece counts shown against an order still come from sample data.

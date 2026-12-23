@@ -5,13 +5,13 @@
 
 export const USES_SERVER = import.meta.env?.VITE_BACKEND === 'api';
 
-export async function api(method, url, body) {
+export async function api(method, url, body, headers = {}) {
   let res;
   try {
     res = await fetch(url, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {

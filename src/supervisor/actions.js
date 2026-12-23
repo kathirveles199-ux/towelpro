@@ -5,6 +5,8 @@ import { addConsumable, editConsumable, recordDispatch, recordCounting, recordDa
 import { addPartChanges } from '../shared/parts.js';
 import { addStockIn, addIssue, stockItems, threadUnit } from '../shared/stock.js';
 import { assignOrder } from '../shared/orders.js';
+import { USES_SERVER } from '../shared/api.js';
+import { send } from '../shared/serverData.js';
 import { liveStore } from '../shared/settings.js';
 import { play } from '../shared/sounds.js';
 import { setAttendance } from '../shared/attendance.js';
@@ -41,8 +43,12 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
     },
     // "Received now": a part bought on the spot, recorded into stock before fitting it (client's decision 19 Dec).
     // Parallel orders (20 Dec 2026): put a tailor on an active job order, from now.
-    assignOrder: (tailor, billNo) => {
-      update((s) => ({ assignments: assignOrder(s, tailor.id, billNo, now, by).assignments }));
+    assignOrder: async (tailor, billNo) => {
+      // Factory build: the server keeps assignments, so the tailor's phone sees it.
+      if (USES_SERVER) {
+        const r = await send('POST', '/api/assignments', { tailorId: tailor.id, billNo });
+        if (!r.ok) { toast(tr(r.data.code === 'offline' ? 'offlineNotSaved' : 'notSaved')); return; }
+      } else update((s) => ({ assignments: assignOrder(s, tailor.id, billNo, now, by).assignments }));
       play('saved');
       toast(tr('assignedToast', { name: tailor.name, b: billNo }));
     },

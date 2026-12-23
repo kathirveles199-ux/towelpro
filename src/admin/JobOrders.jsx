@@ -6,8 +6,8 @@ import { stitchLabel, formatRupees } from '../tailor/rules.js';
 import RateTable from '../shared/RateTable.jsx';
 import { lists as pickLists } from '../shared/settings.js';
 import {
-  STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, createJobOrder, makeActive, jobStatus, jobToDraft, updateQueuedJob,
-  setCustomerPrices, validatePrices, pricesText, orderValue, missingPrices, canMoveBack, moveBackToQueue, cancelJob, restoreJob, activeBillsOf, finishStitching,
+  STITCHES, SIDES, blankJob, blankItem, splitColours, validateJobOrder, jobStatus, jobToDraft,
+  validatePrices, pricesText, orderValue, missingPrices, canMoveBack, activeBillsOf,
 } from './rules.js';
 
 const ORDER = { active: 0, queued: 1, stitchingDone: 2, complete: 3, cancelled: 4 };
@@ -16,7 +16,7 @@ const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(
 
 // A-03 to A-05: create job orders, queue them, make them active (several at once since 20 Dec 2026),
 // finish their stitching, follow each one's progress.
-export default function JobOrders({ ctx, floor, now, jobs, handover, store, save, by, onToast }) {
+export default function JobOrders({ ctx, floor, now, jobs, handover, store, jobsDo, onToast }) {
   const { tr, lang } = ctx;
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);       // { mode: 'create' | 'edit', billNo? }
@@ -95,7 +95,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
                     <button className="tp-primary" onClick={() => setConfirm(j.billNo)}><PlayCircle size={18} aria-hidden="true" /> {tr('makeActive')}</button>
                   </>}
                   {status === 'cancelled' && (
-                    <button className="tp-outline" onClick={() => save(restoreJob(store, j.billNo, now, by), tr('restoredToast', { b: j.billNo }))}><RotateCcw size={16} aria-hidden="true" /> {tr('restoreJob')}</button>
+                    <button className="tp-outline" onClick={() => jobsDo.event(j.billNo, 'restore', tr('restoredToast', { b: j.billNo }))}><RotateCcw size={16} aria-hidden="true" /> {tr('restoreJob')}</button>
                   )}
                 </div>
               </li>
@@ -107,16 +107,18 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
       {form && (
         <JobForm ctx={ctx} store={store} now={now} editing={form.mode === 'edit' ? store.jobOrders.find((j) => j.billNo === form.billNo) : null}
           onClose={() => setForm(null)}
-          onSave={(draft) => {
-            if (form.mode === 'edit') save(updateQueuedJob(store, form.billNo, draft, now, by), tr('jobUpdated', { b: form.billNo }));
-            else save(createJobOrder(store, draft, now, by), tr('jobSaved', { b: draft.billNo.trim() }));
-            setForm(null);
+          onSave={async (draft) => {
+            // The form stays open with what was typed until the order is really saved.
+            const ok = form.mode === 'edit'
+              ? await jobsDo.update(form.billNo, draft, tr('jobUpdated', { b: form.billNo }))
+              : await jobsDo.create(draft, tr('jobSaved', { b: draft.billNo.trim() }));
+            if (ok) setForm(null);
           }} />
       )}
       {detailRow && <JobDetail ctx={ctx} row={detailRow} date={date} fmt={fmt} onClose={() => setDetail(null)} />}
       {priceFor && (
         <PriceSheet ctx={ctx} job={store.jobOrders.find((j) => j.billNo === priceFor)} onClose={() => setPriceFor(null)}
-          onSave={(p) => { save(setCustomerPrices(store, priceFor, p, now, by), tr('priceSaved', { b: priceFor })); setPriceFor(null); }} />
+          onSave={async (p) => { if (await jobsDo.prices(priceFor, p, tr('priceSaved', { b: priceFor }))) setPriceFor(null); }} />
       )}
       {undo?.kind === 'moveBack' && (
         <Sheet title={tr('moveBackTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}>
@@ -124,8 +126,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
           <div className="sv-sheet-actions">
             <button className="tp-outline" onClick={() => setUndo(null)}>{tr('cancel')}</button>
             <button className="tp-primary" onClick={() => {
-              save(moveBackToQueue(store, undo.billNo, now, by), null, 'saved');
-              onToast(tr('movedBackToast', { b: undo.billNo }));
+              jobsDo.event(undo.billNo, 'moveBack', tr('movedBackToast', { b: undo.billNo }));
               setUndo(null); setFilter('all');
             }}><Undo2 size={18} aria-hidden="true" /> {tr('moveBackOk')}</button>
           </div>
@@ -137,8 +138,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
           <div className="sv-sheet-actions">
             <button className="tp-outline" onClick={() => setUndo(null)}>{tr('cancel')}</button>
             <button className="tp-primary" onClick={() => {
-              save(finishStitching(store, undo.billNo, now, by), null, 'saved');
-              onToast(tr('finishedToast', { b: undo.billNo }));
+              jobsDo.event(undo.billNo, 'finishStitching', tr('finishedToast', { b: undo.billNo }));
               setUndo(null);
             }}><CheckCircle2 size={18} aria-hidden="true" /> {tr('finishOk')}</button>
           </div>
@@ -146,7 +146,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
       )}
       {undo?.kind === 'cancel' && (
         <Sheet title={tr('cancelTitle', { b: undo.billNo })} onClose={() => setUndo(null)} closeLabel={tr('close')}
-          onSubmit={() => { save(cancelJob(store, undo.billNo, reason, now, by), tr('cancelledToast', { b: undo.billNo })); setUndo(null); }}>
+          onSubmit={() => { jobsDo.event(undo.billNo, 'cancel', tr('cancelledToast', { b: undo.billNo }), reason); setUndo(null); }}>
           <div className="ad-form">
             <p className="ad-confirm">{tr('cancelBody')}</p>
             <label>{tr('reason')} <small>({tr('optional')})</small>
@@ -168,8 +168,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, save
             <div className="sv-sheet-actions">
               <button className="tp-outline" onClick={() => setConfirm(null)}>{tr('cancel')}</button>
               <button className="tp-primary" onClick={() => {
-                save(makeActive(store, confirm, now, by), null, 'approved');
-                onToast(tr(reopen ? 'reopenedToast' : 'activeToast', { b: confirm }));
+                jobsDo.event(confirm, 'makeActive', tr(reopen ? 'reopenedToast' : 'activeToast', { b: confirm }));
                 setConfirm(null); setFilter('all');
               }}><PlayCircle size={18} aria-hidden="true" /> {tr(reopen ? 'reopen' : 'makeActiveOk')}</button>
             </div>

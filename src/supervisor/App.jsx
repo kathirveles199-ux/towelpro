@@ -14,6 +14,7 @@ import { USES_SERVER, serverSignOut } from '../shared/api.js';
 import { attendanceDay } from '../shared/attendance.js';
 import AttendanceTab from './Register.jsx';
 import { useAdminData } from '../shared/adminData.js';
+import { useServerData, onSignedOut } from '../shared/serverData.js';
 import { stockPrices, partStock } from '../shared/stock.js';
 import { withStatus, jobsOnDay } from './stage2.js';
 import { clockNow } from '../tailor/state.js';
@@ -65,6 +66,7 @@ export default function App() {
   // Job orders and which are active come from the admin and update live. Several orders can be
   // active at once (20 Dec 2026); each tailor works on the order assigned here.
   const admin = useAdminData();
+  const server = useServerData();
   const active = admin.activeJobs;
   const activeKey = admin.activeBills.join();
   const jobs = withStatus(admin.jobs, admin.activeBills).filter((j) => !j.cancelled);
@@ -72,6 +74,7 @@ export default function App() {
   const { tr } = ctx;
 
   useEffect(() => { writeJSON(SUPERVISOR_KEY, sv); }, [sv]);
+  onSignedOut('supervisor', () => writeJSON(SUPERVISOR_KEY, { ...readJSON(SUPERVISOR_KEY, {}), supervisorId: null }));
   useEffect(() => { document.documentElement.lang = sv.lang; }, [sv.lang]);
   useEffect(() => subscribe(TAILOR_KEY, setTailorState), []);
   // The owner (admin mode) can approve, fix and record too: take in floor changes made in another tab,
@@ -89,14 +92,14 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: sv.assignments ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {}, stockOuts: sv.stockOuts ?? [] };
+  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: (USES_SERVER ? server?.assignments : sv.assignments) ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {}, stockOuts: sv.stockOuts ?? [] };
   // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
   const prices = stockPrices(liveStore(), overlay, now);
   const handover = sv.handover ?? emptyHandover();
   const floor = useMemo(() => buildFloor(now, overlay, tailorState, active),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, sv.assignments, tailorState, activeKey, admin.jobs]);
+    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, sv.assignments, server?.assignments, tailorState, activeKey, admin.jobs]);
   const alerts = openAlerts(floor);
   // Everyone present today (tailors by sign-in, helpers and supervisors as marked).
   const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {} }),

@@ -11,7 +11,7 @@ import { withStatus, jobsOnDay, emptyHandover } from '../supervisor/stage2.js';
 import { clockNow } from '../tailor/state.js';
 import { formatTime } from '../tailor/rules.js';
 import { TAILOR_KEY, SUPERVISOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
-import { ADMIN_KEY, adminData } from '../shared/adminData.js';
+import { ADMIN_KEY, adminData, withServerOrders } from '../shared/adminData.js';
 import { emptyStore } from './rules.js';
 import { play } from '../shared/sounds.js';
 import Dashboard from '../supervisor/Dashboard.jsx';
@@ -45,6 +45,8 @@ import { attendanceDay } from '../shared/attendance.js';
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
 import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
+import { useServerData, onSignedOut } from '../shared/serverData.js';
+import { jobActions } from './jobActions.js';
 
 
 // The 10 tabs agreed in the requirements, plus Expenses (22 Dec 2026) and Calculator (23 Dec 2026). Stage 1 builds 1–4 and 7.
@@ -65,7 +67,7 @@ const TABS = [
 
 export default function App() {
   const [session, setSession] = useState(() => readJSON(SESSION_KEY, { lang: 'en', adminId: null }));
-  const [store, setStore] = useState(() => ({ ...emptyStore(), ...(readJSON(ADMIN_KEY) ?? {}) }));
+  const [saved, setStore] = useState(() => ({ ...emptyStore(), ...(readJSON(ADMIN_KEY) ?? {}) }));
   const [sv, setSv] = useState(() => readJSON(SUPERVISOR_KEY, {}));
   const [tailorState, setTailorState] = useState(() => readJSON(TAILOR_KEY));
   const [realNow, setRealNow] = useState(Date.now());
@@ -103,6 +105,7 @@ export default function App() {
   }, [session.adminId]);
 
   useEffect(() => { writeJSON(SESSION_KEY, session); }, [session]);
+  onSignedOut('admin', () => writeJSON(SESSION_KEY, { ...readJSON(SESSION_KEY, {}), adminId: null }));
   useEffect(() => { document.documentElement.lang = session.lang; }, [session.lang]);
   useEffect(() => subscribe(TAILOR_KEY, setTailorState), []);
   useEffect(() => subscribe(PIN_REQUESTS_KEY, () => setPinTick((n) => n + 1)), []);
@@ -133,17 +136,20 @@ export default function App() {
     if (sound) play(sound);
   };
 
+  // Job orders: from the server in the factory build.
+  const server = useServerData();
+  const store = useMemo(() => withServerOrders(saved, server), [saved, server]);
   const admin = adminData(store);
   // Several orders active at once (20 Dec 2026).
   const active = admin.activeJobs;
   const jobs = withStatus(admin.jobs, admin.activeBills);
   const jobsOn = (n) => (n === 0 ? active : jobsOnDay(n, admin.jobs));
   const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { ...emptyOverlay(), ...sv };
+  const overlay = { ...emptyOverlay(), ...sv, ...(USES_SERVER ? { assignments: server?.assignments ?? [] } : {}) };
   const handover = sv.handover ?? emptyHandover();
   const floor = useMemo(() => buildFloor(now, overlay, tailorState, active),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings]);
+    [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings, server?.assignments]);
   const alerts = openAlerts(floor);
   const pinReqs = openRequests(readJSON(PIN_REQUESTS_KEY, [])).map((r) => ({ ...r, person: allPeople(store).find((p) => p.id === r.id) })).filter((r) => r.person);
   const bellCount = alerts.length + pinReqs.length;
@@ -194,7 +200,8 @@ export default function App() {
   const current = TABS.find((x) => x.id === tab);
   // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
   const prices = stockPrices(store, overlay, now);
-  const shared = { ctx, floor, now, overlay, alerts, actions, store, save, admin, jobs, handover, prices, by: session.adminId };
+  const jobsDo = jobActions({ store, save, now, by: session.adminId, tr, toast: setToast });
+  const shared = { ctx, floor, now, overlay, alerts, actions, store, save, admin, jobs, handover, prices, by: session.adminId, jobsDo };
 
   return (
     <div className="tp-app sv-app ad-app">
@@ -287,7 +294,7 @@ export default function App() {
           {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} jobsOn={jobsOn} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}
           <SoundPicker lang={session.lang} />
-          <p className="tp-muted sv-note">{tr('sampleNote')}</p>
+          <p className="tp-muted sv-note">{tr(USES_SERVER ? 'serverNote' : 'sampleNote')}</p>
         </main>
       </div>
 

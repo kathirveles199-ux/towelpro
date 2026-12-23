@@ -73,7 +73,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
     expect(await migrate(pool)).toEqual([]);
     const { rows } = await pool.query('select s.name, t.start_hour, t.end_hour from shifts s join shift_timings t on t.shift_id = s.id');
     expect(rows).toEqual([{ name: 'Day', start_hour: 9, end_hour: 18 }]);
-    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '007_item_code.sql' });
+    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '008_order_cancel.sql' });
   });
 
   it('refuses data that breaks the rules', async () => {
@@ -267,6 +267,22 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       expect((await list(t)).myBill).toBe('A/9002');
       expect((await event('A/9002', 'finishStitching')).statusCode).toBe(200);
       expect((await list(t)).myBill).toBe('9001');
+    });
+
+    it('corrects, cancels and restores a queued job order', async () => {
+      const order = async () => (await list(a)).jobs.find((j) => j.billNo === '9300');
+      const item = { name: 'Bath', towelType: 'Bath towel', dimensions: '30 x 60', colours: 'White', quantity: '100', rates: { '1/4': '0.3', '1/2': '0.8', '3/4': '1' } };
+      const draft = { billNo: '9300', company: 'Test Textiles', received: '2026-12-20', receivedBy: 'Owner', deadline: '2026-12-30', items: [item] };
+      expect((await send('POST', '/api/job-orders', a, draft)).statusCode).toBe(201);
+      const changed = { ...draft, company: 'New Name', items: [{ ...item, quantity: '150', rates: { ...item.rates, '1/2': '0.9' } }] };
+      expect((await send('PUT', '/api/job-orders/9300', a, changed)).statusCode).toBe(200);
+      expect(await order()).toMatchObject({ company: 'New Name', items: [{ id: '9300-1', quantity: 150, rates: { '1/2': 90 } }] });
+      expect((await send('POST', '/api/job-orders/9300/events', a, { event: 'cancel', reason: 'twice' })).statusCode).toBe(200);
+      expect(await order()).toMatchObject({ cancelReason: 'twice', cancelledBy: 'A01' });
+      expect((await send('PUT', '/api/job-orders/9300', a, draft)).statusCode).toBe(409);
+      expect((await send('POST', '/api/job-orders/9300/events', a, { event: 'makeActive' })).statusCode).toBe(409);
+      expect((await send('POST', '/api/job-orders/9300/events', a, { event: 'restore' })).statusCode).toBe(200);
+      expect((await order()).cancelledAt).toBeUndefined();
     });
   });
 
