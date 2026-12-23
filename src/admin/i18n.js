@@ -213,7 +213,7 @@ const A = {
   p_d7: ['Last 7 days', 'கடந்த 7 நாட்கள்'],
   p_d30: ['Last 30 days', 'கடந்த 30 நாட்கள்'],
   sampleNote: ['Demo with sample data only. Earlier days, other employees and costs are invented for the demo.', 'மாதிரித் தரவுடன் டெமோ மட்டும். முந்தைய நாட்கள், பிற பணியாளர்கள், செலவுகள் டெமோவுக்காக உருவாக்கப்பட்டவை.'],
-  serverNote: ['Job orders and tailor assignments are saved on the server. The other screens still show sample data.', 'ஜாப் ஆர்டர்களும் டெய்லர் ஒதுக்கீடுகளும் சர்வரில் சேமிக்கப்படுகின்றன. மற்ற திரைகள் இன்னும் மாதிரித் தரவைக் காட்டுகின்றன.'],
+  serverNote: ['Job orders, today\u2019s floor, approvals, repairs and assignments are saved on the server. The other screens still show sample data.', 'ஜாப் ஆர்டர்கள், இன்றைய தளம், ஒப்புதல்கள், பழுதுகள், ஒதுக்கீடுகள் சர்வரில் சேமிக்கப்படுகின்றன. மற்ற திரைகள் இன்னும் மாதிரித் தரவைக் காட்டுகின்றன.'],
   set_shift: ['Shift timings', 'ஷிப்ட் நேரம்'],
   otLimit: ['Latest overtime time', 'கூடுதல் நேரம் அதிகபட்சம் வரை'],
   otNoLimit: ['No limit', 'வரம்பு இல்லை'],

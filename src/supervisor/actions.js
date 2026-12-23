@@ -7,6 +7,7 @@ import { addStockIn, addIssue, stockItems, threadUnit } from '../shared/stock.js
 import { assignOrder } from '../shared/orders.js';
 import { USES_SERVER } from '../shared/api.js';
 import { send } from '../shared/serverData.js';
+import { sendFloor, refreshFloor } from '../shared/serverFloor.js';
 import { liveStore } from '../shared/settings.js';
 import { play } from '../shared/sounds.js';
 import { setAttendance } from '../shared/attendance.js';
@@ -18,23 +19,42 @@ export const pickOverlay = (s) => Object.fromEntries(OVERLAY_KEYS.filter((k) => 
 
 // update(fn): fn gets the current floor record and returns the parts that change.
 export function floorActions({ floor, now, by, update, tr, toast, ui }) {
+  // Factory build: the server records it; answers true when saved.
+  const tell = async (url, body) => {
+    const r = await sendFloor(url, body);
+    if (!r.ok && r.code !== 'busy') toast(tr(r.code === 'offline' ? 'offlineNotSaved' : 'notSaved'));
+    return r.ok;
+  };
+  const approved = (name, entries) => toast(tr('approvedToast', { n: entries.reduce((a, e) => a + e.qty - Number(e.returned), 0), name }));
+  const toSend = (entries) => ({ entries: entries.map((e) => ({ lineId: e.lineId, returned: Number(e.returned) })) });
   return {
+    approveEarlier: async (entries, name) => {
+      if (!await tell('/api/floor/approvals', toSend(entries))) return;
+      play('saved'); approved(name, entries);
+    },
     open: (id, approve = false) => ui.open(id, approve),
     pickMachine: (tailorId) => ui.pick(tailorId),
     askFix: (alert) => ui.askFix(alert),
-    changeMachine: (tailorId, to) => {
+    changeMachine: async (tailorId, to) => {
       const a = floor.find((x) => x.id === tailorId); const b = floor.find((x) => x.machine === to);
-      update((s) => changeMachine(s, floor, tailorId, to, now, by));
+      if (USES_SERVER) { if (!await tell('/api/floor/moves', { tailorId, toMachine: to })) return; }
+      else update((s) => changeMachine(s, floor, tailorId, to, now, by));
       play('machineChanged');
       toast(tr('swappedToast', { a: a.name, to, b: b.name, from: a.machine }));
       ui.pick(null);
     },
     // Needle changes are marked done at once; a repair asks for the service cost first (S-08).
     // Parts fitted while fixing are recorded against the machine and the alert; their total is part of the repair cost.
-    fix: (alertId, extra = {}) => update((s) => ({
-      ...fixAlert(s, alertId, now, by, extra),
-      ...(extra.parts?.length ? { partChanges: addPartChanges(s.partChanges, extra.machine, extra.parts, 'repair', now, by, { alertId, note: extra.note ?? '' }) } : {}),
-    })),
+    fix: async (alertId, extra = {}) => {
+      if (USES_SERVER) {
+        return tell(`/api/floor/alerts/${encodeURIComponent(alertId)}/fix`, { ...(extra.costPaise ? { servicePaise: extra.costPaise } : {}), ...(extra.note ? { note: extra.note } : {}) });
+      }
+      update((s) => ({
+        ...fixAlert(s, alertId, now, by, extra),
+        ...(extra.parts?.length ? { partChanges: addPartChanges(s.partChanges, extra.machine, extra.parts, 'repair', now, by, { alertId, note: extra.note ?? '' }) } : {}),
+      }));
+      return true;
+    },
     // Routine maintenance: parts changed without a breakdown.
     recordParts: (machine, lines, note) => {
       update((s) => ({ partChanges: addPartChanges(s.partChanges, machine, lines, 'maintenance', now, by, { note }) }));
@@ -49,6 +69,7 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
         const r = await send('POST', '/api/assignments', { tailorId: tailor.id, billNo });
         if (!r.ok) { toast(tr(r.data.code === 'offline' ? 'offlineNotSaved' : 'notSaved')); return; }
       } else update((s) => ({ assignments: assignOrder(s, tailor.id, billNo, now, by).assignments }));
+      if (USES_SERVER) refreshFloor();
       play('saved');
       toast(tr('assignedToast', { name: tailor.name, b: billNo }));
     },
@@ -97,11 +118,11 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       play('saved');
       toast(tr('attendanceSaved', { name: row.name }));
     },
-    approve: (tailor, entries) => {
-      update((s) => approveBatch(s, entries, now, by));
+    approve: async (tailor, entries) => {
+      if (USES_SERVER) { if (!await tell('/api/floor/approvals', toSend(entries))) return; }
+      else update((s) => approveBatch(s, entries, now, by));
       play('saved');
-      const n = entries.reduce((a, e) => a + e.qty - Number(e.returned), 0);
-      toast(tr('approvedToast', { n, name: tailor.name }));
+      approved(tailor.name, entries);
       ui.open(null);
     },
   };

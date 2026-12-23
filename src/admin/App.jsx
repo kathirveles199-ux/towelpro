@@ -46,6 +46,8 @@ import { attendanceDay } from '../shared/attendance.js';
 import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 import { useServerData, onSignedOut } from '../shared/serverData.js';
+import { useServerFloor } from '../shared/serverFloor.js';
+import EarlierPending from '../supervisor/EarlierPending.jsx';
 import { jobActions } from './jobActions.js';
 
 
@@ -138,18 +140,19 @@ export default function App() {
 
   // Job orders: from the server in the factory build.
   const server = useServerData();
+  const serverFloor = useServerFloor();
   const store = useMemo(() => withServerOrders(saved, server), [saved, server]);
   const admin = adminData(store);
   // Several orders active at once (20 Dec 2026).
   const active = admin.activeJobs;
   const jobs = withStatus(admin.jobs, admin.activeBills);
   const jobsOn = (n) => (n === 0 ? active : jobsOnDay(n, admin.jobs));
-  const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { ...emptyOverlay(), ...sv, ...(USES_SERVER ? { assignments: server?.assignments ?? [] } : {}) };
+  const now = USES_SERVER ? realNow : clockNow(tailorState?.clock ?? null, realNow);
+  const overlay = { ...emptyOverlay(), ...sv, ...(USES_SERVER ? { assignments: server?.assignments ?? [], approvals: {}, moves: serverFloor.moves, fixedAlerts: serverFloor.fixedAlerts } : {}) };
   const handover = sv.handover ?? emptyHandover();
-  const floor = useMemo(() => buildFloor(now, overlay, tailorState, active),
+  const floor = useMemo(() => (USES_SERVER ? serverFloor.tailors : buildFloor(now, overlay, tailorState, active)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings, server?.assignments]);
+    [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings, server?.assignments, serverFloor]);
   const alerts = openAlerts(floor);
   const pinReqs = openRequests(readJSON(PIN_REQUESTS_KEY, [])).map((r) => ({ ...r, person: allPeople(store).find((p) => p.id === r.id) })).filter((r) => r.person);
   const bellCount = alerts.length + pinReqs.length;
@@ -279,6 +282,7 @@ export default function App() {
                 extra={<CostStrip ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} store={store} jobs={admin.jobs} />} />
             </>
           )}
+          {tab === 'floor' && USES_SERVER && <EarlierPending ctx={ctx} data={serverFloor} jobs={admin.jobs} onApprove={actions.approveEarlier} />}
           {tab === 'floor' && <FloorHistory {...shared} jobsOn={jobsOn} />}
           {tab === 'jobs' && <JobOrders {...shared} onToast={setToast} />}
           {tab === 'machines' && <AdminMachines {...shared} />}
@@ -311,7 +315,7 @@ export default function App() {
       )}
       {fixFor && (
         <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(store, overlay, floor, now)} onReceive={actions.receiveStock}
-          onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
+          onSave={async (extra) => { if (await actions.fix(fixFor.id, extra) === false) return; play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => {
         try { save(resetPin(store, pinFor.id, pin, Date.now(), session.adminId), tr('pinSaved', { name: pinFor.name })); afterPinReset(pinFor.id, Date.now(), session.adminId); } catch { setToast(tr('notSaved')); }

@@ -3,6 +3,7 @@ import Sheet from './Sheet.jsx';
 import PartLines, { linesReady } from './PartLines.jsx';
 import { parseCost } from './stage2.js';
 import { linesTotalPaise } from '../shared/parts.js';
+import { USES_SERVER } from '../shared/api.js';
 import { formatTime, formatRupees } from '../tailor/rules.js';
 
 // Marking a repair done (BR-05): parts replaced or repaired, each with the price paid, plus the
@@ -28,8 +29,11 @@ export default function FixSheet({ ctx, alert, onSave, onClose, stock, onReceive
     <Sheet title={tr('markFixedTitle', { m: alert.machine })} sub={`${alert.tailorName} · ${tr('repairAlert')} · ${tr('since', { t: formatTime(alert.at) })}`}
       onClose={onClose} onSubmit={save} closeLabel={tr('close')}>
       <div className="tp-form sv-form">
-        <h3 className="sv-h3">{tr('partsChanged')} <small className="tp-muted">({tr('optional')})</small></h3>
-        <PartLines ctx={ctx} lines={lines} onChange={setLines} showErrors={tried} stock={stock} onReceive={onReceive} machine={alert.machine} />
+        {/* Factory build: stock is not on the server yet, so parts are not asked (they would not be saved). */}
+        {!USES_SERVER && <>
+          <h3 className="sv-h3">{tr('partsChanged')} <small className="tp-muted">({tr('optional')})</small></h3>
+          <PartLines ctx={ctx} lines={lines} onChange={setLines} showErrors={tried} stock={stock} onReceive={onReceive} machine={alert.machine} />
+        </>}
         <label>{tr('labourLabel')}
           <input value={labour} inputMode="decimal" placeholder="0" aria-invalid={!!error} aria-describedby="fx-help"
             onChange={(e) => { setLabour(e.target.value.replace(/[^\d.]/g, '')); setError(null); }} />

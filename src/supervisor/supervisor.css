@@ -462,3 +462,10 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 }
 
 .sv-bottle { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; min-height: 44px; }
+/* Factory build: pieces waiting from earlier days. */
+.sv-earlier-group { border-top: 1px solid var(--tp-line, #d8dee6); padding: 10px 0; display: grid; gap: 8px; }
+.sv-earlier-group h3 { margin: 0; font-size: 15px; }
+.sv-earlier-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sv-earlier-group li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.sv-earlier-group input { width: 76px; margin-left: 6px; min-height: 40px; }
+.sv-earlier-group > button { justify-self: start; }

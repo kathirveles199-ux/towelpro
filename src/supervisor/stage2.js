@@ -8,6 +8,7 @@ import { ROSTER, pastSampleDay, tailorTotals, emptyOverlay, dayKey } from './flo
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS, SAMPLE_PRICES, earlierEntered } from '../shared/adminData.js';
+import { USES_SERVER } from '../shared/api.js';
 import { activeJobs, sampleBillsOnDay, lineBill } from '../shared/orders.js';
 
 const DAY_MS = 24 * HOUR_MS;
@@ -283,7 +284,8 @@ export const emptyHandover = () => ({ ready: [], dispatches: [] });
 
 // The flow for one job order, item by item: arrival → stitching → to complete → ready → dispatched.
 export function handoverFlow(job, floor, now, handover = emptyHandover()) {
-  const early = EARLIER[job.billNo] ?? { approved: {}, ready: {}, dispatches: [] };
+  const early = USES_SERVER ? { approved: job.earlierApproved ?? {}, ready: {}, dispatches: [] }
+    : EARLIER[job.billNo] ?? { approved: {}, ready: {}, dispatches: [] };
   // Today's entry lines for this order's items (item ids are unique per order; lines also carry the bill).
   // Counted for any order that is or was active (its stitching may have finished today).
   const today = (itemId, key) => (!job.queued ? floor.reduce((a, t) => a + t.slots.flatMap((s) => s.lines)
@@ -298,7 +300,7 @@ export function handoverFlow(job, floor, now, handover = emptyHandover()) {
   const damages = mine(handover.damages ?? []);
   const items = job.items.map((it) => {
     const stitched = job.active ? (earlierEntered(job)[it.id] ?? 0) + today(it.id, 'qty')
-      : job.queued ? 0 : (early.approved[it.id] ?? earlierEntered(job)[it.id] ?? 0) + today(it.id, 'qty');
+      : job.queued ? 0 : ((USES_SERVER ? undefined : early.approved[it.id]) ?? earlierEntered(job)[it.id] ?? 0) + today(it.id, 'qty');
     const approved = (early.approved[it.id] ?? 0) + today(it.id, 'approved');
     const ready = (early.ready[it.id] ?? 0) + readyRecords.reduce((a, r) => a + (r.items[it.id] ?? 0), 0);
     const dispatched = dispatches.reduce((a, d) => a + (d.items[it.id] ?? 0), 0);

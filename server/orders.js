@@ -61,8 +61,23 @@ const loadAssignments = async (db) => (await db.query('select tailor_id, bill_no
 
 // What each role may see: the admin everything; the supervisor no customer prices;
 // the tailor only the orders being stitched, no customer prices, and which one is theirs.
+// Pieces entered before today, per item: today's are counted from the floor. Without this an order's
+// progress would start again from zero every morning.
+async function addEarlier(pool, jobs, now) {
+  const { rows } = await pool.query(
+    `select l.item_id, sum(l.qty)::int as qty, coalesce(sum(l.approved), 0)::int as approved
+       from piece_lines l join hour_slots s on s.id = l.slot_id join tailor_shifts d on d.id = s.tailor_shift_id
+      where d.work_date < $1 group by l.item_id`, [new Date(now).toLocaleDateString('en-CA')]);
+  const by = new Map(rows.map((r) => [r.item_id, r]));
+  for (const j of jobs) {
+    j.earlier = Object.fromEntries(j.items.filter((i) => by.has(i.id)).map((i) => [i.id, by.get(i.id).qty]));
+    j.earlierApproved = Object.fromEntries(j.items.filter((i) => by.has(i.id)).map((i) => [i.id, by.get(i.id).approved]));
+  }
+}
+
 export async function ordersFor(pool, session, now) {
   const store = await loadStore(pool);
+  await addEarlier(pool, store.jobOrders, now);
   const active = activeJobs(store.jobOrders, store.activeBills);
   if (session.mode === 'admin') return { jobs: store.jobOrders, activeBills: active.map((j) => j.billNo), assignments: await loadAssignments(pool) };
   const safe = withoutPrices({ jobs: store.jobOrders, activeJobs: active });

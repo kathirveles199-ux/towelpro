@@ -102,4 +102,5 @@ export function findItem(jobs, itemId) {
   return null;
 }
 
-export const earlierEntered = (job) => EARLIER_ENTERED[job?.billNo] ?? {};
+// Factory build: the server counts them; the sample figures never stand in.
+export const earlierEntered = (job) => (USES_SERVER ? job?.earlier : EARLIER_ENTERED[job?.billNo]) ?? {};

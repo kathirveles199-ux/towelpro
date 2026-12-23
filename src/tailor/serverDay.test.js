@@ -18,4 +18,12 @@ describe('the tailor screen with the server', () => {
     expect(first.machineNotice).toBeFalsy();
     expect(reducer(first, { ...day, machine: 'M09' }).machineNotice).toEqual({ from: 'M07', to: 'M09', at: 1000 });
   });
+
+  it('waits while the machine moved to is under repair', () => {
+    const start = reducer({ ...initialState, tailorId: 'T12' }, { type: 'START_SHIFT', now: new Date(2026, 11, 28, 10, 0).getTime() });
+    const move = { type: 'APPLY_SUPERVISOR', overlay: {}, homeMachine: 'M12', now: new Date(2026, 11, 28, 10, 20).getTime() };
+    const waiting = reducer(start, { ...move, machine: 'M07', broken: true });
+    expect(waiting.shift.pause).toMatchObject({ reason: 'repair' });
+    expect(reducer(waiting, { ...move, machine: 'M07', broken: false }).shift.pause).toBeNull();
+  });
 });

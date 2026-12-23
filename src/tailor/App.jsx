@@ -12,6 +12,7 @@ import { tailorById, shiftAt, shiftList, shiftOnDay } from '../shared/settings.j
 import { useAdminData } from '../shared/adminData.js';
 import { useServerData, onSignedOut } from '../shared/serverData.js';
 import { billAt, jobsForSlot } from '../shared/orders.js';
+import { buildFloor, openAlerts, emptyOverlay } from '../supervisor/floor.js';
 import { goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 
@@ -92,7 +93,9 @@ export default function App() {
       const at = clockNow(me?.clock ?? null);
       const home = tailorById(me?.tailorId);
       const machine = home ? machineAt(home.id, home.machine, todaysMoves(sup.moves, at), at) : null;
-      rawDispatch({ type: 'APPLY_SUPERVISOR', overlay: sup, machine, homeMachine: home?.machine, now: at });
+      const floor = buildFloor(at, { ...emptyOverlay(), ...sup }, me?.shift ? me : null);
+      const broken = !!machine && openAlerts(floor).some((a) => a.kind === 'repair' && a.machine === machine);
+      rawDispatch({ type: 'APPLY_SUPERVISOR', overlay: sup, machine, homeMachine: home?.machine, broken, now: at });
       setAssignments(sup.assignments ?? []);
     };
     apply(readJSON(SUPERVISOR_KEY));
