@@ -12,7 +12,7 @@ const hrs = (ms) => (ms ? `${Math.floor(ms / 3600000)}h ${String(Math.round((ms 
 
 // One day's attendance (A-12, S-16, S-17): who came, in and out, total and working hours, machine.
 // The supervisor and the owner can mark someone present or absent and correct times; each change is kept.
-export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEdit = true }) {
+export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEdit = true, selfId = null }) {
   const { tr, lang } = ctx;
   const [role, setRole] = useState('all');
   const [edit, setEdit] = useState(null);
@@ -59,7 +59,8 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
                   <td className="num">{r.present ? hrs(r.workingMs) : '—'}</td>
                   <td className="num">{r.overtimeMs ? hrs(r.overtimeMs) : '—'}</td>
                   <td>{r.machines?.length ? r.machines.join(', ') : '—'}</td>
-                  {canEdit && (
+                  {canEdit && r.id === selfId && <td><small className="tp-muted">{tr('att_ownByOwner')}</small></td>}
+                  {canEdit && r.id !== selfId && (
                     <td>
                       <button type="button" className={r.unmarked ? 'tp-primary sv-att-btn' : 'tp-link sv-att-btn'} onClick={() => setEdit(r)}
                         aria-label={`${r.unmarked ? tr('att_mark') : tr('att_correct')}: ${r.name}`}>
@@ -146,12 +147,12 @@ function CorrectSheet({ ctx, row, dayStart, onClose, onSave }) {
 }
 
 // Supervisor: today's attendance in a pop-up, with the last 7 days for forgotten sign-outs (S-16, S-17).
-export function AttendanceSheet({ ctx, now, floor, tailorState, overlay, jobsOn, actions, onClose }) {
+export function AttendanceSheet({ ctx, now, floor, tailorState, overlay, jobsOn, actions, onClose, selfId }) {
   const { tr, lang } = ctx;
   const [back, setBack] = useState(0);
   const day = atHour(now, 0) - back * 24 * HOUR_MS;
   const rows = useMemo(() => attendanceDay(day, {
-    now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections: overlay.attendance ?? {}, moves: overlay.moves ?? [],
+    now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections: overlay.attendance ?? {}, moves: overlay.moves ?? [], staffShifts: overlay.staffShifts ?? {},
   }), [day, now, floor, tailorState, overlay, jobsOn]);
   const label = back === 0 ? tr('today') : new Date(day).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   return (
@@ -161,7 +162,7 @@ export function AttendanceSheet({ ctx, now, floor, tailorState, overlay, jobsOn,
         <b>{label}</b>
         <button type="button" className="tp-outline tp-icon" disabled={back === 0} onClick={() => setBack(back - 1)} aria-label={tr('nextDay')}><ChevronRight size={18} aria-hidden="true" /></button>
       </div>
-      <AttendanceDay ctx={ctx} rows={rows} dayStart={day} now={now} actions={actions} />
+      <AttendanceDay ctx={ctx} rows={rows} dayStart={day} now={now} actions={actions} selfId={selfId} />
     </Sheet>
   );
 }

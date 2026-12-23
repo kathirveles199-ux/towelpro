@@ -1,6 +1,9 @@
 // Attendance & Hours (A-11 to A-13, S-16, S-17, BR-14, BR-15).
 // - Tailors: in time = Start in tailor mode; out time = End shift, or the end of the shift if they forget (marked "auto").
-// - Helpers and supervisors: marked present by the supervisor or the owner.
+// - Supervisors: in time = Start on their clock screen, out time = End shift (21 Dec 2026). If they never
+//   press End, the out time becomes the end of the shift once overtime can no longer run (marked "auto").
+// - Helpers: marked present by the supervisor or the owner (daily wage, attendance only: 21 Dec 2026).
+// - Nobody corrects their own attendance: a supervisor's record is corrected by the owner (21 Dec 2026).
 // - Any sign-in or mark counts as a present day (client's choice, 18 Dec 2026).
 // - Working hours exclude pauses and repair time; total hours run from in to out.
 // - Every correction keeps who changed it, when, and what it was before (BR-13).
@@ -63,7 +66,7 @@ function tailorDay(p, day, now, floorEntry, tailorState, moves) {
 }
 
 // Everyone's attendance for one day. `floor` = that day's floor; `corrections` = the shared record's attendance.
-export function attendanceDay(dayStart, { now, floor = [], tailorState = null, corrections = {}, moves = [], store } = {}) {
+export function attendanceDay(dayStart, { now, floor = [], tailorState = null, corrections = {}, moves = [], store, staffShifts = {} } = {}) {
   const day = atHour(dayStart, 0);
   const key = dateKey(day);
   const isFuture = day > atHour(now, 0);
@@ -85,6 +88,15 @@ export function attendanceDay(dayStart, { now, floor = [], tailorState = null, c
       // SAMPLE: one tailor a day forgot to sign out; the out time became the end of the shift (BR-14).
       if (row.present && row.sampleForgotCandidate && sampleForgot(p.id, day, forgotIds)) row = { ...row, outAuto: true };
       if (t) row.machines = [...new Set(machineTimeline(p.id, t.homeMachine ?? t.machine, dayMoves, day, Math.min(now, day + DAY_MS)).map((s) => s.machine))];
+    } else if (p.role === 'supervisor' && staffShifts[key]?.[p.id]) {
+      // The supervisor's own Start / End shift.
+      const own = staffShifts[key][p.id];
+      const occ = shiftOnDay(day, p.shiftId ?? 'D');
+      const auto = !own.out && now >= occ.otEnd;
+      const out = own.out ?? (auto ? occ.end : null);
+      const until = out ?? now;
+      const totalMs = Math.max(0, until - own.in);
+      row = { present: true, in: own.in, out, outAuto: auto, totalMs, workingMs: totalMs, source: 'app' };
     } else if (p.sample && dateKey(day) !== dateKey(now) && sampleMarked(p, day)) {
       const occ = shiftOnDay(day, p.shiftId ?? 'D');
       const inAt = occ.start; const out = occ.end;
@@ -134,6 +146,8 @@ export function validateCorrection(f, overnight = false) {
 // Saves a correction for one person on one day, keeping the earlier version (BR-13).
 export function setAttendance(att = {}, key, id, form, row, now, by) {
   if (Object.keys(validateCorrection(form, true)).length) throw new Error('Invalid attendance');
+  // Nobody corrects their own attendance (21 Dec 2026): the owner corrects a supervisor's.
+  if (by === id) throw new Error('Own attendance');
   const before = (att[key] ?? {})[id];
   const was = before
     ? { present: before.present, in: before.in, out: before.out, by: before.by, at: before.at }

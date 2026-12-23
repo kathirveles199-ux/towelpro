@@ -24,7 +24,7 @@ export { roster };
 const SAMPLE_REPAIRS = { T04: 10 * 60 + 20, T15: 11 * 60 + 40 };
 const SAMPLE_NEEDLE = { T09: 14 * 60 + 5 };
 
-export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {}, attendance: {}, partChanges: [], stockIns: [], assignments: [] });
+export const emptyOverlay = () => ({ approvals: {}, fixedAlerts: {}, moves: [], consumableAdds: [], consumableEdits: {}, attendance: {}, partChanges: [], stockIns: [], assignments: [], staffShifts: {} });
 
 function mulberry32(a) {
   return () => {

@@ -31,10 +31,11 @@ export const SAMPLE_PEOPLE = [
   ...TAILOR_NAMES.map((name, i) => ({ id: `T${pad(i + 1)}`, name, role: 'tailor', machine: `M${pad(i + 1)}` })),
   { id: 'S01', name: 'Selvam', role: 'supervisor', salaryPaise: 2200000 },
   { id: 'S02', name: 'Bhuvana', role: 'supervisor', salaryPaise: 2000000 },
-  { id: 'H01', name: 'Pavithra', role: 'helper', salaryPaise: 1200000 },
-  { id: 'H02', name: 'Sumathi', role: 'helper', salaryPaise: 1150000 },
-  { id: 'H03', name: 'Ravi', role: 'helper', salaryPaise: 1200000 },
-  { id: 'H04', name: 'Kannan', role: 'helper', salaryPaise: 1100000 },
+  // Helpers are paid a daily wage (client, 21 Dec 2026). SAMPLE amounts.
+  { id: 'H01', name: 'Pavithra', role: 'helper', dailyWagePaise: 50000 },
+  { id: 'H02', name: 'Sumathi', role: 'helper', dailyWagePaise: 48000 },
+  { id: 'H03', name: 'Ravi', role: 'helper', dailyWagePaise: 50000 },
+  { id: 'H04', name: 'Kannan', role: 'helper', dailyWagePaise: 46000 },
 ].map((p, i) => ({
   ...p, sample: true, active: true, ...(DEMO_PINS[p.id] ? { pin: DEMO_PINS[p.id] } : {}),
   // SAMPLE joining dates and designations.

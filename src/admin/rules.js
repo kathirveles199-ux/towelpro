@@ -28,6 +28,21 @@ export function rupeesToPaise(value, max) {
   return { paise: Math.round(n * 100) };
 }
 
+// ---------- pay (21 Dec 2026) ----------
+// Tailors: per piece. Helpers: a daily wage, paid for each present day (attendance only).
+// Supervisors: a monthly salary. The form's one amount field means the right one for the role.
+export const PAY = {
+  helper: { field: 'dailyWagePaise', max: 5000, per: 'day' },
+  supervisor: { field: 'salaryPaise', max: 200000, per: 'month' },
+};
+export function payOf(p) {
+  const rule = PAY[p?.role];
+  if (!rule) return null;
+  return { per: rule.per, paise: p[rule.field] ?? null };
+}
+export const validatePay = (role, amount) => (PAY[role] ? rupeesToPaise(amount, PAY[role].max).error ?? null : null);
+export const payFields = (role, amount) => (PAY[role] ? { [PAY[role].field]: rupeesToPaise(amount, PAY[role].max).paise } : {});
+
 // ---------- job orders (A-03, A-04, BR-02, BR-06) ----------
 export const STITCHES = ['1/4', '1/2', '3/4'];
 // sides: stitched on 4 sides or 2 sides (from the bill); design: the towel's design name or code (optional).
@@ -190,8 +205,8 @@ export function validateEmployee(d, staff) {
   const phone = d.phone.replace(/[\s-]/g, '').replace(/^\+?91/, '');
   if (!phone) e.phone = 'required';
   else if (!/^[6-9]\d{9}$/.test(phone)) e.phone = 'phoneFormat';
-  // Helpers and supervisors are on a monthly salary (tailors are paid per piece).
-  if (d.role !== 'tailor') { const r = rupeesToPaise(d.salary, 200000); if (r.error) e.salary = r.error; }
+  // Helpers: daily wage. Supervisors: monthly salary. Tailors: per piece.
+  { const bad = validatePay(d.role, d.salary); if (bad) e.salary = bad; }
   return { ...e, ...validatePersonExtras({ joinedOn: d.joinedOn ?? '', designation: d.designation, photo: d.photo }, d.today ?? '9999-12-31') };
 }
 
@@ -203,7 +218,7 @@ export function addEmployee(store, d, staff, now, by) {
     id: d.id.trim().toUpperCase(), name: d.name.trim(), role: d.role,
     phone: d.phone.replace(/[\s-]/g, '').replace(/^\+?91/, ''), pin: d.pin, joinedAt: now, createdBy: by,
     joinedOn: d.joinedOn, designation: (d.designation ?? '').trim(), ...(d.photo ? { photo: d.photo } : {}),
-    ...(d.role !== 'tailor' ? { salaryPaise: rupeesToPaise(d.salary, 200000).paise } : {}),
+    ...payFields(d.role, d.salary),
   };
   return { ...store, employees: [...(store.employees ?? []), emp], log: logged(store, { at: now, by, action: 'addEmployee', id: emp.id }) };
 }
@@ -218,8 +233,11 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
     // Helpers and supervisors: attendance is marked by the supervisor (S-16); sample presence here.
     // Present days from attendance: marked by the supervisor or owner (S-16), corrections included.
     const present = Array.from({ length: days }, (_, n) => atHour(now, 0) - n * DAY_MS)
-      .filter((d) => attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {} }).find((r) => r.id === emp.id)?.present).length;
-    return { ...base, presentDays: present, salaryPaise: emp.salaryPaise ?? null, perDay: [], submitted: 0, approved: 0, returned: 0, earningsPaise: 0, machines: [], repairs: [] };
+      .filter((d) => attendanceDay(d, { now, floor: [], corrections: overlay.attendance ?? {}, staffShifts: overlay.staffShifts ?? {} }).find((r) => r.id === emp.id)?.present).length;
+    // Helpers earn their daily wage for each present day in the period; supervisors have a monthly salary.
+    const pay = payOf(emp);
+    const wageEarnedPaise = pay?.per === 'day' && pay.paise ? present * pay.paise : null;
+    return { ...base, presentDays: present, pay, salaryPaise: emp.salaryPaise ?? null, wageEarnedPaise, perDay: [], submitted: 0, approved: 0, returned: 0, earningsPaise: 0, machines: [], repairs: [] };
   }
   const rosterT = ROSTER.find((r) => r.id === emp.id);
   const today = floor.find((t) => t.id === emp.id);
