@@ -113,7 +113,7 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 | `supervisor.html` | Page entry for supervisor mode. |
 | `src/supervisor/floor.js` | Supervisor rules as plain functions: 20-machine sample floor, live tailor view, dashboard figures, pieces by hour, alerts, batch approval and return validation. |
 | `src/supervisor/floor.test.js` | 14 automated tests, including the two-way link with tailor mode. |
-| `src/supervisor/App.jsx` | Shell, sign-in, tabs, shared clock, toast. |
+| `src/supervisor/App.jsx` | Shell, sign-in, side menu (`src/shared/SideMenu.jsx`), shared clock, toast. |
 | `src/supervisor/Dashboard.jsx` | Alerts, cards, machine map, pieces by hour, job order. |
 | `src/supervisor/Floor.jsx` | Hour filter and machine cards. |
 | `src/supervisor/TailorSheet.jsx` | A tailor's day and the count-and-approve form. |
@@ -145,3 +145,5 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 - Machine costs over a period use today's machine assignment for "assigned to"; the backend will keep the full history.
 - Approvals cannot be undone yet; a correction flow with a reason (BR-13) comes with the backend audit log.
 - "To approve" counts can be large in the demo because sample tailors leave the last two hours uncounted.
+
+**Menu (23 Dec 2026):** the sections are in a side menu, as in admin mode, instead of tabs at the bottom. Where this document says "tab", read "menu section".

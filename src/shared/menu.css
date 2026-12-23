@@ -1,0 +1,57 @@
+/* The side menu shared by the admin and supervisor screens: always shown on wide screens (1024px and up);
+   on phones and tablets it slides in from the left when the Menu button is pressed. */
+
+.ad-app { padding-bottom: 0; }
+.ad-app .tp-top { padding: 10px 16px; }
+.ad-body { display: block; }
+.ad-title { font-size: 22px; margin: 2px 0 12px; }
+.ad-nav { position: sticky; top: var(--ad-top, 60px); z-index: 4; background: var(--paper); border-bottom: 1px solid var(--line); }
+.ad-nav ul { list-style: none; margin: 0; padding: 6px 8px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.ad-nav button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 600; font-size: 15px; white-space: nowrap; position: relative; }
+.ad-nav button:hover { background: var(--wash); color: var(--ink); }
+.ad-nav button.on { background: var(--tp-blue-050); color: var(--tp-blue-700); }
+/* The thread mark: the active section is "stitched" with an amber line. */
+.ad-nav button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 3px; background: var(--tp-amber); }
+.ad-nav button.is-later { color: #6B7690; }
+.ad-nav small { font-size: 11px; font-weight: 700; color: var(--tp-amber-text); background: var(--tp-amber-050); border-radius: 99px; padding: 1px 7px; }
+.ad-nav button:focus-visible { outline: 3px solid var(--indigo); outline-offset: -3px; }
+
+@media (min-width: 1024px) {
+  .ad-body { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: start; }
+  .ad-nav { top: var(--ad-top, 60px); height: calc(100vh - var(--ad-top, 60px)); border-bottom: 0; border-right: 1px solid var(--line); overflow-y: auto; }
+  .ad-nav ul { flex-direction: column; overflow: visible; padding: 14px 10px; gap: 2px; }
+  .ad-nav li:nth-child(5) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .ad-nav button { width: 100%; min-height: 46px; }
+  .ad-nav button.on::after { left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; }
+  .ad-nav small { margin-left: auto; }
+  .ad-main { margin: 0; padding: 22px 28px 40px; }
+  .ad-title { font-size: 26px; margin-bottom: 16px; }
+}
+@media (min-width: 720px) { .ad-app .tp-top { padding: 10px 24px; } }
+@media (min-width: 1024px) {
+  .ad-body { background: linear-gradient(90deg, var(--paper) 0 235px, var(--line) 235px 236px, transparent 236px); min-height: calc(100vh - var(--ad-top, 60px)); }
+  .ad-nav { border-right: 0; background: transparent; }
+}
+.ad-navbad { margin-left: auto; background: var(--bad) !important; color: #fff !important; min-width: 22px; text-align: center; }
+.ad-menu-btn { display: none; }
+.ad-nav-head { display: none; }
+@media (max-width: 1023.98px) {
+  .ad-menu-btn { display: inline-flex; color: #fff; margin-right: 2px; flex: none; }
+  .ad-nav { position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; width: min(300px, 86vw); height: 100dvh; border-bottom: 0; border-right: 1px solid var(--line);
+    background: var(--paper); overflow-y: auto; transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; box-shadow: 0 0 40px rgba(16, 39, 71, .25); }
+  .ad-nav.is-open { transform: none; visibility: visible; transition: transform .22s ease; }
+  .ad-nav-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 4px 18px; font-weight: 700; font-size: 17px; }
+  .ad-nav ul { flex-direction: column; overflow: visible; padding: 6px 10px 20px; gap: 2px; }
+  .ad-nav li:nth-child(5) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .ad-nav button { width: 100%; min-height: 48px; }
+  .ad-nav button.on::after { left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; }
+  .ad-nav small { margin-left: auto; }
+  .ad-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(16, 39, 71, .45); }
+}
+@media (prefers-reduced-motion: reduce) { .ad-nav { transition: none !important; } }
+
+/* Supervisor: fewer sections, so no divider after the fifth, and the page sits beside the menu. */
+.sv-menu .ad-nav li:nth-child(5) { margin-top: 0; padding-top: 0; border-top: 0; }
+.sv-menu .sv-main { width: 100%; }
+/* The Menu button takes room in the header: let the bills and time wrap instead of being cut off. */
+.sv-menu .tp-who span { white-space: normal; }

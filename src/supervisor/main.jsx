@@ -13,5 +13,6 @@ import '../shared/brand.css';
 import '../tailor/tailor.css';
 import './supervisor.css';
 import '../shared/tables.css';
+import '../shared/menu.css';
 
 createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
