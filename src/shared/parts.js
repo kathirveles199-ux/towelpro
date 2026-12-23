@@ -6,6 +6,7 @@ import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { lists, DEFAULT_LISTS } from './settings.js';
 
 import { periodRange } from './period.js';
+import { USES_SERVER } from './api.js';
 
 const DAY_MS = 24 * HOUR_MS;
 
@@ -50,8 +51,9 @@ export function addPartChanges(list = [], machine, lines, kind, now, by, { alert
 
 // Every part change for a machine in the period (sample ones included), newest first.
 export function partsFor(machine, now, period, overlay = {}) {
-  const { from, to } = periodRange(now, period);
-  const sample = SAMPLE.filter((s) => s.machine === machine).map((s) => ({
+  const { from, to } = period === 'all' ? { from: 0, to: Infinity } : periodRange(now, period);
+  // The factory build never shows sample part changes as its own.
+  const sample = (USES_SERVER ? [] : SAMPLE).filter((s) => s.machine === machine).map((s) => ({
     id: `PCS-${s.machine}-${s.daysAgo}`, machine, part: s.part, qty: s.qty, costPaise: s.costPaise, kind: 'maintenance',
     at: atHour(now, 0) - s.daysAgo * DAY_MS + s.hour * HOUR_MS, by: 'S01', sample: true,
   }));
@@ -60,5 +62,5 @@ export function partsFor(machine, now, period, overlay = {}) {
 
 // Every part fitted on any machine since a time (for stock).
 export function partsSince(machines, since, now, overlay = {}) {
-  return machines.flatMap((m) => partsFor(m, now, 'd30', overlay)).filter((p) => p.at >= since);
+  return machines.flatMap((m) => partsFor(m, now, USES_SERVER ? 'all' : 'd30', overlay)).filter((p) => p.at >= since);
 }

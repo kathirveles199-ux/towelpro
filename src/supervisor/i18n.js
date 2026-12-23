@@ -76,7 +76,7 @@ const T = {
   today: ['Today', 'இன்று'],
   noSlots: ['No hours yet today.', 'இன்று இன்னும் மணி நேரம் இல்லை.'],
   close: ['Close', 'மூடு'],
-  serverNote: ['Floor, approvals, repairs and assignments are saved on the server. Attendance, team history, delivery and stock still show sample data.', 'தளம், ஒப்புதல்கள், பழுதுகள், ஒதுக்கீடுகள் சர்வரில் சேமிக்கப்படுகின்றன. வருகை, குழு வரலாறு, டெலிவரி, இருப்பு இன்னும் மாதிரித் தரவைக் காட்டுகின்றன.'],
+  serverNote: ['Entries are saved on the factory server.', 'பதிவுகள் தொழிற்சாலை சர்வரில் சேமிக்கப்படுகின்றன.'],
   offlineNotSaved: ['No connection to the server. Not saved.', 'சர்வருடன் இணைப்பு இல்லை. சேமிக்கப்படவில்லை.'],
   notSaved: ['Not saved: check the change and try again', 'சேமிக்கப்படவில்லை: மாற்றத்தைச் சரிபார்த்து மீண்டும் முயலவும்'],
   earlierPending: ['Waiting from earlier days', 'முந்தைய நாட்களின் நிலுவை'],

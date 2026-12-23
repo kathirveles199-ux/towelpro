@@ -3,7 +3,7 @@ import { LayoutDashboard, Factory, LogOut, Languages, Bell, Cog, Users, Truck, F
 import SideMenu from '../shared/SideMenu.jsx';
 import { t } from './i18n.js';
 import { buildFloor, openAlerts, movesFor, emptyOverlay } from './floor.js';
-import { floorActions, pickOverlay, withOverlayDefaults } from './actions.js';
+import { floorActions, pickOverlay, withOverlayDefaults, machineRecords } from './actions.js';
 import { signInCheck, liveStore, people } from '../shared/settings.js';
 import { staffShiftKey, staffShiftOf, startStaffShift, endStaffShift } from '../shared/staffShift.js';
 import StartScreen from './StartScreen.jsx';
@@ -95,10 +95,10 @@ export default function App() {
 
   // The demo clock is shared with tailor mode, so both show the same time.
   const now = USES_SERVER ? realNow : clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: USES_SERVER ? {} : sv.approvals, fixedAlerts: USES_SERVER ? serverFloor.fixedAlerts : sv.fixedAlerts, moves: (USES_SERVER ? serverFloor.moves : sv.moves) ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: (USES_SERVER ? server?.records?.attendance : sv.attendance) ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: (USES_SERVER ? server?.assignments : sv.assignments) ?? [], staffShifts: (USES_SERVER ? server?.records?.staffShifts : sv.staffShifts) ?? {}, register: (USES_SERVER ? server?.records?.register : sv.register) ?? {}, stockOuts: sv.stockOuts ?? [] };
+  const overlay = { approvals: USES_SERVER ? {} : sv.approvals, fixedAlerts: USES_SERVER ? serverFloor.fixedAlerts : sv.fixedAlerts, moves: (USES_SERVER ? serverFloor.moves : sv.moves) ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: (USES_SERVER ? server?.records?.attendance : sv.attendance) ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: (USES_SERVER ? server?.assignments : sv.assignments) ?? [], staffShifts: (USES_SERVER ? server?.records?.staffShifts : sv.staffShifts) ?? {}, register: (USES_SERVER ? server?.records?.register : sv.register) ?? {}, stockOuts: sv.stockOuts ?? [], ...(USES_SERVER ? machineRecords(server?.work) : {}) };
   // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
   const prices = stockPrices(liveStore(), overlay, now);
-  const handover = sv.handover ?? emptyHandover();
+  const handover = USES_SERVER ? { ...emptyHandover(), ...server?.work?.handover } : sv.handover ?? emptyHandover();
   const floor = useMemo(() => (USES_SERVER ? serverFloor.tailors : buildFloor(now, overlay, tailorState, active)),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

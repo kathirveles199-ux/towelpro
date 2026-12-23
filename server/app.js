@@ -1,5 +1,6 @@
 // The TOWEL PRO server: the API under /api, and the app's built screens.
 // buildApp is separate from starting it, so the tests can run it against a test database.
+import './factory.js';
 import fs from 'node:fs';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
@@ -9,6 +10,7 @@ import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signi
 import { ordersFor, once, saveNewOrder, saveOrderChange, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
 import { tailorDay } from './tailorDay.js';
 import { recordsFor, changeRecords, myHistory } from './records.js';
+import { workFor, changeWork, fitParts, WORK_ACTIONS } from './work.js';
 import { setupFor, changeSetup, makeRecoveryCode } from './setup.js';
 import { SETUP_ACTIONS } from '../src/admin/setupActions.js';
 import { floorFor, approveLines, fixAlert, swapMachines, settle } from './floor.js';
@@ -169,6 +171,10 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
 
   // ---------- the supervisor's floor (the admin may do the same) ----------
   const floorStaff = only('supervisor', 'admin');
+  // Stock, parts, machine entries, delivery and earlier days.
+  app.get('/api/work', { preHandler: floorStaff }, async () => workFor(pool, clock()));
+  app.post('/api/work', { preHandler: floorStaff, schema: { body: object({ action: { type: 'string', enum: WORK_ACTIONS }, args: { type: 'object' } }) } },
+    async (req, reply) => save(req, reply, (db, now) => changeWork(db, req.session, req.body, now)));
   app.get('/api/floor', { preHandler: floorStaff }, async () => {
     const now = clock();
     return (await once(pool, { personId: null, now }, async (db) => ({ status: 200, body: await floorFor(db, now) }))).body;
@@ -177,7 +183,7 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
     preHandler: floorStaff, schema: { body: object({ entries: { type: 'array', minItems: 1, maxItems: 500, items: object({ lineId: text(60), returned: { type: 'integer', minimum: 0, maximum: 2000 } }) } }) },
   }, async (req, reply) => save(req, reply, (db, now) => approveLines(db, req.session, req.body.entries, now)));
   app.post('/api/floor/alerts/:alertId/fix', {
-    preHandler: floorStaff, schema: { body: object({ servicePaise: { type: 'integer', minimum: 0, maximum: 10000000 }, note: text(200) }, []) },
+    preHandler: floorStaff, schema: { body: object({ servicePaise: { type: 'integer', minimum: 0, maximum: 10000000 }, note: text(200), parts: { type: 'array', maxItems: 20, items: object({ part: text(60), qty: text(6), cost: text(12) }) } }, []) },
   }, async (req, reply) => save(req, reply, (db, now) => fixAlert(db, req.session, req.params.alertId, req.body ?? {}, now)));
   app.post('/api/floor/moves', { preHandler: floorStaff, schema: { body: object({ tailorId: text(10), toMachine: text(10) }) } },
     async (req, reply) => save(req, reply, (db, now) => swapMachines(db, req.session, req.body, now)));

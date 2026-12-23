@@ -150,7 +150,7 @@ function usage(store, overlay, floor, now) {
   const machines = allMachines(store);
   const out = [];
   for (const m of machines) {
-    for (const l of consumableLogs(m, now, 'd30', overlay, floor)) out.push({ item: l.kind, unit: l.unit, qty: l.amount, at: l.at, machine: m, by: l.by, ref: l.id });
+    for (const l of consumableLogs(m, now, USES_SERVER ? 'all' : 'd30', overlay, floor)) out.push({ item: l.kind, unit: l.unit, qty: l.amount, at: l.at, machine: m, by: l.by, ref: l.id });
   }
   for (const o of overlay?.stockOuts ?? []) out.push({ item: o.item, qty: o.qty, at: o.at, machine: o.machine, by: o.by, ref: o.id, costPaise: o.costPaise });
   for (const p of partsSince(machines, 0, now, overlay)) out.push({ item: partKey(p.part), qty: p.qty, at: p.at, machine: p.machine, by: p.by, ref: p.id, costPaise: p.costPaise });
@@ -261,7 +261,7 @@ export function addReceipt(store, f, items, now, by) {
   const day = new Date(y, m - 1, d).getTime();
   const at = dayKey(now) === f.date ? now : day + 12 * HOUR_MS;
   const rec = {
-    id: `RC-${now}`, item: f.item, qty: Number(f.qty), ...priceFields(f, items),
+    id: `RC-${now}-${f.item}`, item: f.item, qty: Number(f.qty), ...priceFields(f, items),
     supplier: (f.supplier ?? '').trim(), billNo: (f.billNo ?? '').trim(), at, by, enteredAt: now,
   };
   const st = stockOf(store);

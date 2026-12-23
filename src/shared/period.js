@@ -1,5 +1,7 @@
 // Periods for every date filter: today, the last N days, or a custom range (client's request, 22 Dec 2026).
 // A period is a key ('today', 'd7', 'd15', 'd30') or { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' } (both days included).
+import { USES_SERVER } from './api.js';
+
 const DAY_MS = 24 * 3600000;
 const pad = (n) => String(n).padStart(2, '0');
 export const dayISO = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -29,7 +31,9 @@ export function periodRange(now, period) {
   const last = custom ? fromISO(period.to) : today;
   const days = [];
   for (let d = last; d >= from; d = addDays(d, -1)) days.push(d);
-  return { from, last, to: Math.min(now, addDays(last, 1) - 1), days, startAgo: daysBetween(from, today), endAgo: daysBetween(last, today) };
+    // Factory build: entries carry the factory PC's clock, which may be a little ahead of this screen's.
+  const end = addDays(last, 1) - 1;
+  return { from, last, to: USES_SERVER ? end : Math.min(now, end), days, startAgo: daysBetween(from, today), endAgo: daysBetween(last, today) };
 }
 
 export function periodText(tr, lang, period) {

@@ -3,7 +3,8 @@
 // `npm run build:factory` sets VITE_BACKEND=api (see .env.factory), so the factory build uses the server.
 // The server answers codes (wrongPin, locked, ...) that the app translates; a network failure is 'offline'.
 
-export const USES_SERVER = import.meta.env?.VITE_BACKEND === 'api';
+// The server sets the second flag (server/factory.js), so the rules it shares behave the same way there.
+export const USES_SERVER = import.meta.env?.VITE_BACKEND === 'api' || !!globalThis.__TOWELPRO_FACTORY__;
 
 export async function api(method, url, body, headers = {}) {
   let res;

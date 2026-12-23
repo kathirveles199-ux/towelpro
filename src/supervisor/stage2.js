@@ -2,10 +2,11 @@
 // and Production Handover (S-13 to S-15). Pure functions: no React, no storage.
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.2).
 import { USES_SERVER } from '../shared/api.js';
+import { serverWork } from '../shared/serverDays.js';
 import { partsFor } from '../shared/parts.js';
 import { periodRange } from '../shared/period.js';
 import { issuedIn } from '../shared/stock.js';
-import { ROSTER, pastSampleDay, tailorTotals, emptyOverlay, dayKey } from './floor.js';
+import { ROSTER, pastSampleDay, serverDay, tailorTotals, emptyOverlay, dayKey } from './floor.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS, SAMPLE_PRICES, earlierEntered } from '../shared/adminData.js';
@@ -97,10 +98,17 @@ export function validateAmount(kind, value, unit = 'kg') {
 // Every consumable log for one machine in the period: sample tailors' logs, the live tailor's logs,
 // the supervisor's own entries, with the supervisor's corrections applied (each correction keeps who/when/was).
 export function consumableLogs(machine, now, period, overlay = emptyOverlay(), floor = []) {
-  const { from, to, days } = periodRange(now, period);
+  // 'all' = since the first entry, for stock in the factory build.
+  const { from, to, days } = period === 'all' ? { from: 0, to: Infinity, days: [] } : periodRange(now, period);
   const logs = [];
+  const todayStart = atHour(now, 0);
   // The factory build never shows sample logs, repairs or prices as its own.
   if (!USES_SERVER) for (const d of days) logs.push(...sampleLogs(machine, d, now));
+  // Earlier days (and, when there is no live floor, today too) come from what the server recorded.
+  else {
+    const live = new Set(floor.flatMap((t) => t.slots.flatMap((s) => (s.maint ?? []).map((m) => m.id))));
+    logs.push(...serverWork.material.filter((l) => l.machine === machine && l.at >= from && l.at <= to && !live.has(l.id)));
+  }
   // The live tailor's own logs (tailor mode), on whatever machine they were on at the time.
   for (const t of floor.filter((x) => x.live)) {
     for (const s of t.slots) for (const m of s.maint ?? []) {
@@ -150,6 +158,7 @@ export function parseCost(value) {
 // Repairs on one machine in the period: earlier ones (sample) and today's alerts, with downtime and cost.
 export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()) {
   const { from, to } = periodRange(now, period);
+  const stored = !USES_SERVER ? [] : serverWork.repairs.filter((r) => r.machine === machine && r.at < atHour(now, 0) && !floor.some((t) => t.alerts.some((a) => a.id === r.id)));
   const past = (USES_SERVER ? [] : PAST_REPAIRS).filter((r) => r.machine === machine).map((r) => {
     const at = atHour(now, 0) - r.daysAgo * DAY_MS + (r.from[0] * 60 + r.from[1]) * 60000;
     return { id: `PR-${machine}-${r.daysAgo}`, at, fixedAt: at + r.mins * 60000, costPaise: r.costPaise, labourPaise: r.costPaise, note: r.note, status: 'closed' };
@@ -158,7 +167,7 @@ export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()
     const f = overlay.fixedAlerts?.[a.id];
     return { id: a.id, at: a.at, fixedAt: f?.at ?? null, costPaise: f?.costPaise ?? 0, labourPaise: f?.labourPaise ?? null, note: f?.note ?? '', status: f ? 'closed' : 'open' };
   });
-  return [...past, ...today].filter((r) => r.at >= from && r.at <= to)
+  return [...stored, ...past, ...today].filter((r) => r.at >= from && r.at <= to)
     .map((r) => ({ ...r, downtimeMs: (r.fixedAt ?? now) - r.at })).sort((a, b) => b.at - a.at);
 }
 
@@ -210,8 +219,9 @@ export function teamHistory(floor, now, { period = 'd7', billNo = '', company = 
   const rows = floor.map((t) => {
     const perDay = [];
     for (let n = range.endAgo; n <= range.startAgo; n++) {
-      const whole = n === 0 ? t : pastSampleDay(ROSTER.find((r) => r.id === t.id) ?? t, atHour(now, 0) - n * DAY_MS, jobsOnDay(n, jobs));
-      if (!whole.present) continue;
+      const at = atHour(now, 0) - n * DAY_MS;
+      const whole = n === 0 ? t : USES_SERVER ? serverDay(at).find((x) => x.id === t.id) : pastSampleDay(ROSTER.find((r) => r.id === t.id) ?? t, at, jobsOnDay(n, jobs));
+      if (!whole?.present) continue;
       const day = { ...whole, slots: whole.slots.map((sl) => ({ ...sl, lines: sl.lines.filter(okLine) })) };
       const tot = tailorTotals(day);
       if ((billNo || company) && !tot.submitted) continue;
@@ -291,7 +301,7 @@ export function handoverFlow(job, floor, now, handover = emptyHandover()) {
   // Counted for any order that is or was active (its stitching may have finished today).
   const today = (itemId, key) => (!job.queued ? floor.reduce((a, t) => a + t.slots.flatMap((s) => s.lines)
     .filter((l) => l.itemId === itemId && (!l.billNo || l.billNo === job.billNo)).reduce((x, l) => x + (key === 'qty' ? Number(l.qty) : l[key] ?? 0), 0), 0) : 0);
-  const mine = (list) => list.filter((r) => r.billNo === job.billNo && r.at <= now);
+  const mine = (list) => list.filter((r) => r.billNo === job.billNo && (USES_SERVER || r.at <= now));
   const dispatches = [
     ...early.dispatches.map((d) => ({ ...d, billNo: job.billNo, at: atHour(now, 0) - d.daysAgo * DAY_MS + 16 * HOUR_MS, sample: true })),
     ...mine(handover.dispatches),

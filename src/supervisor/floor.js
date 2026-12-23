@@ -9,6 +9,9 @@
 // Rule IDs refer to "TOWEL PRO – Requirements & Workflow" (v1.1).
 import { SAMPLE_JOB_ORDERS } from '../shared/adminData.js';
 import { billAt } from '../shared/orders.js';
+import { USES_SERVER } from '../shared/api.js';
+import { serverWork } from '../shared/serverDays.js';
+import { dayISO } from '../shared/period.js';
 
 const JOB = SAMPLE_JOB_ORDERS[0]; // default when no job orders are passed (tests)
 import { HOUR_MS, atHour, nextClockHour, slotLabel, itemRates } from '../tailor/rules.js';
@@ -81,6 +84,8 @@ export function pastDayOverlay(dayStart) {
 }
 // One sample tailor's whole earlier day.
 // An earlier day = the shift that STARTED on that date (a night shift ends the next morning), seen after it ended.
+// Factory build: an earlier day is what the server recorded for it.
+export const serverDay = (dayStart) => serverWork.floorDays[dayISO(dayStart)] ?? [];
 export const pastNow = (t, dayStart) => shiftOnDay(atHour(dayStart, 0), t.shiftId ?? 'D').end + HOUR_MS;
 export const pastSampleDay = (t, dayStart, jobs = [JOB]) => sampleTailor(t, pastNow(t, dayStart), pastDayOverlay(atHour(dayStart, 0)), null, jobs);
 const asList = (jobs) => (Array.isArray(jobs) ? jobs : [jobs]);
@@ -346,6 +351,7 @@ export { JOB };
 // `jobsOn(daysAgo)` = the orders active on that day.
 export function floorForDay(dayStart, now, todayFloor, jobsOn = () => [JOB]) {
   if (atHour(dayStart, 0) === atHour(now, 0)) return todayFloor;
+  if (USES_SERVER) return serverDay(dayStart);
   const n = Math.round((atHour(now, 0) - atHour(dayStart, 0)) / (24 * HOUR_MS));
   return buildFloor(now, pastDayOverlay(atHour(dayStart, 0)), null, jobsOn(n), atHour(dayStart, 0));
 }

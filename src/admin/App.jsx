@@ -19,7 +19,7 @@ import TailorSheet from '../supervisor/TailorSheet.jsx';
 import MachinePicker from '../supervisor/MachinePicker.jsx';
 import FixSheet from '../supervisor/FixSheet.jsx';
 import Handover from '../supervisor/Handover.jsx';
-import { floorActions, pickOverlay, withOverlayDefaults } from '../supervisor/actions.js';
+import { floorActions, pickOverlay, withOverlayDefaults, machineRecords } from '../supervisor/actions.js';
 import ShiftInfo from '../shared/ShiftInfo.jsx';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand, { BrandMark, Wordmark } from '../shared/Brand.jsx';
@@ -150,8 +150,8 @@ export default function App() {
   const jobsOn = (n) => (n === 0 ? active : jobsOnDay(n, admin.jobs));
   const now = USES_SERVER ? realNow : clockNow(tailorState?.clock ?? null, realNow);
   const overlay = { ...emptyOverlay(), ...sv, ...(USES_SERVER ? { assignments: server?.assignments ?? [], approvals: {}, moves: serverFloor.moves, fixedAlerts: serverFloor.fixedAlerts,
-    attendance: server?.records?.attendance ?? {}, staffShifts: server?.records?.staffShifts ?? {}, register: server?.records?.register ?? {} } : {}) };
-  const handover = sv.handover ?? emptyHandover();
+    ...machineRecords(server?.work), attendance: server?.records?.attendance ?? {}, staffShifts: server?.records?.staffShifts ?? {}, register: server?.records?.register ?? {} } : {}) };
+  const handover = USES_SERVER ? { ...emptyHandover(), ...server?.work?.handover } : sv.handover ?? emptyHandover();
   const floor = useMemo(() => (USES_SERVER ? serverFloor.tailors : buildFloor(now, overlay, tailorState, active)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [Math.floor(now / 60000), sv, tailorState, admin.activeBills.join(), store.jobOrders, store.settings, server?.assignments, serverFloor]);
@@ -300,7 +300,7 @@ export default function App() {
           {tab === 'employees' && <Employees {...shared} onToast={setToast} />}
           {tab === 'calculator' && <Calculator ctx={ctx} floor={floor} now={now} overlay={overlay} prices={prices} store={store} jobs={admin.jobs} />}
           {tab === 'expenses' && <AdminExpenses ctx={ctx} store={store} save={save} now={now} by={session.adminId} onToast={setToast} />}
-          {tab === 'inventory' && <AdminInventory actions={actions} ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} />}
+          {tab === 'inventory' && <AdminInventory actions={actions} ctx={ctx} store={store} save={save} overlay={overlay} floor={floor} now={now} by={session.adminId} onToast={setToast} />}
           {tab === 'settings' && <AdminSettings key={settingsPart} ctx={ctx} store={store} save={save} now={now} by={session.adminId} initialPart={settingsPart} onRecoveryChange={() => setPinTick((n) => n + 1)} onToast={setToast} serverRecovery={server?.setup?.recovery} />}
           {tab === 'attendance' && <AdminAttendance ctx={ctx} now={now} floor={floor} overlay={overlay} tailorState={tailorState} actions={actions} jobsOn={jobsOn} />}
           {current.later && <Later ctx={ctx} tab={tab} kind={current.later} Icon={current.Icon} />}

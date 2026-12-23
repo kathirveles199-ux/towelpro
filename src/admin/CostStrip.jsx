@@ -3,7 +3,6 @@ import { costSummary } from './rules.js';
 import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { periodText, isCustom } from '../shared/period.js';
 import { formatRupees } from '../tailor/rules.js';
-import { USES_SERVER } from '../shared/api.js';
 
 // A-01: what a piece costs, for today or any dates (owner's changes, 22 Dec 2026).
 // The cards under it (alerts, machines, pieces by hour) are always today.
@@ -24,7 +23,7 @@ export default function CostStrip({ ctx, floor, now, overlay, prices, store, job
     <section className="tp-section ad-cost" aria-labelledby="ad-cost-h">
       <div className="ad-cost-head">
         <h2 id="ad-cost-h">{tr('costFor', { p: periodText(tr, lang, period) })}</h2>
-        {!USES_SERVER && <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={['today', 'd7', 'd30']} now={now} />}
+        <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={['today', 'd7', 'd30']} now={now} />
       </div>
       <dl className="ad-cost-top">
         <div className="is-main"><dt>{tr('costPerPiece')}</dt><dd>{c.perPiecePaise == null ? '—' : money(c.perPiecePaise)}</dd></div>
