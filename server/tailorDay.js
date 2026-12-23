@@ -6,6 +6,7 @@ import { validateLine, rateFor, runningSlot } from '../src/tailor/rules.js';
 import { shiftAt, shiftOnDay } from '../src/shared/settings.js';
 import { loadStore } from './orders.js';
 import { jobsForSlot, activeJobs } from '../src/shared/orders.js';
+import { machineAt, todaysMoves } from '../src/shared/machines.js';
 import { audit } from './db.js';
 
 const ms = (d) => (d ? d.getTime() : null);
@@ -23,9 +24,23 @@ async function shiftStore(db) {
   };
 }
 
+export async function loadMoves(db, now) {
+  const { rows } = await db.query('select * from machine_moves order by at, id');
+  return todaysMoves(rows.map((m) => ({
+    at: m.at.getTime(), by: m.by, a: { tailorId: m.tailor_a, from: m.from_a, to: m.to_a }, b: { tailorId: m.tailor_b, from: m.from_b, to: m.to_b },
+  })), now);
+}
+// The machine a tailor is on now: their own, unless the supervisor changed it today.
+export async function machineNow(db, tailorId, now) {
+  const { rows: [p] } = await db.query('select home_machine from people where id = $1', [tailorId]);
+  return machineAt(tailorId, p.home_machine, await loadMoves(db, now));
+}
+
 // The tailor's day that is not closed yet: { rowId, state: { shift, alerts } }.
-async function loadDay(db, tailorId) {
-  const { rows: [r] } = await db.query('select * from tailor_shifts where tailor_id = $1 and closed_at is null', [tailorId]);
+// `closedOn` (the supervisor's floor): also a day already closed, if it started on that date.
+export async function loadDay(db, tailorId, closedOn = null) {
+  const { rows: [r] } = await db.query(
+    'select * from tailor_shifts where tailor_id = $1 and (closed_at is null or work_date = $2) order by closed_at desc nulls first limit 1', [tailorId, closedOn]);
   if (!r) return { rowId: null, state: { tailorId, shift: null, alerts: [] } };
   const all = async (sql) => (await db.query(sql, [r.id])).rows;
   const mine = 'slot_id in (select id from hour_slots where tailor_shift_id = $1)';
@@ -51,11 +66,11 @@ async function loadDay(db, tailorId) {
       maint: maint.filter((m) => m.slot_id === s.id).map((m) => ({ id: m.id, kind: m.kind, amount: Number(m.amount), ...(m.unit ? { unit: m.unit } : {}), at: ms(m.at) })),
     })),
   };
-  return { rowId: r.id, state: { tailorId, shift, alerts: alerts.map((a) => ({ id: a.id, kind: a.kind, at: ms(a.at), status: a.status, slotId: a.slot_id, closedAt: ms(a.closed_at) })) } };
+  return { rowId: r.id, state: { tailorId, shift, alerts: alerts.map((a) => ({ id: a.id, kind: a.kind, at: ms(a.at), status: a.status, slotId: a.slot_id, closedAt: ms(a.closed_at), leftMachine: a.left_machine })) } };
 }
 
 // Write what the rules changed. Pieces and maintenance logs are only ever added.
-async function saveDay(db, tailorId, rowId, state) {
+export async function saveDay(db, tailorId, rowId, state, machine) {
   const s = state.shift;
   if (!s) return;
   const id = rowId ?? `SH-${randomUUID()}`;
@@ -86,10 +101,10 @@ async function saveDay(db, tailorId, rowId, state) {
   }
   for (const a of state.alerts) {
     await db.query(
-      `insert into machine_alerts (id, tailor_id, tailor_shift_id, slot_id, machine_id, kind, at, status, closed_at)
-       values ($1,$2,$3,$4,(select home_machine from people where id = $2),$5,$6,$7,$8)
-       on conflict (id) do update set status = $7, closed_at = $8`,
-      [a.id, tailorId, id, a.slotId ?? null, a.kind, at(a.at), a.status, at(a.closedAt)]);
+      `insert into machine_alerts (id, tailor_id, tailor_shift_id, slot_id, machine_id, kind, at, status, closed_at, left_machine)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       on conflict (id) do update set status = $8, closed_at = $9, left_machine = $10`,
+      [a.id, tailorId, id, a.slotId ?? null, machine, a.kind, at(a.at), a.status, at(a.closedAt), !!a.leftMachine]);
   }
 }
 
@@ -156,25 +171,26 @@ const ACTIONS = {
   },
 };
 
-const view = (state) => ({ shift: state.shift, alerts: state.alerts });
+const view = (state, machine) => ({ shift: state.shift, alerts: state.alerts, machine });
 
 // Runs inside one transaction (see `once`): read the day, move the clock on, act, save.
 export async function tailorDay(db, session, now, action = null, { body = {}, slotId } = {}) {
   const tailorId = session.person.id;
   const { rowId, state: saved } = await loadDay(db, tailorId);
   const state = advance(saved, now);
+  const machine = await machineNow(db, tailorId, now);
   if (action === 'close') {
     if (!state.shift?.endedAt) return { status: 409, body: { code: 'notEnded' } };
-    await saveDay(db, tailorId, rowId, state);
+    await saveDay(db, tailorId, rowId, state, machine);
     await db.query('update tailor_shifts set closed_at = $2 where id = $1', [rowId, at(now)]);
-    return { status: 200, body: { shift: null, alerts: [] } };
+    return { status: 200, body: { shift: null, alerts: [], machine } };
   }
   const next = action ? await ACTIONS[action]({ db, state, now, body, slotId }) : state;
   if (next.error) {
-    await saveDay(db, tailorId, rowId, state); // the clock still moved on
+    await saveDay(db, tailorId, rowId, state, machine); // the clock still moved on
     return next.error;
   }
-  await saveDay(db, tailorId, rowId, next);
+  await saveDay(db, tailorId, rowId, next, machine);
   if (action) await audit(db, { personId: tailorId, sessionId: session.sessionId, action: `day.${action}`, entity: 'person', entityId: tailorId, after: action === 'entry' ? { slotId, lines: body.lines } : body });
-  return { status: 200, body: view(next) };
+  return { status: 200, body: view(next, machine) };
 }

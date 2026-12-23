@@ -72,7 +72,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
     expect(await migrate(pool)).toEqual([]);
     const { rows } = await pool.query('select s.name, t.start_hour, t.end_hour from shifts s join shift_timings t on t.shift_id = s.id');
     expect(rows).toEqual([{ name: 'Day', start_hour: 9, end_hour: 18 }]);
-    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '003_tailor_day.sql' });
+    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '004_supervisor.sql' });
   });
 
   it('refuses data that breaks the rules', async () => {
@@ -378,9 +378,90 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
         d = (await post(`/api/my/slots/${s.id}/entry`, t, { lines: [line(0)] })).json();
       }
       expect(d.shift.endedAt).toBe(on(18, 45));
-      expect((await post('/api/my/day/close', t)).json()).toEqual({ shift: null, alerts: [] });
+      expect((await post('/api/my/day/close', t)).json()).toEqual({ shift: null, alerts: [], machine: 'M07' });
       const { rows: [n] } = await pool.query('select count(*)::int as slots from hour_slots');
       expect(n.slots).toBe(9); // the record stays
+    });
+  });
+
+  // The supervisor's floor (hand-offs H3, H5, H13), on sample data.
+  describe('the supervisor\u2019s floor', () => {
+    let s, a, t, t2;
+    const on = (h, m = 0) => new Date(2026, 11, 29, h, m).getTime();
+    const post = (url, cookie, body, requestId = randomUUID()) => app.inject({
+      method: 'POST', url, payload: body, remoteAddress: FACTORY, headers: { cookie: `${COOKIE}=${cookie}`, 'x-request-id': requestId },
+    });
+    const get = async (url, cookie) => (await app.inject({ method: 'GET', url, remoteAddress: FACTORY, headers: { cookie: `${COOKIE}=${cookie}` } })).json();
+    const floor = () => get('/api/floor', s);
+    const of = (f, id) => f.tailors.find((x) => x.id === id);
+    let lineId;
+
+    beforeAll(async () => {
+      now = on(10, 5);
+      await pool.query('delete from signin_tries');
+      s = (await signIn('S01', '567809')).cookie;
+      a = (await signIn('A01', '258036')).cookie;
+      t = (await signIn('T07', '124680')).cookie;
+      t2 = (await signIn('T12', '432197')).cookie;
+      // any order another test left active is finished, so this one is the only one
+      for (const j of (await get('/api/job-orders', a)).activeBills) await post(`/api/job-orders/${encodeURIComponent(j)}/events`, a, { event: 'finishStitching' });
+      expect((await post('/api/job-orders/9100/events', a, { event: 'makeActive' })).statusCode).toBe(200);
+      await post('/api/my/day/start', t);
+      await post('/api/my/day/start', t2);
+      // a repair left open on an earlier day keeps its machine marked broken until someone fixes it
+      const left = (await get('/api/floor', s)).alerts;
+      expect(left.some((x) => x.kind === 'repair' && x.machine === 'M07')).toBe(true);
+      for (const x of left) await post(`/api/floor/alerts/${x.id}/fix`, s, {});
+    });
+
+    it('shows every tailor, to a supervisor but never to a tailor', async () => {
+      expect(await get('/api/floor', t)).toEqual({ code: 'noAccess' });
+      const f = await floor();
+      expect(f.tailors).toHaveLength(20);
+      expect(of(f, 'T07')).toMatchObject({ status: 'working', machine: 'M07', billNo: '9100', present: true });
+      expect(of(f, 'T01')).toMatchObject({ status: 'notStarted', present: false });
+      expect(JSON.stringify(f)).not.toContain('customerPrice');
+    });
+
+    it('approves entered pieces once, and the tailor sees the result', async () => {
+      now = on(11, 2);
+      const day = await get('/api/my/day', t);
+      await post(`/api/my/slots/${day.shift.slots[0].id}/entry`, t, { lines: [{ billNo: '9100', itemId: '9100-1', stitch: '1/2', colour: 'White', qty: 40 }] });
+      lineId = (await floor()).pending.find((p) => p.tailorId === 'T07' && p.date === '2026-12-29').lineId;
+      expect((await post('/api/floor/approvals', t, { entries: [{ lineId, returned: 0 }] })).statusCode).toBe(403);
+      expect((await post('/api/floor/approvals', s, { entries: [{ lineId, returned: 41 }] })).json().errors).toEqual({ [lineId]: 'moreThanStitched' });
+      expect((await post('/api/floor/approvals', s, { entries: [{ lineId, returned: 3 }] })).json()).toEqual({ approved: 1 });
+      expect((await post('/api/floor/approvals', a, { entries: [{ lineId, returned: 0 }] })).json()).toEqual({ code: 'alreadyApproved' });
+      expect((await get('/api/my/day', t)).shift.slots[0].lines[0]).toMatchObject({ approved: 37, returned: 3 });
+      expect((await floor()).pending.some((p) => p.lineId === lineId)).toBe(false);
+    });
+
+    it('closes a repair, and the tailor\u2019s work resumes', async () => {
+      now = on(11, 10);
+      await post('/api/my/alerts', t, { kind: 'repair' });
+      const alert = (await floor()).alerts.find((x) => x.tailorId === 'T07' && x.kind === 'repair' && x.at === now);
+      expect(of(await floor(), 'T07').status).toBe('repair');
+      now = on(11, 30);
+      expect((await post(`/api/floor/alerts/${alert.id}/fix`, s, { servicePaise: 15000, note: 'belt' })).statusCode).toBe(200);
+      expect((await post(`/api/floor/alerts/${alert.id}/fix`, s, {})).json()).toEqual({ code: 'alreadyFixed' });
+      const day = await get('/api/my/day', t);
+      expect(day.shift.pause).toBeNull();
+      expect(day.shift.pauses.at(-1)).toEqual({ since: on(11, 10), until: on(11, 30), reason: 'repair' });
+      expect(of(await floor(), 'T07').status).not.toBe('repair');
+    });
+
+    it('swaps two tailors\u2019 machines, leaving the fault with the broken machine', async () => {
+      now = on(11, 40);
+      await post('/api/my/alerts', t, { kind: 'repair' });
+      expect((await post('/api/floor/moves', s, { tailorId: 'T12', toMachine: 'M07' })).json()).toEqual({ code: 'notAllowed' }); // onto a broken one
+      expect((await post('/api/floor/moves', s, { tailorId: 'T07', toMachine: 'M12' })).statusCode).toBe(201);
+      const f = await floor();
+      expect(of(f, 'T07')).toMatchObject({ machine: 'M12', status: expect.not.stringMatching('repair') });
+      expect(of(f, 'T12')).toMatchObject({ machine: 'M07', status: 'repair' });
+      expect(f.alerts.find((x) => x.kind === 'repair').machine).toBe('M07');
+      const day = await get('/api/my/day', t);
+      expect(day).toMatchObject({ machine: 'M12' });
+      expect(day.shift.pause).toBeNull();
     });
   });
 });
