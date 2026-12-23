@@ -48,11 +48,6 @@
 
 /* ---------- Floor history (A-02) ---------- */
 .ad-day { display: grid; gap: 6px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--wash); }
-.ad-day-label { font-weight: 700; font-size: 14px; color: var(--muted); }
-.ad-day-step { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.ad-day-step .tp-icon { width: 44px; min-height: 44px; padding: 0; }
-.ad-day-step input { min-height: 44px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); }
-.ad-day-step input:focus { border-color: var(--indigo); outline: none; }
 .ad-day-sum { margin: 0; font-size: 15px; }
 .sv-waiting { color: var(--tp-amber-text); background: var(--tp-amber-050); border-radius: 10px; padding: 8px 10px; font-weight: 600; }
 
@@ -182,7 +177,6 @@
 .ad-cal-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .ad-cal-head h2 { font-size: 19px; min-width: 9em; text-align: center; }
 .ad-cal-head .tp-icon { width: 44px; min-height: 44px; padding: 0; }
-.ad-cal-pick { margin-left: auto; min-height: 44px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--paper); }
 .ad-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .ad-cal-wd { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; padding-bottom: 2px; }
 .ad-cal-day { min-height: 54px; border: 2px solid var(--wash); border-radius: 10px; background: var(--paper); display: grid; place-items: center; align-content: center; gap: 1px; padding: 4px 2px; font-variant-numeric: tabular-nums; }
@@ -194,7 +188,7 @@
 .ad-cal-day.on { border-color: var(--tp-blue); box-shadow: inset 0 -3px 0 var(--tp-amber); }
 .ad-cal-day:disabled { opacity: .35; }
 .ad-day-title { font-size: 19px; margin: 18px 2px 10px; }
-@media (max-width: 420px) { .ad-cal-day { min-height: 46px; } .ad-cal-day small { font-size: 10px; } .ad-cal-pick { margin-left: 0; width: 100%; } }
+@media (max-width: 420px) { .ad-cal-day { min-height: 46px; } .ad-cal-day small { font-size: 10px; } }
 
 /* ---------- Settings & Masters (A-15) ---------- */
 .ad-parts { margin: 0 0 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 640px; }

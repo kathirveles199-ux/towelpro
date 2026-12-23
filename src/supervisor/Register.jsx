@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Check, X, AlertTriangle } from 'lucide-react';
-import AttendanceDay from './Attendance.jsx';
+import { Check, X, AlertTriangle } from 'lucide-react';
+import AttendanceDay, { AttendanceRange } from './Attendance.jsx';
+import PeriodPicker from '../shared/PeriodPicker.jsx';
+import { periodRange, periodText, dayISO, addDays } from '../shared/period.js';
 import { attendanceDay, dateKey } from '../shared/attendance.js';
 import { roleCounts } from '../shared/register.js';
 import { floorForDay } from './floor.js';
-import { atHour, HOUR_MS, formatTime } from '../tailor/rules.js';
+import { atHour, formatTime } from '../tailor/rules.js';
 
 const ROLES = ['tailor', 'supervisor', 'helper'];
 
@@ -81,25 +83,27 @@ export function AttendanceViews({ ctx, rows, dayStart, now, actions, selfId = nu
   );
 }
 
-// Supervisor's Attendance tab: today, or up to 7 days back.
+// Supervisor's Attendance tab: today, one day, or a range, going back up to 7 days.
 export default function AttendanceTab({ ctx, now, floor, tailorState, overlay, jobsOn, actions, selfId }) {
   const { tr, lang } = ctx;
-  const [back, setBack] = useState(0);
-  const day = atHour(now, 0) - back * 24 * HOUR_MS;
-  const rows = useMemo(() => attendanceDay(day, {
+  const [period, setPeriod] = useState('today');
+  const range = periodRange(now, period);
+  const single = range.days.length === 1;
+  const rowsFor = (day) => attendanceDay(day, {
     now, floor: floorForDay(day, now, floor, jobsOn), tailorState, corrections: overlay.attendance ?? {}, moves: overlay.moves ?? [], staffShifts: overlay.staffShifts ?? {}, register: overlay.register ?? {},
-  }),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  [day, floor, tailorState, overlay.attendance, overlay.staffShifts, overlay.register]);
-  const label = back === 0 ? tr('today') : new Date(day).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  });
+  const dayRows = useMemo(() => range.days.map(rowsFor),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [range.from, range.last, floor, tailorState, overlay.attendance, overlay.staffShifts, overlay.register]);
+  const label = !single ? periodText(tr, lang, period) : range.startAgo === 0 ? tr('today')
+    : new Date(range.from).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <>
-      <div className="sv-att-step">
-        <button type="button" className="tp-outline tp-icon" disabled={back >= 7} onClick={() => setBack(back + 1)} aria-label={tr('prevDay')}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <h2>{label}</h2>
-        <button type="button" className="tp-outline tp-icon" disabled={back === 0} onClick={() => setBack(back - 1)} aria-label={tr('nextDay')}><ChevronRight size={18} aria-hidden="true" /></button>
-      </div>
-      <AttendanceViews key={back} ctx={ctx} rows={rows} dayStart={day} now={now} actions={actions} selfId={selfId} />
+      <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={['today', 'd7']} now={now} min={dayISO(addDays(atHour(now, 0), -7))} />
+      <h2 className="ad-day-title">{label}</h2>
+      {single
+        ? <AttendanceViews key={range.from} ctx={ctx} rows={dayRows[0]} dayStart={range.from} now={now} actions={actions} selfId={selfId} />
+        : <AttendanceRange ctx={ctx} dayRows={dayRows} />}
     </>
   );
 }
