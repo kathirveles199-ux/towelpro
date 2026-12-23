@@ -5,6 +5,8 @@ import { makePool } from './db.js';
 import { migrate } from './migrate.js';
 import { buildApp } from './app.js';
 
+// Shift hours are read on the factory's clock, whatever the PC's time zone is set to.
+process.env.TZ = 'Asia/Kolkata';
 const cfg = loadConfig();
 const pool = makePool(cfg.databaseUrl);
 await migrate(pool, (m) => console.log(m));

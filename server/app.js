@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import { networkChecker } from './config.js';
 import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signin.js';
 import { ordersFor, once, saveNewOrder, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
+import { tailorDay } from './tailorDay.js';
 
 export const COOKIE = 'tp_session';
 const COOKIE_DAYS = 7; // the browser keeps the cookie this long; the server also ends a session after SESSION_HOURS unused
@@ -124,6 +125,21 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
   }, async (req, reply) => save(req, reply, (db, now) => saveOrderEvent(db, req.session, req.params.billNo, req.body.event, now)));
   app.post('/api/assignments', { preHandler: only('supervisor', 'admin'), schema: { body: object({ tailorId: text(10), billNo: text(20) }) } },
     async (req, reply) => save(req, reply, (db, now) => saveAssignment(db, req.session, req.body, now)));
+
+  // ---------- the tailor's own day ----------
+  const tailorOnly = only('tailor');
+  app.get('/api/my/day', { preHandler: tailorOnly }, async (req) => {
+    const now = clock();
+    return (await once(pool, { personId: req.session.person.id, now }, (db) => tailorDay(db, req.session, now))).body;
+  });
+  const dayAction = (path, action, schema) => app.post(path, { preHandler: tailorOnly, ...(schema ? { schema: { body: schema } } : {}) },
+    async (req, reply) => save(req, reply, (db, now) => tailorDay(db, req.session, now, action, { body: req.body ?? {}, slotId: req.params.slotId })));
+  for (const a of ['start', 'overtime', 'pause', 'resume', 'end', 'close']) dayAction(`/api/my/day/${a}`, a);
+  dayAction('/api/my/alerts', 'alert', object({ kind: { type: 'string', enum: ['repair', 'needle'] } }));
+  dayAction('/api/my/maint', 'maint', object({ kind: { type: 'string', enum: ['thread', 'bobbin', 'oil'] }, amount: { type: 'number' }, unit: { type: 'string', enum: ['kg', 'm'] } }, ['kind', 'amount']));
+  dayAction('/api/my/slots/:slotId/entry', 'entry', object({
+    lines: { type: 'array', maxItems: 20, items: object({ billNo: text(20), itemId: text(30), stitch: text(3), colour: text(60), qty: { type: 'integer', minimum: 0, maximum: 2000 } }) },
+  }));
 
   // Unknown API calls answer a code, not a page.
   app.setNotFoundHandler((req, reply) => (req.url.startsWith('/api/')

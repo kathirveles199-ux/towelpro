@@ -1,0 +1,179 @@
+// The tailor's day on the server. It runs the tailor screen's own rules (src/tailor/state.js) on the saved
+// day, so the two cannot differ. The time is the server's clock and the rate is the order's: a phone sends neither.
+import { randomUUID } from 'node:crypto';
+import { reducer, advance } from '../src/tailor/state.js';
+import { validateLine, rateFor, runningSlot } from '../src/tailor/rules.js';
+import { shiftAt, shiftOnDay } from '../src/shared/settings.js';
+import { loadStore } from './orders.js';
+import { audit } from './db.js';
+
+const ms = (d) => (d ? d.getTime() : null);
+const at = (t) => (t == null ? null : new Date(t));
+
+// The shifts and their timings, in the shape the app's rules read.
+async function shiftStore(db) {
+  const { rows: shifts } = await db.query("select id, name from shifts where removed_at is null and id <> 'D'");
+  const { rows: times } = await db.query('select shift_id, valid_from, start_hour, end_hour, created_at from shift_timings');
+  return {
+    settings: {
+      shiftList: shifts.map((s) => ({ ...s, startHour: 9, endHour: 18 })),
+      shifts: times.map((t) => ({ shiftId: t.shift_id, from: t.valid_from, startHour: t.start_hour, endHour: t.end_hour, at: t.created_at.getTime() })),
+    },
+  };
+}
+
+// The tailor's day that is not closed yet: { rowId, state: { shift, alerts } }.
+async function loadDay(db, tailorId) {
+  const { rows: [r] } = await db.query('select * from tailor_shifts where tailor_id = $1 and closed_at is null', [tailorId]);
+  if (!r) return { rowId: null, state: { tailorId, shift: null, alerts: [] } };
+  const all = async (sql) => (await db.query(sql, [r.id])).rows;
+  const mine = 'slot_id in (select id from hour_slots where tailor_shift_id = $1)';
+  const slots = await all('select * from hour_slots where tailor_shift_id = $1 order by starts_at, id');
+  const lines = await all(`select * from piece_lines where ${mine} order by slot_id, line_no`);
+  const maint = await all(`select * from maint_logs where ${mine} order by at, id`);
+  const pauses = await all('select * from work_pauses where tailor_shift_id = $1 order by since');
+  const alerts = await all('select * from machine_alerts where tailor_shift_id = $1 order by at desc, id');
+  const open = pauses.find((p) => !p.until);
+  const shift = {
+    date: r.work_date, shiftId: r.shift_id, schedule: { startHour: r.start_hour, endHour: r.end_hour },
+    shiftStart: ms(r.shift_start), shiftEnd: ms(r.shift_end), otEnd: ms(r.ot_end), startedAt: ms(r.started_at),
+    endRequestedAt: ms(r.end_requested_at), endedAt: ms(r.ended_at), ending: r.ending, afterHours: r.after_hours,
+    pause: open ? { since: ms(open.since), reason: open.reason } : null,
+    pauses: pauses.filter((p) => p.until).map((p) => ({ since: ms(p.since), until: ms(p.until), reason: p.reason })),
+    slots: slots.map((s) => ({
+      id: s.id, startsAt: ms(s.starts_at), endsAt: ms(s.ends_at), closedAt: ms(s.closed_at), overtime: s.overtime, partial: s.partial,
+      status: s.status, submittedAt: ms(s.submitted_at),
+      lines: lines.filter((l) => l.slot_id === s.id).map((l) => ({
+        id: l.id, billNo: l.bill_no, itemId: l.item_id, stitch: l.stitch, colour: l.colour, qty: l.qty,
+        ratePaise: l.rate_paise, approved: l.approved, returned: l.returned,
+      })),
+      maint: maint.filter((m) => m.slot_id === s.id).map((m) => ({ id: m.id, kind: m.kind, amount: Number(m.amount), ...(m.unit ? { unit: m.unit } : {}), at: ms(m.at) })),
+    })),
+  };
+  return { rowId: r.id, state: { tailorId, shift, alerts: alerts.map((a) => ({ id: a.id, kind: a.kind, at: ms(a.at), status: a.status, slotId: a.slot_id, closedAt: ms(a.closed_at) })) } };
+}
+
+// Write what the rules changed. Pieces and maintenance logs are only ever added.
+async function saveDay(db, tailorId, rowId, state) {
+  const s = state.shift;
+  if (!s) return;
+  const id = rowId ?? `SH-${randomUUID()}`;
+  await db.query(
+    `insert into tailor_shifts (id, tailor_id, work_date, shift_id, start_hour, end_hour, shift_start, shift_end, ot_end, started_at, end_requested_at, ended_at, ending, after_hours)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+     on conflict (id) do update set end_requested_at = $11, ended_at = $12, ending = $13, after_hours = $14`,
+    [id, tailorId, s.date, s.shiftId, s.schedule.startHour, s.schedule.endHour, at(s.shiftStart), at(s.shiftEnd), at(s.otEnd), at(s.startedAt), at(s.endRequestedAt), at(s.endedAt), s.ending, s.afterHours]);
+  // Finished hours first, so the one new running hour never meets the old one.
+  for (const sl of [...s.slots].sort((a, b) => (a.status === 'running') - (b.status === 'running'))) {
+    await db.query(
+      `insert into hour_slots (id, tailor_shift_id, starts_at, ends_at, closed_at, overtime, partial, status, submitted_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       on conflict (id) do update set closed_at = $5, partial = $7, status = $8, submitted_at = $9`,
+      [sl.id, id, at(sl.startsAt), at(sl.endsAt), at(sl.closedAt), sl.overtime, !!sl.partial, sl.status, at(sl.submittedAt)]);
+    for (const [n, l] of sl.lines.entries()) {
+      await db.query('insert into piece_lines (id, slot_id, line_no, bill_no, item_id, stitch, colour, qty, rate_paise) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (id) do nothing',
+        [l.id, sl.id, n + 1, l.billNo, l.itemId, l.stitch, l.colour, l.qty, l.ratePaise]);
+    }
+    for (const m of sl.maint) {
+      await db.query('insert into maint_logs (id, slot_id, kind, amount, unit, at) values ($1,$2,$3,$4,$5,$6) on conflict (id) do nothing',
+        [m.id, sl.id, m.kind, m.amount, m.unit ?? null, at(m.at)]);
+    }
+  }
+  for (const p of [...s.pauses, ...(s.pause ? [s.pause] : [])]) {
+    await db.query('insert into work_pauses (tailor_shift_id, since, until, reason) values ($1,$2,$3,$4) on conflict (tailor_shift_id, since) do update set until = $3',
+      [id, at(p.since), at(p.until), p.reason]);
+  }
+  for (const a of state.alerts) {
+    await db.query(
+      `insert into machine_alerts (id, tailor_id, tailor_shift_id, slot_id, machine_id, kind, at, status, closed_at)
+       values ($1,$2,$3,$4,(select home_machine from people where id = $2),$5,$6,$7,$8)
+       on conflict (id) do update set status = $7, closed_at = $8`,
+      [a.id, tailorId, id, a.slotId ?? null, a.kind, at(a.at), a.status, at(a.closedAt)]);
+  }
+}
+
+const no = (code, status = 409) => ({ error: { status, body: { code } } });
+const working = (s) => s && !s.endedAt && !s.ending;
+
+// Each action: check it is allowed now, then run the screen's rule. Returns the new state, or { error }.
+const ACTIONS = {
+  async start({ db, state, now }) {
+    if (state.shift) return no('alreadyStarted');
+    const { rows: [p] } = await db.query('select shift_id from people where id = $1', [state.tailorId]);
+    const shiftId = p.shift_id ?? 'D';
+    const occ = shiftAt(now, shiftId, await shiftStore(db));
+    return reducer(state, { type: 'START_SHIFT', now, shiftId, schedule: { startHour: occ.startHour, endHour: occ.endHour } });
+  },
+  async overtime({ db, state, now }) {
+    const s = state.shift;
+    if (!s || s.endedAt) return no('notWorking');
+    const { otEnd } = shiftOnDay(s.shiftStart, s.shiftId, await shiftStore(db)); // the owner's current timings
+    const next = reducer(state, { type: 'ADD_OVERTIME', now, otEnd });
+    return next.shift.slots.length > s.slots.length ? next : no('overtimeClosed');
+  },
+  pause({ state, now }) {
+    if (!working(state.shift) || state.shift.pause || !runningSlot(state.shift)) return no('notAllowed');
+    return reducer(state, { type: 'PAUSE', reason: 'break', now });
+  },
+  resume({ state, now }) {
+    if (!state.shift?.pause || state.shift.pause.reason === 'repair') return no('notAllowed'); // a repair ends when it is fixed
+    return reducer(state, { type: 'RESUME', now });
+  },
+  alert({ state, now, body }) {
+    if (!working(state.shift) || !runningSlot(state.shift)) return no('notWorking');
+    if (state.alerts.some((a) => a.status === 'open' && a.kind === body.kind)) return no('alreadyRaised');
+    const next = reducer(state, { type: 'RAISE_ALERT', kind: body.kind, now });
+    return body.kind === 'needle' ? reducer(next, { type: 'LOG_MAINT', kind: 'needle', amount: 1, now }) : next;
+  },
+  maint({ state, now, body }) {
+    if (!working(state.shift) || !runningSlot(state.shift)) return no('notWorking');
+    const { kind, amount, unit } = body;
+    const wholeOnly = kind === 'oil' || unit === 'm';
+    if (!(amount > 0 && amount <= 100000) || (wholeOnly && !Number.isInteger(amount)) || (kind === 'thread') !== !!unit) return no('invalid', 400);
+    return reducer(state, { type: 'LOG_MAINT', kind, amount, ...(unit ? { unit } : {}), now });
+  },
+  end({ state, now }) {
+    if (!working(state.shift)) return no('notWorking');
+    return reducer(state, { type: 'END_SHIFT', now });
+  },
+  async entry({ db, state, now, body, slotId }) {
+    const slot = state.shift?.slots.find((x) => x.id === slotId);
+    if (!slot) return no('notFound', 404);
+    if (slot.status !== 'due') return no('notDue');
+    const store = await loadStore(db);
+    const active = store.jobOrders.filter((j) => store.activeBills.includes(j.billNo));
+    // With an order being stitched the hour needs a line (0 pieces is allowed); with none it is saved empty.
+    if (active.length && !body.lines.length) return no('needLine', 400);
+    const lines = [], errors = [];
+    for (const l of body.lines) {
+      const job = active.find((j) => j.billNo === l.billNo);
+      errors.push(job ? validateLine(l, job) : { billNo: 'chooseOrder' });
+      lines.push({ billNo: l.billNo, itemId: l.itemId, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: job && rateFor(job, l.stitch, l.itemId) });
+    }
+    if (errors.some((e) => Object.keys(e).length)) return { error: { status: 400, body: { code: 'invalid', errors } } };
+    return reducer(state, { type: 'SUBMIT_SLOT', slotId, lines, now });
+  },
+};
+
+const view = (state) => ({ shift: state.shift, alerts: state.alerts });
+
+// Runs inside one transaction (see `once`): read the day, move the clock on, act, save.
+export async function tailorDay(db, session, now, action = null, { body = {}, slotId } = {}) {
+  const tailorId = session.person.id;
+  const { rowId, state: saved } = await loadDay(db, tailorId);
+  const state = advance(saved, now);
+  if (action === 'close') {
+    if (!state.shift?.endedAt) return { status: 409, body: { code: 'notEnded' } };
+    await saveDay(db, tailorId, rowId, state);
+    await db.query('update tailor_shifts set closed_at = $2 where id = $1', [rowId, at(now)]);
+    return { status: 200, body: { shift: null, alerts: [] } };
+  }
+  const next = action ? await ACTIONS[action]({ db, state, now, body, slotId }) : state;
+  if (next.error) {
+    await saveDay(db, tailorId, rowId, state); // the clock still moved on
+    return next.error;
+  }
+  await saveDay(db, tailorId, rowId, next);
+  if (action) await audit(db, { personId: tailorId, sessionId: session.sessionId, action: `day.${action}`, entity: 'person', entityId: tailorId, after: action === 'entry' ? { slotId, lines: body.lines } : body });
+  return { status: 200, body: view(next) };
+}
