@@ -20,11 +20,14 @@ const DAY_MS = 24 * HOUR_MS;
 export const CONSUMABLES = [
   { key: 'thread', unit: 'kg', decimals: true },
   { key: 'bobbin', unit: 'kg', decimals: true },
-  { key: 'needle', unit: 'pcs' },
+  // Needles are bought by the dozen and used one at a time (owner, 23 Dec 2026). Stock is kept in pieces.
+  { key: 'needle', unit: 'pcs', priceBy: 12 },
 ];
 export const OIL_BOTTLES = [{ key: 'oil_half', unit: 'bottles' }, { key: 'oil_one', unit: 'bottles' }];
 export const MEASURES = { count: 'pcs', weight: 'kg', length: 'm' };
 export const DOZEN = 12;
+// A count of pieces as whole dozens and the pieces left over.
+export const splitDozens = (n) => ({ d: Math.trunc(n / DOZEN), p: n % DOZEN });
 export const partKey = (name) => `part:${name}`;
 
 // SAMPLE stock received 12 days ago, so balances and a low-stock alert can be shown.
