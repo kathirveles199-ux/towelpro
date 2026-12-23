@@ -1,0 +1,42 @@
+// The factory build's job orders and assignments live on the server, so every phone sees the same ones.
+// Read every few seconds and after each save. The public demo does not use this.
+import { useEffect, useState } from 'react';
+import { api, USES_SERVER } from './api.js';
+import { goToSignIn } from './session.js';
+
+const EVERY_MS = 10000;
+let data = null;                 // { jobOrders, activeBills, assignments, myBill } once read
+const listeners = new Set();
+let signedOut = () => {};        // each screen clears its own sign-in here
+let screen = null;               // which screen is open: 'admin' | 'supervisor' | 'tailor'
+export const onSignedOut = (role, fn) => { screen = role; signedOut = fn; };
+let timer = null;
+
+export async function refreshOrders() {
+  const r = await api('GET', '/api/job-orders');
+  // One sign-in per device: if someone else has signed in here since, this screen is no longer theirs.
+  if (r.status === 401 || (r.ok && screen && r.data.mode !== screen)) { signedOut(); goToSignIn(); return; }
+  if (!r.ok) return; // weak Wi-Fi: keep showing what was last read
+  data = { jobOrders: r.data.jobs, activeBills: r.data.activeBills, assignments: r.data.assignments ?? [], myBill: r.data.myBill ?? null };
+  listeners.forEach((l) => l(data));
+}
+
+export function useServerData() {
+  const [value, setValue] = useState(data);
+  useEffect(() => {
+    if (!USES_SERVER) return undefined;
+    listeners.add(setValue);
+    if (!timer) { refreshOrders(); timer = setInterval(refreshOrders, EVERY_MS); }
+    return () => { listeners.delete(setValue); if (!listeners.size) { clearInterval(timer); timer = null; } };
+  }, []);
+  return value;
+}
+
+// A save carries an id made here, so a repeat on weak Wi-Fi is not saved twice.
+const requestId = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
+export async function send(method, url, body) {
+  const r = await api(method, url, body, { 'X-Request-Id': requestId() });
+  if (r.status === 401) { signedOut(); goToSignIn(); }
+  else await refreshOrders();
+  return r;
+}

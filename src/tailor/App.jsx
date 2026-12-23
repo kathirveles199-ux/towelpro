@@ -3,13 +3,14 @@ import { House, ClipboardList, LogOut, Languages } from 'lucide-react';
 import { reducer, loadState, saveState, clockNow } from './state.js';
 import { dueSlots, runningSlot, formatTime, atHour, scheduleOn } from './rules.js';
 import { t } from './i18n.js';
-import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, subscribe } from '../shared/bus.js';
+import { SUPERVISOR_KEY, TAILOR_KEY, readJSON, writeJSON, subscribe } from '../shared/bus.js';
 import { play, tailorEventSounds } from '../shared/sounds.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
 import SoundPicker from '../shared/SoundPicker.jsx';
 import Brand from '../shared/Brand.jsx';
 import { tailorById, shiftAt, shiftList, shiftOnDay } from '../shared/settings.js';
 import { useAdminData } from '../shared/adminData.js';
+import { useServerData, onSignedOut } from '../shared/serverData.js';
 import { billAt, jobsForSlot } from '../shared/orders.js';
 import { goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
@@ -44,7 +45,10 @@ export default function App() {
   // supervisor assigns this tailor to one (pre-selected on entry), and the tailor can pick another.
   const admin = useAdminData();
   const active = admin.activeJobs;
-  const [assignments, setAssignments] = useState(() => readJSON(SUPERVISOR_KEY)?.assignments ?? []);
+  const [local, setAssignments] = useState(() => readJSON(SUPERVISOR_KEY)?.assignments ?? []);
+  // Factory build: the server says which order this tailor is on.
+  const server = useServerData();
+  const assignments = !USES_SERVER ? local : server?.myBill && tailor ? [{ tailorId: tailor.id, billNo: server.myBill, at: 0 }] : [];
   const myBill = tailor ? billAt(tailor, now, assignments, active) : null;
   const job = active.find((j) => j.billNo === myBill) ?? null;
   const multi = active.length > 1;
@@ -52,6 +56,7 @@ export default function App() {
   const { tr } = ctx;
 
   useEffect(() => { saveState(state); }, [state]);
+  onSignedOut('tailor', () => writeJSON(TAILOR_KEY, { ...readJSON(TAILOR_KEY, {}), tailorId: null }));
 
   // A different sound for each event (hour finished, saved, alert sent, approved, …).
   const prevState = useRef(null);

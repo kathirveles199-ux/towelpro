@@ -1,10 +1,13 @@
 // Job orders on the server. The rules are the app's own (src/admin/rules.js), so the two cannot differ.
-import { validateJobOrder, createJobOrder, setCustomerPrices, validatePrices, makeActive, moveBackToQueue, finishStitching, STITCHES } from '../src/admin/rules.js';
+import { validateJobOrder, createJobOrder, setCustomerPrices, validatePrices, makeActive, moveBackToQueue, finishStitching, cancelJob, restoreJob, updateQueuedJob, STITCHES } from '../src/admin/rules.js';
 import { activeJobs, billAt, assignOrder } from '../src/shared/orders.js';
 import { withoutPrices } from '../src/shared/adminData.js';
 import { tx, audit } from './db.js';
 
-const ACTIONS = { makeActive, moveBack: moveBackToQueue, finishStitching };
+const ACTIONS = {
+  makeActive, moveBack: moveBackToQueue, finishStitching, restore: restoreJob,
+  cancel: (store, bill, now, by, reason) => cancelJob(store, bill, reason, now, by),
+};
 
 // The saved orders in the shape the app's rules use.
 export async function loadStore(db) {
@@ -14,7 +17,7 @@ export async function loadStore(db) {
   const latest = (table, col) => q(`select distinct on (item_id, stitch) item_id, stitch, ${col} as paise from ${table} order by item_id, stitch, id desc`);
   const rates = await latest('item_rates', 'rate_paise');
   const prices = await latest('item_prices', 'price_paise');
-  const events = await q('select bill_no, event, at from order_events order by id');
+  const events = await q('select bill_no, event, at, by, reason from order_events order by id');
   const bySize = (rows, id) => Object.fromEntries(rows.filter((r) => r.item_id === id && r.paise != null && r.stitch !== 'all').map((r) => [r.stitch, r.paise]));
 
   const active = new Set();
@@ -36,10 +39,16 @@ export async function loadStore(db) {
       if (e.event === 'makeActive') {
         if (job.stitchingEndedAt) { delete job.stitchingEndedAt; job.reopenedAt = at; } else job.activatedAt = at;
         active.add(o.bill_no);
+      } else if (e.event === 'cancel') {
+        Object.assign(job, { cancelledAt: at, cancelledBy: e.by, cancelReason: e.reason ?? '' });
+      } else if (e.event === 'restore') {
+        delete job.cancelledAt; delete job.cancelledBy; delete job.cancelReason;
       } else {
         active.delete(o.bill_no);
-        if (e.event === 'moveBack') delete job.activatedAt;
-        else job.stitchingEndedAt = at;
+        if (e.event === 'moveBack') {
+          job.activeSpells = [...(job.activeSpells ?? []), { from: job.activatedAt, to: at }];
+          delete job.activatedAt;
+        } else job.stitchingEndedAt = at;
       }
     }
     return job;
@@ -122,15 +131,53 @@ export async function savePrices(db, session, billNo, prices, now) {
   return { status: 200, body: { changed: changes.length } };
 }
 
-export async function saveOrderEvent(db, session, billNo, event, now) {
+// A queued order can be corrected. Items keep their ids; rates and prices that changed are added, not overwritten.
+export async function saveOrderChange(db, session, billNo, draft, now) {
   const store = await loadStore(db);
-  if (!store.jobOrders.some((j) => j.billNo === billNo)) return { status: 404, body: { code: 'notFound' } };
+  const old = store.jobOrders.find((j) => j.billNo === billNo);
+  if (!old) return { status: 404, body: { code: 'notFound' } };
+  const errors = validateJobOrder({ ...draft, billNo }, store.jobOrders.filter((j) => j.billNo !== billNo));
+  if (Object.keys(errors).length) return { status: 400, body: { code: 'invalid', errors } };
+  let job;
   try {
-    ACTIONS[event](store, billNo, now, session.person.id); // the app's rule decides whether this is allowed now
+    job = updateQueuedJob(store, billNo, draft, now, session.person.id).jobOrders.find((j) => j.billNo === billNo);
   } catch {
     return { status: 409, body: { code: 'notAllowed' } };
   }
-  await db.query('insert into order_events (bill_no, event, at, by) values ($1,$2,$3,$4)', [billNo, event, new Date(now), session.person.id]);
+  const by = session.person.id, at = new Date(now);
+  const gone = old.items.map((i) => i.id).filter((id) => !job.items.some((i) => i.id === id));
+  if (gone.length) {
+    const { rows: [{ n }] } = await db.query('select count(*)::int as n from piece_lines where item_id = any($1)', [gone]);
+    if (n) return { status: 409, body: { code: 'itemHasPieces' } };
+    for (const table of ['item_rates', 'item_prices']) await db.query(`delete from ${table} where item_id = any($1)`, [gone]);
+    await db.query('delete from job_items where id = any($1)', [gone]);
+  }
+  await db.query('update job_orders set company = $2, gstin = $3, received_on = $4, received_at = $5, received_by = $6, deadline = $7 where bill_no = $1',
+    [billNo, job.company, job.gstin || null, job.received, job.receivedTime || null, job.receivedBy, job.deadline]);
+  for (const [n, i] of job.items.entries()) {
+    await db.query(`insert into job_items (id, bill_no, line_no, name, towel_type, dimensions, colours, quantity, sides, design) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      on conflict (id) do update set line_no = $3, name = $4, towel_type = $5, dimensions = $6, colours = $7, quantity = $8, sides = $9, design = $10`,
+    [i.id, billNo, n + 1, i.name, i.towelType, i.dimensions, i.colours, i.quantity, i.sides, i.design || null]);
+    const was = old.items.find((x) => x.id === i.id);
+    for (const s of STITCHES) {
+      if (was?.rates[s] !== i.rates[s]) await db.query('insert into item_rates (item_id, stitch, rate_paise, set_at, set_by) values ($1,$2,$3,$4,$5)', [i.id, s, i.rates[s], at, by]);
+      const price = i.customerPrices?.[s] ?? null;
+      if ((was?.customerPrices?.[s] ?? null) !== price) await db.query('insert into item_prices (item_id, stitch, price_paise, set_at, set_by) values ($1,$2,$3,$4,$5)', [i.id, s, price, at, by]);
+    }
+  }
+  await audit(db, { ...who(session), action: 'editJob', entity: 'jobOrder', entityId: billNo, before: old, after: job });
+  return { status: 200, body: { billNo } };
+}
+
+export async function saveOrderEvent(db, session, billNo, event, now, reason = '') {
+  const store = await loadStore(db);
+  if (!store.jobOrders.some((j) => j.billNo === billNo)) return { status: 404, body: { code: 'notFound' } };
+  try {
+    ACTIONS[event](store, billNo, now, session.person.id, reason); // the app's rule decides whether this is allowed now
+  } catch {
+    return { status: 409, body: { code: 'notAllowed' } };
+  }
+  await db.query('insert into order_events (bill_no, event, at, by, reason) values ($1,$2,$3,$4,$5)', [billNo, event, new Date(now), session.person.id, reason || null]);
   await audit(db, { ...who(session), action: event, entity: 'jobOrder', entityId: billNo });
   return { status: 200, body: { billNo, event } };
 }
