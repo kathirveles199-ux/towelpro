@@ -1,7 +1,7 @@
 # TOWEL PRO backend: running it
 
 The server keeps all data in PostgreSQL on one PC and serves the app to phones on the factory Wi-Fi.
-The full plan (architecture, data model, security, build days) is in the backend plan doc.
+The full plan (architecture, security, build days) is in the backend plan doc. The tables are described in `docs/data-model.md`.
 
 ## What is built so far (23 Dec 2026)
 
