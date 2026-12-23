@@ -1,6 +1,8 @@
 // Admin rules (A-01 to A-10). Pure functions: no React, no storage.
 // `store` is the admin's saved data: { jobOrders, activeBills, employees, stock, settings, log }.
 import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS } from '../shared/adminData.js';
+import { dateKey } from '../shared/attendance.js';
+import { serverDays, serverPieces } from '../shared/serverDays.js';
 import { USES_SERVER } from '../shared/api.js';
 import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
 import { machineTable, repairsFor, jobsOnDay } from '../supervisor/stage2.js';
@@ -289,9 +291,16 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
   // Factory build: a real tailor who happens to be T01 is not the sample T01.
   const rosterT = USES_SERVER ? undefined : ROSTER.find((r) => r.id === emp.id);
   const today = floor.find((t) => t.id === emp.id);
+  // Factory build: an earlier day is what the server recorded for it.
+  const recorded = (at) => {
+    const key = dateKey(at);
+    const lines = serverPieces[key]?.[emp.id];
+    return lines || serverDays[key]?.[emp.id] ? { present: true, slots: [{ lines: lines ?? [] }] } : null;
+  };
   const perDay = [];
   for (let n = range.endAgo; n <= range.startAgo; n++) {
-    const day = n === 0 ? today : rosterT ? pastSampleDay(rosterT, atHour(now, 0) - n * DAY_MS, jobsOnDay(n, jobs)) : null;
+    const at = atHour(now, 0) - n * DAY_MS;
+    const day = n === 0 ? today : USES_SERVER ? recorded(at) : rosterT ? pastSampleDay(rosterT, at, jobsOnDay(n, jobs)) : null;
     if (!day || !day.present) continue;
     const lines = day.slots.flatMap((s) => s.lines);
     const byStitch = {};

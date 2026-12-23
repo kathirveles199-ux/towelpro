@@ -85,6 +85,29 @@ describe.skipIf(!ADMIN_URL)('attendance and expenses', () => {
     expect(d).toMatchObject({ out: at(`${DAY}T18:00:00`), outAuto: true, workingMs: 5 * 3600000 });
   });
 
+  it('adds up approved pieces for pay: the admin for everyone, a tailor for their own', async () => {
+    const item = { name: 'Bath', towelType: 'Bath towel', dimensions: '30 x 60', colours: 'White', quantity: '1000', rates: { '1/4': '0.3', '1/2': '0.8', '3/4': '1' } };
+    const order = await call('POST', '/api/job-orders', { cookie: boss, body: { billNo: '9001', company: 'Sample Textiles', received: '2026-12-20', receivedBy: 'Owner', deadline: '2027-01-05', items: [item] } });
+    expect(order.statusCode).toBe(201);
+    // Two earlier days entered directly, as if recorded last month and last week (SAMPLE rate 80 paise).
+    for (const [date, qty, approved] of [['2026-11-10', 100, 90], ['2026-12-24', 50, 50]]) {
+      const id = randomUUID();
+      await pool.query(`insert into tailor_shifts (id, tailor_id, work_date, shift_id, start_hour, end_hour, shift_start, shift_end, ot_end, started_at, ended_at, closed_at)
+        values ($1,'T07',$2,'D',9,18,$3,$4,$4,$3,$4,$4)`, [id, date, new Date(at(`${date}T09:00:00`)), new Date(at(`${date}T18:00:00`))]);
+      await pool.query(`insert into hour_slots (id, tailor_shift_id, starts_at, ends_at, closed_at, status, submitted_at)
+        values ($1,$2,$3,$4,$4,'submitted',$4)`, [`SL-${date}`, id, new Date(at(`${date}T09:00:00`)), new Date(at(`${date}T10:00:00`))]);
+      await pool.query(`insert into piece_lines (id, slot_id, line_no, bill_no, item_id, stitch, colour, qty, rate_paise, approved, returned)
+        values ($1,$2,1,'9001','9001-1','1/2','White',$3,80,$4,$5)`, [`LN-${date}`, `SL-${date}`, qty, approved, qty - approved]);
+    }
+    now = at(`${DAY}T20:00:00`);
+    const mine = (await call('GET', '/api/my/history', { cookie: tailor })).json();
+    expect(mine.lastMonth).toMatchObject({ daysWorked: 1, approved: 90, returned: 10, earningsPaise: 7200 });
+    expect(mine.days.find((d) => d.present)).toMatchObject({ daysAgo: 4, approved: 50, earningsPaise: 4000, bills: ['9001'] });
+    expect((await read(boss)).pieces['2026-12-24'].T07).toEqual([expect.objectContaining({ approved: 50, ratePaise: 80 })]);
+    expect((await read(sup)).pieces).toBeUndefined();
+    expect((await call('GET', '/api/my/history', { cookie: sup })).statusCode).toBe(403);
+  });
+
   it('keeps expenses for the admin only; cancelled ones stay on record', async () => {
     const form = { type: 'Rent', amount: '15000', from: '2026-12-01', to: '2026-12-31', note: '' };
     expect((await change(sup, 'addExpense', { form })).statusCode).toBe(403);

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, USES_SERVER } from './api.js';
 import { goToSignIn } from './session.js';
 import { setLiveStore } from './settings.js';
-import { setServerDays } from './serverDays.js';
+import { setServerDays, setServerPieces } from './serverDays.js';
 import { readJSON } from './bus.js';
 import { ADMIN_KEY } from './adminData.js';
 
@@ -33,7 +33,7 @@ export async function refreshOrders({ settings = false } = {}) {
   // Attendance and expenses: supervisor and admin screens, about once a minute and after each save.
   if (screen !== 'tailor' && (settings || !records || polls % 6 === 1)) {
     const x = await api('GET', '/api/records');
-    if (x.ok) { records = x.data; setServerDays(records.tailorDays); }
+    if (x.ok) { records = x.data; setServerDays(records.tailorDays); setServerPieces(records.pieces); }
   }
   const r = await api('GET', '/api/job-orders');
   // One sign-in per device: if someone else has signed in here since, this screen is no longer theirs.

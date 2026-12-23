@@ -14,10 +14,11 @@ const ms = (d) => d?.getTime() ?? null;
 const bad = (status, code) => ({ status, body: { code } });
 
 // Each tailor's day from their own Start and End: in, out and time worked, by the date the shift started.
-async function tailorDays(db, from, now) {
-  const { rows } = await db.query('select * from tailor_shifts where work_date >= $1 order by work_date, started_at', [from]);
-  const all = async (sql) => (await db.query(sql, [from])).rows;
-  const days = 'select id from tailor_shifts where work_date >= $1';
+async function tailorDays(db, from, now, tailorId = null) {
+  const mine = 'work_date >= $1 and ($2::text is null or tailor_id = $2)';
+  const { rows } = await db.query(`select * from tailor_shifts where ${mine} order by work_date, started_at`, [from, tailorId]);
+  const all = async (sql) => (await db.query(sql, [from, tailorId])).rows;
+  const days = `select id from tailor_shifts where ${mine}`;
   const slots = await all(`select * from hour_slots where tailor_shift_id in (${days}) order by starts_at, id`);
   const pauses = await all(`select * from work_pauses where tailor_shift_id in (${days}) order by since`);
   const out = {};
@@ -82,6 +83,55 @@ async function expenseRecords(db) {
   };
 }
 
+// Each day's entry lines, added up per tailor, stitch, rate and item: what pay is worked out from.
+// { date: { tailorId: [lines] } }. approved is null while a line waits for the supervisor.
+async function pieceLines(db, from, tailorId = null) {
+  const { rows } = await db.query(
+    `select d.work_date, d.tailor_id, l.stitch, l.rate_paise, l.bill_no, l.item_id,
+            sum(l.qty)::int as qty, sum(l.approved)::int as approved, sum(l.returned)::int as returned
+       from piece_lines l join hour_slots s on s.id = l.slot_id join tailor_shifts d on d.id = s.tailor_shift_id
+      where d.work_date >= $1 and ($2::text is null or d.tailor_id = $2)
+      group by d.work_date, d.tailor_id, l.stitch, l.rate_paise, l.bill_no, l.item_id, (l.approved is null)`, [from, tailorId]);
+  const out = {};
+  for (const r of rows) {
+    ((out[r.work_date] ??= {})[r.tailor_id] ??= []).push({
+      stitch: r.stitch, ratePaise: r.rate_paise, billNo: r.bill_no, itemId: r.item_id, qty: r.qty, approved: r.approved, returned: r.returned,
+    });
+  }
+  return out;
+}
+
+// A tailor's own earlier days: last completed month, and the last 7 days before today.
+// Earnings = approved pieces × the rate saved on each entry (the same rule as the app).
+export async function myHistory(db, tailorId, now) {
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const monthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth(), 1);
+  const from = dateKey(monthStart.getTime());
+  const worked = await tailorDays(db, from, now, tailorId);
+  const lines = await pieceLines(db, from, tailorId);
+  const dayOf = (date) => {
+    const key = dateKey(date);
+    const mine = lines[key]?.[tailorId] ?? [];
+    const sum = (f) => mine.reduce((a, l) => a + (f(l) ?? 0), 0);
+    return {
+      date, present: !!worked[key]?.[tailorId] || mine.length > 0, workingMs: worked[key]?.[tailorId]?.workingMs ?? 0,
+      bills: [...new Set(mine.map((l) => l.billNo))],
+      submitted: sum((l) => l.qty), approved: sum((l) => l.approved), returned: sum((l) => l.returned),
+      earningsPaise: sum((l) => (l.approved ?? 0) * l.ratePaise),
+    };
+  };
+  const back = (n) => { const d = new Date(today); d.setDate(d.getDate() - n); return d.getTime(); };
+  const month = [];
+  for (const d = new Date(monthStart); d < monthEnd; d.setDate(d.getDate() + 1)) month.push(dayOf(d.getTime()));
+  const inMonth = month.filter((x) => x.present);
+  const total = (k) => inMonth.reduce((a, x) => a + x[k], 0);
+  return {
+    lastMonth: { monthStart: monthStart.getTime(), daysWorked: inMonth.length, approved: total('approved'), returned: total('returned'), earningsPaise: total('earningsPaise') },
+    days: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ daysAgo: n, ...dayOf(back(n)) })),
+  };
+}
+
 const firstDay = (now) => { const d = new Date(now); d.setDate(d.getDate() - ATTENDANCE_DAYS); return dateKey(d.getTime()); };
 
 // The supervisor reads attendance; only the admin also reads expenses.
@@ -90,7 +140,8 @@ export async function recordsFor(db, session, now) {
   return {
     ...(await attendanceRecords(db, from)),
     tailorDays: await tailorDays(db, from, now),
-    ...(session.mode === 'admin' ? await expenseRecords(db) : {}),
+    // Pay figures and expenses are for the admin only.
+    ...(session.mode === 'admin' ? { pieces: await pieceLines(db, from), ...(await expenseRecords(db)) } : {}),
   };
 }
 

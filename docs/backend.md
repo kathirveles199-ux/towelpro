@@ -74,6 +74,7 @@ Cross-role checks with other AI models: see `docs/cross-model-testing.md`.
 | Job orders: create, edit, cancel, restore, make active, move back, finish stitching, customer prices | |
 | Tailor assignments | Stock and materials (and their settings), delivery |
 | Attendance: daily marks, time corrections, supervisors' Start and End (last 92 days) | |
+| Earnings: admin Employees for any period incl. custom dates; tailor last month and last 7 days (approved pieces × rate, last 92 days) | |
 | Expenses | Cost, calculator and machine views of earlier days (only today is shown) |
 | People: create, edit, reset PIN, deactivate | Employees' earlier days (only today is shown) |
 | Settings: shift timings, overtime limit, floor layout, machines and tailors, pick lists | |
