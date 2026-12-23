@@ -22,7 +22,19 @@ export default function SlotTimeline({ ctx, shift, now, jobs = [] }) {
     if (!state) state = end <= Math.max(shift.startedAt, Math.min(now, shift.endedAt ?? now)) || shift.endedAt ? 'none' : 'upcoming';
     cells.push({ key: `h${at}`, hour: h, slot, state, label: slot ? slotLabel(slot) : hourRange(h) });
   }
-  shift.slots.filter((s) => s.overtime).forEach((s) => cells.push({ key: s.id, hour: new Date(s.startsAt).getHours(), slot: s, state: hourState(s, shift, now), ot: true, label: slotLabel(s) }));
+  // Overtime (client's request 23 Dec 2026): the hours after the shift (6 pm onward) are always shown, as open hours
+  // until the tailor adds overtime, up to the last time overtime is allowed (2 hours before the shift starts again).
+  const otSlots = shift.slots.filter((s) => s.overtime);
+  const otEnd = Math.max(shift.otEnd ?? occ.end, ...otSlots.map((s) => s.endsAt));
+  const used = new Set();
+  for (let at = occ.end; at < otEnd; at += HOUR_MS) {
+    const slot = otSlots.find((s) => s.startsAt >= at && s.startsAt < at + HOUR_MS);
+    if (slot) used.add(slot.id);
+    const end = at + HOUR_MS;
+    const state = slot ? hourState(slot, shift, now) : (shift.endedAt || end <= now ? 'none' : 'upcoming');
+    cells.push({ key: slot ? slot.id : `o${at}`, hour: new Date(at).getHours(), slot, state, ot: true, label: slot ? slotLabel(slot) : hourRange(new Date(at).getHours()) });
+  }
+  otSlots.filter((s) => !used.has(s.id)).forEach((s) => cells.push({ key: s.id, hour: new Date(s.startsAt).getHours(), slot: s, state: hourState(s, shift, now), ot: true, label: slotLabel(s) }));
   const selected = cells.find((c) => c.key === open);
   const currentKey = cells.find((c) => c.state === 'current' || c.state === 'paused')?.key;
 
