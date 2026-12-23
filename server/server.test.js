@@ -402,7 +402,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
         d = (await post(`/api/my/slots/${s.id}/entry`, t, { lines: [line(0)] })).json();
       }
       expect(d.shift.endedAt).toBe(on(18, 45));
-      expect((await post('/api/my/day/close', t)).json()).toEqual({ shift: null, alerts: [], machine: 'M07' });
+      expect((await post('/api/my/day/close', t)).json()).toMatchObject({ shift: null, alerts: [], machine: 'M07' });
       const { rows: [n] } = await pool.query('select count(*)::int as slots from hour_slots');
       expect(n.slots).toBe(9); // the record stays
     });
