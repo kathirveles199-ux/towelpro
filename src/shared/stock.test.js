@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validatePartLine, addPartChanges, partsFor, linesTotalPaise, DEFAULT_PARTS } from './parts.js';
-import { splitDozens, stockItems, stockSummary, validateReceipt, addReceipt, setMinLevel, partKey, lastPrice, stockPrices, partStock, stockShortfall, addStockIn, receipts } from './stock.js';
+import { splitDozens, stockItems, stockSummary, validateReceipt, addReceipt, setMinLevel, partKey, lastPrice, stockPrices, partStock, stockShortfall, addStockIn, receipts, setItemCode, validateItemCode } from './stock.js';
 import { machineTable, addConsumable, materialPaise, handoverFlow, validateCount, recordCount, validateDamage, recordDamage, emptyHandover, withStatus } from '../supervisor/stage2.js';
 import { buildFloor, emptyOverlay, fixAlert } from '../supervisor/floor.js';
 import { SAMPLE_JOB_ORDERS } from './adminData.js';
@@ -134,5 +134,15 @@ describe('needles by the dozen', () => {
     expect(balance(addConsumable(emptyOverlay(), 'M01', 'needle', 1, NOW, 'S01'))).toBe(before - 1);
     expect(stockItems({}).find((x) => x.key === 'needle').priceBy).toBe(12);
     expect(splitDozens(before)).toEqual({ d: Math.floor(before / 12), p: before % 12 });
+  });
+});
+
+describe('item codes', () => {
+  it('keeps the code the admin types and refuses a second use of it', () => {
+    const s = setItemCode({}, 'needle', ' N-14 ', NOW, 'A01');
+    expect(stockItems(s).find((x) => x.key === 'needle').code).toBe('N-14');
+    expect(validateItemCode('n-14', s, 'thread')).toBe('codeTaken');
+    expect(validateItemCode('n-14', s, 'needle')).toBeNull();
+    expect(validateItemCode('x'.repeat(21), s, 'thread')).toBe('tooLong');
   });
 });

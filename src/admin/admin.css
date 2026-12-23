@@ -47,6 +47,8 @@
 @media (max-width: 759px) { .ad-cost-parts .is-per { border-left: 0; padding-left: 0; } }
 
 /* ---------- Floor history (A-02) ---------- */
+.ad-code { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ad-code input { width: 8.5em; min-height: 40px; border: 2px solid var(--line); border-radius: 10px; padding: 0 8px; background: var(--paper); font-size: 16px; }
 .ad-dz { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
 .ad-dz > :not(label) { grid-column: 1 / -1; }
 .ad-dz input { width: 100%; min-width: 0; }

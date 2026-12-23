@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { stockName } from '../supervisor/IssueForm.jsx';
-import { stockItems, minLevels, addStockItem, removeStockItem, setPriceBy, setThreadUnit, setMinLevel, validateStockItem, DOZEN } from '../shared/stock.js';
+import { stockItems, minLevels, addStockItem, removeStockItem, setPriceBy, setThreadUnit, setMinLevel, validateStockItem, setItemCode, validateItemCode, DOZEN } from '../shared/stock.js';
 import { MinInput } from './AdminInventory.jsx';
 
 // Settings → Stock items (22 Dec 2026): how each item is counted, whether its price is for one or for a dozen,
@@ -23,11 +23,12 @@ export default function StockSettings({ ctx, store, run, now, by }) {
       <p className="tp-muted sv-small">{tr('si_help')}</p>
       <div className="ad-table-wrap">
         <table className="ad-table">
-          <thead><tr><th scope="col">{tr('inv_item')}</th><th scope="col">{tr('si_counted')}</th><th scope="col">{tr('si_priceFor')}</th><th scope="col" className="num">{tr('si_min')}</th><th scope="col"><span className="sr-only">{tr('removePhoto')}</span></th></tr></thead>
+          <thead><tr><th scope="col">{tr('inv_item')}</th><th scope="col">{tr('si_code')}</th><th scope="col">{tr('si_counted')}</th><th scope="col">{tr('si_priceFor')}</th><th scope="col" className="num">{tr('si_min')}</th><th scope="col"><span className="sr-only">{tr('removePhoto')}</span></th></tr></thead>
           <tbody>
             {items.map((it) => (
               <tr key={it.key}>
                 <th scope="row"><b>{stockName(tr, it)}</b><small>{tr(it.kind === 'part' ? 'inv_part' : it.custom ? 'si_own' : 'inv_consumable')}</small></th>
+                <td><CodeInput key={`${it.key}-${it.code}`} ctx={ctx} store={store} item={it} onSave={(v) => run(() => setItemCode(store, it.key, v, now, by), tr('si_saved'))} /></td>
                 <td>{it.key === 'thread' ? (
                   <select className="ad-inline-sel" value={it.unit} aria-label={`${tr('si_counted')}: ${tr('thread')}`} onChange={(e) => setUnitAsk(e.target.value)}>
                     <option value="kg">{tr('u_kg')}</option><option value="m">{tr('u_m')}</option>
@@ -57,6 +58,21 @@ export default function StockSettings({ ctx, store, run, now, by }) {
         </Sheet>
       )}
     </section>
+  );
+}
+
+function CodeInput({ ctx, store, item, onSave }) {
+  const { tr } = ctx;
+  const [v, setV] = useState(item.code);
+  const changed = v.trim() !== item.code;
+  const error = changed && validateItemCode(v, store, item.key);
+  return (
+    <span className="ad-code">
+      <input value={v} maxLength={20} placeholder="—" aria-label={`${tr('si_code')}: ${stockName(tr, item)}`} aria-invalid={!!error}
+        onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && changed && !error) onSave(v); }} />
+      {changed && !error && <button type="button" className="tp-link" onClick={() => onSave(v)}>{tr('save')}</button>}
+      {error && <span className="tp-error">{tr(`e_${error}`)}</span>}
+    </span>
   );
 }
 

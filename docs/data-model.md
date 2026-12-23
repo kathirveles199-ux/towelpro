@@ -1,7 +1,7 @@
 # TOWEL PRO data model
 
 All data lives in one PostgreSQL database on the factory PC. The tables are created by the scripts in
-`server/migrations` (001 to 006). Money is stored in paise (₹1 = 100 paise). Every record says who and when.
+`server/migrations` (001 to 007). Money is stored in paise (₹1 = 100 paise). Every record says who and when.
 
 **Rule:** facts are added, not overwritten. A changed rate, price, count, mark or time is a new record, and the
 latest one counts. Things are cancelled or removed with a date, not deleted. The exceptions, changed in place,
@@ -84,7 +84,7 @@ Tailors' attendance comes from `tailor_shifts`. Helpers' attendance is the mark 
 ### Stock, parts and expenses
 | Table | What one row is |
 | --- | --- |
-| `stock_items` | An item in the store, its unit and minimum level |
+| `stock_items` | An item in the store, the factory's code for it, its unit and minimum level |
 | `stock_receipts` | Stock bought, with the price paid |
 | `stock_issues` | Stock issued, such as a finished oil bottle |
 | `machine_material` | A supervisor's thread, oil or needle entry on a machine |
