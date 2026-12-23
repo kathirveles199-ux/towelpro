@@ -294,3 +294,6 @@ button.tm-cell-in:active { transform: translateY(1px); }
 @media (max-width: 380px) { .tm-ot-row { grid-auto-columns: minmax(30px, calc((100% - (var(--n) - 1) * 3px) / var(--n))); } }
 .tm-main, .tm-panel { grid-template-columns: minmax(0, 1fr); }
 .tm-panel, .tm-main > * { min-width: 0; }
+/* Factory build: a tap that did not reach the server. */
+.tm-problem { position: sticky; bottom: 84px; z-index: 5; margin: 0; padding: 12px 14px; border-radius: 10px; background: #8f1d1d; color: #fff; font-weight: 700; text-align: center; }
+.tm-connect { padding: 32px 16px; text-align: center; }

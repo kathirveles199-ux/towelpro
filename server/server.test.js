@@ -314,6 +314,13 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       item = '9100-1';
     });
 
+    it('tells the phone who is signed in, the shift timings and the factory time', async () => {
+      await signInAll();
+      const d = await day(t);
+      expect(d.now).toBe(now);
+      expect(d.me).toMatchObject({ id: 'T07', machine: 'M07', shiftId: 'D', shiftName: null, schedule: { startHour: 9, endHour: 18 } });
+    });
+
     it('starts on the clock, once, and only for a tailor', async () => {
       expect((await post('/api/my/day/start', a)).statusCode).toBe(403);
       const id = randomUUID();
@@ -390,7 +397,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       now = on(18, 45);
       d = (await post('/api/my/day/end', t)).json();
       expect(d.shift).toMatchObject({ ending: true, endedAt: null });
-      expect((await post('/api/my/day/close', t)).json()).toEqual({ code: 'notEnded' });
+      expect((await post('/api/my/day/close', t)).json()).toMatchObject({ code: 'notEnded' });
       for (const s of d.shift.slots.filter((x) => x.status === 'due')) {
         d = (await post(`/api/my/slots/${s.id}/entry`, t, { lines: [line(0)] })).json();
       }

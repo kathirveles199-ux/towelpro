@@ -4,6 +4,7 @@ import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, 
 import { tailorDays, lastMonthSummary } from '../supervisor/stage2.js';
 import { dayKey } from '../supervisor/floor.js';
 import RateTable from '../shared/RateTable.jsx';
+import { USES_SERVER } from '../shared/api.js';
 import { HourPopup } from './SlotTimeline.jsx';
 
 // "My work": what needs the tailor's attention first, then the job order, today's hours with
@@ -102,8 +103,11 @@ export default function MyWork({ ctx, state, now, job, active = [], jobs = [], o
         )}
       </section>
 
-      <LastMonth ctx={ctx} tailorId={state.tailorId} now={now} fmt={fmt} />
-      <LastDays ctx={ctx} tailorId={state.tailorId} now={now} dateFmt={dateFmt} fmt={fmt} />
+      {/* Earlier days are still sample figures: they are not shown where real work is recorded. */}
+      {USES_SERVER ? <p className="tm-note">{tr('historyLater')}</p> : <>
+        <LastMonth ctx={ctx} tailorId={state.tailorId} now={now} fmt={fmt} />
+        <LastDays ctx={ctx} tailorId={state.tailorId} now={now} dateFmt={dateFmt} fmt={fmt} />
+      </>}
     </>
   );
 }

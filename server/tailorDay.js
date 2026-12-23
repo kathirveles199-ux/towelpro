@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { reducer, advance } from '../src/tailor/state.js';
 import { validateLine, rateFor, runningSlot } from '../src/tailor/rules.js';
-import { shiftAt, shiftOnDay } from '../src/shared/settings.js';
+import { shiftAt, shiftOnDay, shiftList } from '../src/shared/settings.js';
 import { loadStore } from './orders.js';
 import { jobsForSlot, activeJobs } from '../src/shared/orders.js';
 import { machineAt, todaysMoves } from '../src/shared/machines.js';
@@ -173,7 +173,21 @@ const ACTIONS = {
   },
 };
 
-const view = (state, machine) => ({ shift: state.shift, alerts: state.alerts, machine });
+// Who is signed in, their shift's timings and the factory PC's time, so the phone needs no settings of its own.
+async function view(db, tailorId, state, machine, now) {
+  const store = await shiftStore(db);
+  const { rows: [p] } = await db.query('select p.name, p.home_machine, p.shift_id, s.name as shift_name from people p left join shifts s on s.id = p.shift_id where p.id = $1', [tailorId]);
+  const shiftId = p.shift_id ?? 'D';
+  const occ = shiftAt(now, shiftId, store);
+  const many = shiftList(store).length > 1;
+  let { shift } = state;
+  // The last time overtime is allowed follows the owner's current timings.
+  if (shift && !shift.endedAt && shift.shiftStart != null) shift = { ...shift, otEnd: shiftOnDay(shift.shiftStart, shift.shiftId, store).otEnd };
+  return {
+    shift, alerts: state.alerts, machine, now,
+    me: { id: tailorId, name: p.name, machine: p.home_machine, shiftId, shiftName: many ? p.shift_name : null, schedule: { startHour: occ.startHour, endHour: occ.endHour } },
+  };
+}
 
 // Runs inside one transaction (see `once`): read the day, move the clock on, act, save.
 export async function tailorDay(db, session, now, action = null, { body = {}, slotId } = {}) {
@@ -185,7 +199,7 @@ export async function tailorDay(db, session, now, action = null, { body = {}, sl
     if (!state.shift?.endedAt) return { status: 409, body: { code: 'notEnded' } };
     await saveDay(db, tailorId, rowId, state, machine);
     await db.query('update tailor_shifts set closed_at = $2 where id = $1', [rowId, at(now)]);
-    return { status: 200, body: { shift: null, alerts: [], machine } };
+    return { status: 200, body: await view(db, tailorId, { shift: null, alerts: [] }, machine, now) };
   }
   const next = action ? await ACTIONS[action]({ db, state, now, body, slotId }) : state;
   if (next.error) {
@@ -194,5 +208,5 @@ export async function tailorDay(db, session, now, action = null, { body = {}, sl
   }
   await saveDay(db, tailorId, rowId, next, machine);
   if (action) await audit(db, { personId: tailorId, sessionId: session.sessionId, action: `day.${action}`, entity: 'person', entityId: tailorId, after: action === 'entry' ? { slotId, lines: body.lines } : body });
-  return { status: 200, body: view(next, machine) };
+  return { status: 200, body: await view(db, tailorId, next, machine, now) };
 }
