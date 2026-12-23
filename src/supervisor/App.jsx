@@ -15,6 +15,8 @@ import { attendanceDay } from '../shared/attendance.js';
 import AttendanceTab from './Register.jsx';
 import { useAdminData } from '../shared/adminData.js';
 import { useServerData, onSignedOut } from '../shared/serverData.js';
+import { useServerFloor } from '../shared/serverFloor.js';
+import EarlierPending from './EarlierPending.jsx';
 import { stockPrices, partStock } from '../shared/stock.js';
 import { withStatus, jobsOnDay } from './stage2.js';
 import { clockNow } from '../tailor/state.js';
@@ -67,6 +69,7 @@ export default function App() {
   // active at once (20 Dec 2026); each tailor works on the order assigned here.
   const admin = useAdminData();
   const server = useServerData();
+  const serverFloor = useServerFloor();
   const active = admin.activeJobs;
   const activeKey = admin.activeBills.join();
   const jobs = withStatus(admin.jobs, admin.activeBills).filter((j) => !j.cancelled);
@@ -91,15 +94,15 @@ export default function App() {
   }, [toast]);
 
   // The demo clock is shared with tailor mode, so both show the same time.
-  const now = clockNow(tailorState?.clock ?? null, realNow);
-  const overlay = { approvals: sv.approvals, fixedAlerts: sv.fixedAlerts, moves: sv.moves ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: (USES_SERVER ? server?.assignments : sv.assignments) ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {}, stockOuts: sv.stockOuts ?? [] };
+  const now = USES_SERVER ? realNow : clockNow(tailorState?.clock ?? null, realNow);
+  const overlay = { approvals: USES_SERVER ? {} : sv.approvals, fixedAlerts: USES_SERVER ? serverFloor.fixedAlerts : sv.fixedAlerts, moves: (USES_SERVER ? serverFloor.moves : sv.moves) ?? [], consumableAdds: sv.consumableAdds ?? [], consumableEdits: sv.consumableEdits ?? {}, attendance: sv.attendance ?? {}, partChanges: sv.partChanges ?? [], stockIns: sv.stockIns ?? [], assignments: (USES_SERVER ? server?.assignments : sv.assignments) ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {}, stockOuts: sv.stockOuts ?? [] };
   // Material cost uses the prices paid in Inventory (client's decision 19 Dec 2026).
   const prices = stockPrices(liveStore(), overlay, now);
   const handover = sv.handover ?? emptyHandover();
-  const floor = useMemo(() => buildFloor(now, overlay, tailorState, active),
+  const floor = useMemo(() => (USES_SERVER ? serverFloor.tailors : buildFloor(now, overlay, tailorState, active)),
     // Rebuild once a minute for sample tailors, or when anything real changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, sv.assignments, server?.assignments, tailorState, activeKey, admin.jobs]);
+    [Math.floor(now / 60000), sv.approvals, sv.fixedAlerts, sv.moves, sv.consumableAdds, sv.consumableEdits, sv.assignments, server?.assignments, serverFloor, tailorState, activeKey, admin.jobs]);
   const alerts = openAlerts(floor);
   // Everyone present today (tailors by sign-in, helpers and supervisors as marked).
   const todayAtt = useMemo(() => attendanceDay(now, { now, floor, tailorState, corrections: sv.attendance ?? {}, moves: sv.moves ?? [], staffShifts: sv.staffShifts ?? {}, register: sv.register ?? {} }),
@@ -185,6 +188,7 @@ export default function App() {
             <button className="tp-outline" onClick={() => setEndAsk(true)}><Flag size={16} aria-hidden="true" /> {tr('st_end')}</button>
           </div>
         )}
+        {working && tab === 'dashboard' && USES_SERVER && <EarlierPending ctx={ctx} data={serverFloor} jobs={admin.jobs} onApprove={actions.approveEarlier} />}
         {working && tab === 'dashboard' && <Dashboard ctx={ctx} floor={floor} alerts={alerts} now={now} actions={{ ...actions, openAttendance: () => setTab('attendance') }} jobs={active} people={peopleNow} />}
         {working && tab === 'floor' && <Floor ctx={ctx} floor={floor} now={now} actions={actions} />}
         {working && tab === 'machines' && <Machines ctx={ctx} floor={floor} now={now} overlay={overlay} alerts={alerts} actions={actions} prices={prices} />}
@@ -192,7 +196,7 @@ export default function App() {
         {working && tab === 'team' && <Team ctx={ctx} floor={floor} now={now} jobs={jobs} />}
         {working && tab === 'handover' && <Handover ctx={ctx} floor={floor} now={now} handover={handover} actions={actions} jobs={jobs} by={sv.supervisorId} />}
         <SoundPicker lang={sv.lang} />
-        <p className="tp-muted sv-note">{tr('sampleNote')}</p>
+        <p className="tp-muted sv-note">{tr(USES_SERVER ? 'serverNote' : 'sampleNote')}</p>
       </main>
       </div>
 
@@ -219,7 +223,7 @@ export default function App() {
       )}
       {fixFor && (
         <FixSheet ctx={ctx} alert={fixFor} onClose={() => setFixFor(null)} stock={partStock(liveStore(), overlay, floor, now)} onReceive={actions.receiveStock}
-          onSave={(extra) => { actions.fix(fixFor.id, extra); play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
+          onSave={async (extra) => { if (await actions.fix(fixFor.id, extra) === false) return; play('repairFixed'); setToast(tr('fixedToast', { m: fixFor.machine })); setFixFor(null); }} />
       )}
       {toast && <div className="sv-toast" role="status">{toast}</div>}
     </div>

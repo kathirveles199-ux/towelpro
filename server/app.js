@@ -8,7 +8,7 @@ import { networkChecker } from './config.js';
 import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signin.js';
 import { ordersFor, once, saveNewOrder, saveOrderChange, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
 import { tailorDay } from './tailorDay.js';
-import { floorFor, approveLines, fixAlert, swapMachines } from './floor.js';
+import { floorFor, approveLines, fixAlert, swapMachines, settle } from './floor.js';
 
 export const COOKIE = 'tp_session';
 const COOKIE_DAYS = 7; // the browser keeps the cookie this long; the server also ends a session after SESSION_HOURS unused
@@ -136,7 +136,12 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
     return (await once(pool, { personId: req.session.person.id, now }, (db) => tailorDay(db, req.session, now))).body;
   });
   const dayAction = (path, action, schema) => app.post(path, { preHandler: tailorOnly, ...(schema ? { schema: { body: schema } } : {}) },
-    async (req, reply) => save(req, reply, (db, now) => tailorDay(db, req.session, now, action, { body: req.body ?? {}, slotId: req.params.slotId })));
+    async (req, reply) => save(req, reply, async (db, now) => {
+      const out = await tailorDay(db, req.session, now, action, { body: req.body ?? {}, slotId: req.params.slotId });
+      if (out.status !== 200 || (action !== 'start' && action !== 'resume')) return out;
+      await settle(db, req.session.person.id, now); // started or resumed on a machine still under repair
+      return tailorDay(db, req.session, now);
+    }));
   for (const a of ['start', 'overtime', 'pause', 'resume', 'end', 'close']) dayAction(`/api/my/day/${a}`, a);
   dayAction('/api/my/alerts', 'alert', object({ kind: { type: 'string', enum: ['repair', 'needle'] } }));
   dayAction('/api/my/maint', 'maint', object({ kind: { type: 'string', enum: ['thread', 'bobbin', 'oil'] }, amount: { type: 'number' }, unit: { type: 'string', enum: ['kg', 'm'] } }, ['kind', 'amount']));

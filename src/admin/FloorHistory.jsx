@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Floor from '../supervisor/Floor.jsx';
 import TailorSheet from '../supervisor/TailorSheet.jsx';
 import PeriodPicker from '../shared/PeriodPicker.jsx';
+import { USES_SERVER } from '../shared/api.js';
 import { tailorTotals } from '../supervisor/floor.js';
 import { floorOnDay } from './rules.js';
 import { periodRange, periodText, isCustom } from '../shared/period.js';
@@ -26,7 +27,8 @@ export default function FloorHistory({ ctx, floor, now, actions, jobs, jobsOn, a
 
   const head = (
     <div className="ad-day">
-      <PeriodPicker ctx={ctx} value={period} onChange={(p) => { setPeriod(p); setOpenId(null); }} options={['today', 'd7', 'd30']} now={now} />
+      {/* Factory build: earlier days are not read from the server yet, so only today is offered. */}
+      {!USES_SERVER && <PeriodPicker ctx={ctx} value={period} onChange={(p) => { setPeriod(p); setOpenId(null); }} options={['today', 'd7', 'd30']} now={now} />}
       <p className="ad-day-sum">{single
         ? <><b>{label}</b> · {tr('bill')} {bills}{back > 0 && <> · {tr('historyNote')}</>}</>
         : <b>{isCustom(period) ? periodText(tr, lang, period) : tr(`p_${period}`)}</b>}</p>

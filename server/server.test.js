@@ -506,5 +506,27 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       expect(day).toMatchObject({ machine: 'M12' });
       expect(day.shift.pause).toBeNull();
     });
+
+    it('keeps the tailor moved onto the broken machine waiting, until it is fixed', async () => {
+      const waiting = async () => (await get('/api/my/day', t2)).shift.pause;
+      expect(await waiting()).toEqual({ since: on(11, 40), reason: 'repair' });
+      expect((await post('/api/my/day/resume', t2)).statusCode).toBe(409);
+      now = on(12, 0);
+      const alert = (await floor()).alerts.find((x) => x.kind === 'repair');
+      expect((await post(`/api/floor/alerts/${alert.id}/fix`, s, {})).statusCode).toBe(200);
+      expect(await waiting()).toBeNull();
+      expect(of(await floor(), 'T12').status).not.toBe('repair');
+      expect((await floor()).fixedAlerts[alert.id]).toMatchObject({ by: 'S01' });
+    });
+
+    it('keeps counting an order\u2019s earlier days', async () => {
+      const job = async () => (await get('/api/job-orders', a)).jobs.find((j) => j.billNo === '9100');
+      const sameDay = now;
+      now = on(10, 0) + 86400000;
+      a = (await signIn('A01', '258036')).cookie; // the day before's sign-in has run out
+      expect((await job()).earlier['9100-1']).toBeGreaterThanOrEqual(40);
+      expect((await job()).earlierApproved['9100-1']).toBeGreaterThanOrEqual(37);
+      now = sameDay;
+    });
   });
 });

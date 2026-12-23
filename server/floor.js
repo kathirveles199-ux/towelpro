@@ -25,6 +25,8 @@ export async function floorFor(db, now) {
   const assignments = (await db.query('select tailor_id, bill_no, at from assignments order by id')).rows.map((a) => ({ tailorId: a.tailor_id, billNo: a.bill_no, at: a.at.getTime() }));
   const alerts = await openAlerts(db);
   const broken = new Set(alerts.filter((a) => a.kind === 'repair').map((a) => a.machine));
+  const closedToday = (await db.query("select id, closed_at, fixed_by, service_paise, note from machine_alerts where status = 'closed' and closed_at >= $1", [new Date(new Date(now).setHours(0, 0, 0, 0))])).rows;
+  const fixedAlerts = Object.fromEntries(closedToday.map((a) => [a.id, { at: a.closed_at.getTime(), by: a.fixed_by, costPaise: a.service_paise ?? 0, note: a.note ?? '' }]));
   const out = [];
   for (const t of await tailors(db)) {
     const { state } = await loadDay(db, t.id, dateOf(now));
@@ -35,7 +37,9 @@ export async function floorFor(db, now) {
       if (broken.has(machine)) status = 'repair';
       else if (status === 'repair') status = 'working';
     }
-    out.push({ ...live, status, homeMachine: t.machine, machine, billNo: billAt({ ...t, homeMachine: t.machine, sample: false }, now, assignments, active) });
+    // Open alerts come from the table (with their machine, and also from a day already closed).
+    const mine = [...alerts.filter((a) => a.tailorId === t.id), ...live.alerts.filter((a) => a.status !== 'open')];
+    out.push({ ...live, alerts: mine, status, homeMachine: t.machine, machine, billNo: billAt({ ...t, homeMachine: t.machine, sample: false }, now, assignments, active) });
   }
   // Pieces waiting for a count, whatever day they were entered: a closed day must not hide them.
   const pending = (await db.query(
@@ -45,10 +49,23 @@ export async function floorFor(db, now) {
     lineId: r.id, tailorId: r.tailor_id, date: r.work_date, billNo: r.bill_no, itemId: r.item_id, stitch: r.stitch, colour: r.colour, qty: r.qty,
     startsAt: r.starts_at.getTime(), endsAt: r.ends_at.getTime(),
   }));
-  return { tailors: out, alerts, pending };
+  return { tailors: out, alerts, pending, moves, fixedAlerts };
 }
 
 // entries: [{ lineId, returned }]. The whole batch is saved, or none of it.
+// A tailor on a machine under repair is waiting, not working; off it (or once it is fixed) they work again.
+// Used after anything that can change that: a repair closed, a machine change, starting or resuming work.
+export async function settle(db, tailorId, now) {
+  const machine = await machineNow(db, tailorId, now);
+  const broken = (await openAlerts(db)).some((a) => a.kind === 'repair' && a.machine === machine);
+  await updateDay(db, tailorId, now, (s) => {
+    if (!s.shift || s.shift.endedAt || s.shift.ending) return s;
+    if (broken && !s.shift.pause) return reducer(s, { type: 'PAUSE', reason: 'repair', now });
+    if (!broken && s.shift.pause?.reason === 'repair') return reducer(s, { type: 'RESUME', now });
+    return s;
+  });
+}
+
 export async function approveLines(db, session, entries, now) {
   const ids = entries.map((e) => e.lineId);
   if (new Set(ids).size !== ids.length) return { status: 400, body: { code: 'invalid' } };
@@ -75,7 +92,7 @@ async function updateDay(db, tailorId, now, change) {
 }
 
 export async function fixAlert(db, session, alertId, { servicePaise = 0, note = '' }, now) {
-  const { rows: [a] } = await db.query('select tailor_id, kind, status from machine_alerts where id = $1', [alertId]);
+  const { rows: [a] } = await db.query('select tailor_id, kind, status, machine_id from machine_alerts where id = $1', [alertId]);
   if (!a) return { status: 404, body: { code: 'notFound' } };
   if (a.status !== 'open') return { status: 409, body: { code: 'alreadyFixed' } };
   if (a.kind !== 'repair' && servicePaise) return { status: 400, body: { code: 'invalid' } };
@@ -83,6 +100,11 @@ export async function fixAlert(db, session, alertId, { servicePaise = 0, note = 
   // Also covers an alert from a day already closed.
   await db.query("update machine_alerts set status = 'closed', closed_at = $2, fixed_by = $3, service_paise = $4, note = $5 where id = $1",
     [alertId, new Date(now), session.person.id, servicePaise, note.trim() || null]);
+  // Whoever is on that machine now (and whoever raised it) may start working again.
+  const moves = await loadMoves(db, now);
+  for (const t of await tailors(db)) {
+    if (t.id === a.tailor_id || machineAt(t.id, t.machine, moves) === a.machine_id) await settle(db, t.id, now);
+  }
   await audit(db, { ...who(session), action: 'fixAlert', entity: 'alert', entityId: alertId, after: { servicePaise, note } });
   return { status: 200, body: { fixed: alertId } };
 }
@@ -107,6 +129,7 @@ export async function swapMachines(db, session, { tailorId, toMachine }, now) {
   }
   await db.query('insert into machine_moves (at, by, tailor_a, from_a, to_a, tailor_b, from_b, to_b) values ($1,$2,$3,$4,$5,$6,$7,$8)',
     [new Date(now), session.person.id, move.a.tailorId, move.a.from, move.a.to, move.b.tailorId, move.b.from, move.b.to]);
+  for (const m of [move.a, move.b]) await settle(db, m.tailorId, now);
   await audit(db, { ...who(session), action: 'changeMachine', entity: 'person', entityId: tailorId, after: move });
   return { status: 201, body: { a: move.a, b: move.b } };
 }

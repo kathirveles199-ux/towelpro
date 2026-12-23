@@ -204,6 +204,9 @@ export function reducer(state, action) {
         s = { ...s, alerts: s.alerts.map((a) => (a.status === 'open' && a.kind === 'repair' ? { ...a, leftMachine: true } : a)) };
         if (s.shift?.pause?.reason === 'repair') s = reducer(s, { type: 'RESUME', now });
       }
+      // Moved onto a machine that is under repair: waiting, not working, until it is fixed.
+      if (action.broken && s.shift && !s.shift.endedAt && !s.shift.pause) s = reducer(s, { type: 'PAUSE', reason: 'repair', now });
+      if (action.broken === false && s.shift?.pause?.reason === 'repair' && !s.alerts.some((a) => a.status === 'open' && a.kind === 'repair' && !a.leftMachine)) s = reducer(s, { type: 'RESUME', now });
       return s;
     }
 
