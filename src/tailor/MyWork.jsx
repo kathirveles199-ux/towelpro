@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CircleCheck, RotateCcw, Hourglass, ChevronRight, ClipboardPen } from 'lucide-react';
-import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel } from './rules.js';
+import { todaysTotals, earningsPaise, shiftHours, formatRupees, formatDuration, slotLabel, canCorrect } from './rules.js';
 import { tailorDays, lastMonthSummary } from '../supervisor/stage2.js';
 import { dayKey } from '../supervisor/floor.js';
 import RateTable from '../shared/RateTable.jsx';
@@ -10,7 +10,7 @@ import { HourPopup } from './SlotTimeline.jsx';
 // "My work": what needs the tailor's attention first, then the job order, today's hours with
 // their approval status, and earlier days. No admin figures.
 // job = this tailor's assigned order (or null); active = all active orders; jobs = all orders.
-export default function MyWork({ ctx, state, now, job, active = [], jobs = [], onOpenSheet }) {
+export default function MyWork({ ctx, state, now, job, active = [], jobs = [], onOpenSheet, unlocked, onCorrect }) {
   const { tr, lang } = ctx;
   const { shift } = state;
   const [open, setOpen] = useState(null);
@@ -98,7 +98,8 @@ export default function MyWork({ ctx, state, now, job, active = [], jobs = [], o
                 );
               })}
             </ul>
-            {openSlot && <HourPopup ctx={ctx} title={slotLabel(openSlot)} slot={openSlot} jobs={jobs} onClose={() => setOpen(null)} />}
+            {openSlot && <HourPopup ctx={ctx} title={slotLabel(openSlot)} slot={openSlot} jobs={jobs} onClose={() => setOpen(null)}
+              onCorrect={canCorrect(openSlot, state.shift, now, unlocked) ? () => { setOpen(null); onCorrect(openSlot.id); } : null} />}
           </>
         )}
       </section>

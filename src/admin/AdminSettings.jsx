@@ -36,6 +36,16 @@ export default function AdminSettings({ ctx, store, save, now, by, initialPart =
   const parts = PARTS;
   return (
     <>
+      <section className="tp-section">
+        <h2>{tr('entryLock')}</h2>
+        <div className="sv-seg" role="radiogroup" aria-label={tr('entryLock')}>
+          {[false, true].map((on) => (
+            <button key={String(on)} type="button" role="radio" aria-checked={!!store.settings?.unlockEntries === on} className={!!store.settings?.unlockEntries === on ? 'on' : ''}
+              onClick={() => { if (!!store.settings?.unlockEntries !== on) run('setUnlockEntries', { on }, tr(on ? 'entriesUnlocked' : 'entriesLocked')); }}>{tr(on ? 'unlocked' : 'locked')}</button>
+          ))}
+        </div>
+        <p className="tp-muted sv-small">{tr('entryLockHelp')}</p>
+      </section>
       <div className="sv-seg ad-parts" role="tablist" aria-label={tr('tab_settings')}>
         {parts.map((p) => <button key={p} role="tab" aria-selected={part === p} className={part === p ? 'on' : ''} onClick={() => setPart(p)}>{tr(`set_${p}`)}</button>)}
       </div>

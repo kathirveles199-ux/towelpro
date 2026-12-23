@@ -18,10 +18,15 @@ function resolveItem(line, job) {
 // each line names its order (the one the supervisor assigned is pre-selected; the tailor can pick another
 // active order). Towel type and size come from that order's items, stitch size and rate from the chosen item (22 Dec 2026).
 // jobs = the active orders; myBill = the tailor's assigned order (or null).
-export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlots, remaining, ending, onSubmit, onClose }) {
+export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlots, remaining, ending, onSubmit, onClose, correcting = false }) {
   const { tr, lang } = ctx;
   const startBill = myBill && jobs.some((j) => j.billNo === myBill) ? myBill : jobs.length === 1 ? jobs[0].billNo : '';
-  const [lines, setLines] = useState([blank(startBill)]);
+  // A correction starts from what was saved.
+  const saved = () => (correcting ? slot.lines : []).map((l) => {
+    const item = jobs.find((j) => j.billNo === l.billNo)?.items.find((i) => i.id === l.itemId);
+    return { billNo: l.billNo, towelType: item?.towelType ?? '', dimensions: item?.dimensions ?? '', stitch: l.stitch, colour: l.colour, qty: String(l.qty), itemId: l.itemId };
+  });
+  const [lines, setLines] = useState(() => (saved().length ? saved() : [blank(startBill)]));
   const jobOf = (l) => jobs.find((j) => j.billNo === l.billNo) ?? null;
   const [errors, setErrors] = useState([]);
   const first = useRef(null);
@@ -176,7 +181,7 @@ export default function SlotSheet({ ctx, slot, jobs = [], myBill = null, allSlot
         {remaining > 0 && <p className="tp-muted">{tr('moreDue', { n: remaining })}</p>}
         {waiting
           ? <button type="button" className="tp-quiet tp-wide" onClick={onClose}>{tr('close')}</button>
-          : <button type="submit" className="tp-primary tp-wide tp-big">{last ? tr('submitLast') : tr('submitHour')}</button>}
+          : <button type="submit" className="tp-primary tp-wide tp-big">{correcting ? tr('saveCorrection') : last ? tr('submitLast') : tr('submitHour')}</button>}
       </form>
     </div>
   );
