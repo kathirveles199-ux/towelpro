@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { PackagePlus, PackageMinus, AlertTriangle, Droplet } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import IssueForm, { stockName, BottleSheet, hasIssueItems, isOil } from '../supervisor/IssueForm.jsx';
-import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel, DOZEN } from '../shared/stock.js';
+import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel, DOZEN, splitDozens } from '../shared/stock.js';
 import { formatRupees, formatTime } from '../tailor/rules.js';
 
 const FILTERS = ['all', 'low', 'consumable', 'part'];
@@ -22,7 +22,14 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
     [store.stock, store.settings, overlay.partChanges, overlay.consumableAdds, overlay.consumableEdits, overlay.stockOuts, overlay.stockIns, floor]);
   const money = (p) => formatRupees(p, lang);
   const name = (r) => stockName(tr, r);
-  const qty = (r, n) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(`u_${r.unit}`)}`;
+  // Items bought by the dozen are shown as dozens and pieces.
+  const qty = (r, n) => {
+    const num = (x) => x.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN');
+    const unit = tr(`u_${r.unit}`);
+    if (r.priceBy !== DOZEN || Math.abs(n) < DOZEN) return `${num(n)} ${unit}`;
+    const { d, p } = splitDozens(Math.abs(n));
+    return `${n < 0 ? '−' : ''}${tr(p ? 'dz_qty' : 'dz_only', { d: num(d), p: num(p), u: unit })}`;
+  };
   const shown = rows.filter((r) => filter === 'all' || (filter === 'low' ? r.low : r.kind === filter))
     .sort((a, b) => (b.low - a.low) || (b.tracked - a.tracked) || 0);
   const low = rows.filter((r) => r.low);
@@ -66,7 +73,8 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
                       <small>{r.kind === 'part' ? tr('inv_part') : tr('inv_consumable')}{r.low && <> · <span className="ad-lowtag">{tr('inv_lowTag')}</span></>}</small></button>
                   </th>
                   <td className="num strong">{r.tracked ? qty(r, r.balance) : <i className="tp-muted">{tr('inv_notTracked')}</i>}</td>
-                  <td className="num"><MinInput ctx={ctx} row={r} onSave={(v) => save(setMinLevel(store, r.key, v, now, by), tr('inv_minSaved', { item: name(r) }))} /></td>
+                  <td className="num"><MinInput ctx={ctx} row={r} onSave={(v) => save(setMinLevel(store, r.key, v, now, by), tr('inv_minSaved', { item: name(r) }))} />
+                    {r.priceBy === DOZEN && r.min >= DOZEN && <small className="tp-muted ad-min-dz">{qty(r, r.min)}</small>}</td>
                   <td className="num">{r.tracked ? qty(r, r.received) : '—'}</td>
                   <td className="num">{r.tracked ? qty(r, r.used) : '—'}</td>
                   <td className="num">{r.lastUnitPaise != null ? money(r.lastUnitPaise) : '—'}</td>
@@ -130,6 +138,14 @@ function ReceiveSheet({ ctx, store, now, initial, name, onSave, onClose }) {
   const [errors, setErrors] = useState({});
   const set = (p) => { setF({ ...f, ...p }); setErrors({}); };
   const it = items.find((x) => x.key === f.item);
+  // Dozens and loose pieces are two boxes; the quantity recorded is the total in pieces.
+  const [dz, setDz] = useState({ d: '', p: '' });
+  const setDozens = (patch) => {
+    const next = { ...dz, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v.replace(/\D/g, '')])) };
+    setDz(next);
+    const total = Number(next.d) * DOZEN + Number(next.p);
+    set({ qty: total ? String(total) : '' });
+  };
   const err = (k) => errors[k] && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
   function submit() {
     const e = validateReceipt(f, items, now);
@@ -140,17 +156,25 @@ function ReceiveSheet({ ctx, store, now, initial, name, onSave, onClose }) {
     <Sheet title={tr('inv_receive')} sub={tr('inv_receiveHelp')} onClose={onClose} onSubmit={submit} closeLabel={tr('close')}>
       <div className="ad-form">
         <label>{tr('inv_item')}
-          <select value={f.item} onChange={(e) => set({ item: e.target.value })} aria-invalid={!!errors.item}>
+          <select value={f.item} onChange={(e) => { setDz({ d: '', p: '' }); set({ item: e.target.value, qty: '' }); }} aria-invalid={!!errors.item}>
             <option value="">{tr('pickOne')}</option>
             <optgroup label={tr('inv_consumable')}>{items.filter((x) => x.kind === 'consumable').map((x) => <option key={x.key} value={x.key}>{name(x)}</option>)}</optgroup>
             <optgroup label={tr('inv_part')}>{items.filter((x) => x.kind === 'part').map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</optgroup>
           </select>{err('item')}
         </label>
         <div className="ad-fields ad-fields2">
-          <label>{tr('inv_qty')} {it && <small>({tr(`u_${it.unit}`)})</small>}
-            <input inputMode="decimal" value={f.qty} onChange={(e) => set({ qty: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.qty} />{err('qty')}
-            {it?.priceBy > 1 && Number(f.qty) > 0 && <small className="tp-muted">{tr('inv_dozenHelp', { n: Math.round((Number(f.qty) / DOZEN) * 100) / 100 })}</small>}
-          </label>
+          {it?.priceBy === DOZEN ? (
+            <div className="ad-dz">
+              <label>{tr('inv_dozens')}<input inputMode="numeric" value={dz.d} onChange={(e) => setDozens({ d: e.target.value })} aria-invalid={!!errors.qty} /></label>
+              <label>{tr('inv_loose')}<input inputMode="numeric" value={dz.p} onChange={(e) => setDozens({ p: e.target.value })} aria-invalid={!!errors.qty} /></label>
+              {err('qty')}
+              {Number(f.qty) > 0 && <small className="tp-muted">{tr('inv_piecesTotal', { n: f.qty })}</small>}
+            </div>
+          ) : (
+            <label>{tr('inv_qty')} {it && <small>({tr(`u_${it.unit}`)})</small>}
+              <input inputMode="decimal" value={f.qty} onChange={(e) => set({ qty: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.qty} />{err('qty')}
+            </label>
+          )}
           <label>{it?.priceBy > 1 ? tr('inv_priceDozen') : it ? tr('inv_pricePer', { u: tr(`u_${it.unit}`) }) : tr('inv_unitPrice')}
             <span className="ad-money"><i aria-hidden="true">₹</i><input inputMode="decimal" value={f.unitPrice} onChange={(e) => set({ unitPrice: e.target.value.replace(/[^\d.]/g, '') })} aria-invalid={!!errors.unitPrice} /></span>{err('unitPrice')}
           </label>

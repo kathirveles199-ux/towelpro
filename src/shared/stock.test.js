@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validatePartLine, addPartChanges, partsFor, linesTotalPaise, DEFAULT_PARTS } from './parts.js';
-import { stockItems, stockSummary, validateReceipt, addReceipt, setMinLevel, partKey, lastPrice, stockPrices, partStock, stockShortfall, addStockIn, receipts } from './stock.js';
-import { machineTable, materialPaise, handoverFlow, validateCount, recordCount, validateDamage, recordDamage, emptyHandover, withStatus } from '../supervisor/stage2.js';
+import { splitDozens, stockItems, stockSummary, validateReceipt, addReceipt, setMinLevel, partKey, lastPrice, stockPrices, partStock, stockShortfall, addStockIn, receipts } from './stock.js';
+import { machineTable, addConsumable, materialPaise, handoverFlow, validateCount, recordCount, validateDamage, recordDamage, emptyHandover, withStatus } from '../supervisor/stage2.js';
 import { buildFloor, emptyOverlay, fixAlert } from '../supervisor/floor.js';
 import { SAMPLE_JOB_ORDERS } from './adminData.js';
 
@@ -124,5 +124,15 @@ describe('inventory as the price source (client decisions 19 Dec 2026)', () => {
     expect(m4.partsPaise - base.partsPaise).toBe(20000 + 4000);
     expect(m4.labourPaise - base.labourPaise).toBe(5000);
     expect(m4.servicePaise).toBe(m4.partsPaise + m4.labourPaise);
+  });
+});
+
+describe('needles by the dozen', () => {
+  it('keeps pieces, and one needle change takes one piece off', () => {
+    const balance = (overlay) => stockSummary({}, overlay, floor, NOW).find((x) => x.key === 'needle').balance;
+    const before = balance(emptyOverlay());
+    expect(balance(addConsumable(emptyOverlay(), 'M01', 'needle', 1, NOW, 'S01'))).toBe(before - 1);
+    expect(stockItems({}).find((x) => x.key === 'needle').priceBy).toBe(12);
+    expect(splitDozens(before)).toEqual({ d: Math.floor(before / 12), p: before % 12 });
   });
 });
