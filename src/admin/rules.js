@@ -1,6 +1,7 @@
 // Admin rules (A-01 to A-10). Pure functions: no React, no storage.
 // `store` is the admin's saved data: { jobOrders, activeBills, employees, stock, settings, log }.
 import { SAMPLE_JOB_ORDERS, SAMPLE_ACTIVE_BILLS } from '../shared/adminData.js';
+import { USES_SERVER } from '../shared/api.js';
 import { ROSTER, pastSampleDay, pastDayOverlay, tailorTotals, emptyOverlay, buildFloor } from '../supervisor/floor.js';
 import { machineTable, repairsFor, jobsOnDay } from '../supervisor/stage2.js';
 import { atHour, HOUR_MS, itemRates } from '../tailor/rules.js';
@@ -285,7 +286,8 @@ export function employeeCard(emp, floor, now, period, overlay = emptyOverlay(), 
     const wageEarnedPaise = pay?.per === 'day' && pay.paise ? present * pay.paise : null;
     return { ...base, presentDays: present, pay, salaryPaise: emp.salaryPaise ?? null, wageEarnedPaise, perDay: [], submitted: 0, approved: 0, returned: 0, earningsPaise: 0, machines: [], repairs: [] };
   }
-  const rosterT = ROSTER.find((r) => r.id === emp.id);
+  // Factory build: a real tailor who happens to be T01 is not the sample T01.
+  const rosterT = USES_SERVER ? undefined : ROSTER.find((r) => r.id === emp.id);
   const today = floor.find((t) => t.id === emp.id);
   const perDay = [];
   for (let n = range.endAgo; n <= range.startAgo; n++) {

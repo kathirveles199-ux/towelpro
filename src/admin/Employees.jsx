@@ -17,13 +17,17 @@ const earnedText = (tr, money, c) => (c.role === 'tailor' ? money(c.earningsPais
 
 const PERIODS = ['today', 'd7', 'd30'];
 const isoDay = (t) => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+import { USES_SERVER } from '../shared/api.js';
+import { send } from '../shared/serverData.js';
+
 const ROLES = ['all', 'tailor', 'helper', 'supervisor'];
 
 // A-09 + A-10: everyone on the payroll, one card each with the 9 agreed items for the chosen period.
-export default function Employees({ ctx, floor, now, overlay, store, save, by, admin }) {
+export default function Employees({ ctx, floor, now, overlay, store, save, by, admin, onToast }) {
   const { tr, lang } = ctx;
   const [view, setView] = useState('grid');
-  const [period, setPeriod] = useState('d7');
+  // Factory build: earlier days are not read from the server yet, so only today is shown.
+  const [period, setPeriod] = useState(USES_SERVER ? 'today' : 'd7');
   const [role, setRole] = useState('all');
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
@@ -47,7 +51,7 @@ export default function Employees({ ctx, floor, now, overlay, store, save, by, a
             <button type="button" role="radio" aria-checked={view === 'grid'} className={view === 'grid' ? 'on' : ''} onClick={() => setView('grid')}><LayoutGrid size={16} aria-hidden="true" /> {tr('grid')}</button>
             <button type="button" role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><List size={16} aria-hidden="true" /> {tr('list')}</button>
           </div>
-          <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />
+          {!USES_SERVER && <PeriodPicker ctx={ctx} value={period} onChange={setPeriod} options={PERIODS} now={now} />}
           <button className="tp-primary ad-push" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" /> {tr('createEmployee')}</button>
         </div>
         <div className="ad-bar-row">
@@ -104,10 +108,13 @@ export default function Employees({ ctx, floor, now, overlay, store, save, by, a
       {open && <EmpDetail ctx={ctx} c={open} period={period} fmt={fmt} money={money} onClose={() => setOpenId(null)} />}
       {creating && (
         <CreateEmployee ctx={ctx} staff={staff} onClose={() => setCreating(false)}
-          onSave={(d) => {
-            const next = addEmployee(store, d, staff, now, by);
-            const e = next.employees.at(-1);
-            save(next, tr('employeeSaved', { name: e.name, id: e.id }));
+          onSave={async (d) => {
+            const name = d.name.trim(), id = d.id.trim().toUpperCase();
+            if (USES_SERVER) {
+              const r = await send('POST', '/api/setup', { action: 'addEmployee', args: { d } });
+              if (!r.ok) { onToast(tr(r.data.code === 'offline' ? 'offlineNotSaved' : 'notSaved')); return; }
+              onToast(tr('employeeSaved', { name, id }));
+            } else save(addEmployee(store, d, staff, now, by), tr('employeeSaved', { name, id }));
             setCreating(false); setRole('all'); setQ('');
           }} />
       )}

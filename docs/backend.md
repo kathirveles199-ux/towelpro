@@ -69,11 +69,13 @@ Cross-role checks with other AI models: see `docs/cross-model-testing.md`.
 
 | Connected | Still in the browser with sample data |
 |---|---|
-| Sign-in and sign-out | |
+| Sign-in, sign-out, Forgot PIN, admin recovery code | |
 | Today's floor, approvals (also earlier days), repair and needle fixes, machine swaps | Past-day floor views, repair parts |
 | Job orders: create, edit, cancel, restore, make active, move back, finish stitching, customer prices | |
-| Tailor assignments | Stock, attendance, expenses, delivery, people, settings |
+| Tailor assignments | Stock (and its settings), attendance, expenses, delivery |
+| People: create, edit, reset PIN, deactivate | Employees' earlier days (only today is shown) |
+| Settings: shift timings, overtime limit, floor layout, machines and tailors, pick lists | |
 | Tailor's day: start, hour entries, pause, needle and repair alerts, thread and oil logs, overtime, end and close | Tailor's earlier days (hidden for now) |
 
 Screens re-read orders every 10 seconds. A save with no connection is refused with a message; nothing is queued.
-Do not enter real factory data until the stock, people and settings screens are connected: attendance, delivery, stock and costs still come from sample data.
+Staff, settings and job orders can be entered for real. Do not enter real stock, attendance, delivery or expense data until those screens are connected: they still show sample figures and stay in one browser.

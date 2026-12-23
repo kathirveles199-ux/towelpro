@@ -11,30 +11,42 @@ import { pinProblem } from '../shared/pin.js';
 import { payOf } from './rules.js';
 import { payText } from './Employees.jsx';
 import { afterPinReset } from '../shared/session.js';
-import {
-  addListValue, removeListValue, validateListValue, addMachine, moveMachine, retireMachine, addColumn, removeColumn,
-  assignMachine, updateUser, validateUserEdit, resetPin, setActive, setShift, validateShift, addShift, removeShift, tailorsOnShift, setOvertimeLimit,
-} from './settingsRules.js';
+import { validateListValue, validateUserEdit, validateShift, tailorsOnShift } from './settingsRules.js';
+import { applySetup } from './setupActions.js';
+import { USES_SERVER } from '../shared/api.js';
+import { send } from '../shared/serverData.js';
 
 const PARTS = ['shift', 'floor', 'people', 'stock', 'lists', 'recovery'];
 const DAY = 24 * 3600000;
 
 // A-15: Settings & Masters. Every change applies to all three modes and is logged (BR-13).
-export default function AdminSettings({ ctx, store, save, now, by, initialPart = 'shift', onRecoveryChange }) {
+export default function AdminSettings({ ctx, store, save, now, by, initialPart = 'shift', onRecoveryChange, onToast, serverRecovery }) {
   const { tr } = ctx;
   const [part, setPart] = useState(initialPart);
-  const run = (fn, msg) => { try { save(fn(), msg); } catch (e) { save(store, tr(e.message === 'Assign the tailor to another machine first' ? 'retireBlocked' : 'notSaved'), null); } };
+  // A change by name (setupActions.js). Answers true when saved.
+  const run = async (action, args, msg) => {
+    if (USES_SERVER) {
+      const r = await send('POST', '/api/setup', { action, args });
+      onToast(r.ok ? msg : tr(r.data.code === 'offline' ? 'offlineNotSaved' : 'notSaved'));
+      return r.ok;
+    }
+    try { save(applySetup(store, action, args, now, by), msg); return true; }
+    catch (e) { save(store, tr(e.message === 'Assign the tailor to another machine first' ? 'retireBlocked' : 'notSaved'), null); return false; }
+  };
+  const runStock = (fn, msg) => { try { save(fn(), msg); } catch { save(store, tr('notSaved'), null); } };
+  // Factory build: stock is not on the server yet, so its settings are not offered (they would not be saved).
+  const parts = USES_SERVER ? PARTS.filter((p) => p !== 'stock') : PARTS;
   return (
     <>
       <div className="sv-seg ad-parts" role="tablist" aria-label={tr('tab_settings')}>
-        {PARTS.map((p) => <button key={p} role="tab" aria-selected={part === p} className={part === p ? 'on' : ''} onClick={() => setPart(p)}>{tr(`set_${p}`)}</button>)}
+        {parts.map((p) => <button key={p} role="tab" aria-selected={part === p} className={part === p ? 'on' : ''} onClick={() => setPart(p)}>{tr(`set_${p}`)}</button>)}
       </div>
       {part === 'shift' && <ShiftPart ctx={ctx} store={store} now={now} run={run} by={by} />}
       {part === 'floor' && <FloorPart ctx={ctx} store={store} run={run} now={now} by={by} />}
       {part === 'people' && <PeoplePart ctx={ctx} store={store} run={run} now={now} by={by} />}
-      {part === 'stock' && <StockSettings ctx={ctx} store={store} run={run} now={now} by={by} />}
+      {part === 'stock' && <StockSettings ctx={ctx} store={store} run={runStock} now={now} by={by} />}
       {part === 'lists' && <ListsPart ctx={ctx} store={store} run={run} now={now} by={by} />}
-      {part === 'recovery' && <RecoveryPart ctx={ctx} by={by} onChange={onRecoveryChange} />}
+      {part === 'recovery' && <RecoveryPart ctx={ctx} by={by} onChange={onRecoveryChange} serverRecovery={serverRecovery} />}
     </>
   );
 }
@@ -58,15 +70,15 @@ function ShiftPart({ ctx, store, now, run, by }) {
       <ul className="ad-shifts">
         {shifts.map((x) => (
           <ShiftRow key={x.id} ctx={ctx} store={store} now={now} shift={x} canRemove={shifts.length > 1 && tailorsOnShift(store, x.id) === 0}
-            onSave={(f) => run(() => setShift(store, f, now, by, x.id), tr('shiftSaved'))}
-            onLimit={(v) => run(() => setOvertimeLimit(store, v, now, by, x.id), tr('otLimitSaved'))}
-            onRemove={() => run(() => removeShift(store, x.id, now, by), tr('shiftRemoved', { name: x.name }))} />
+            onSave={(f) => run('setShift', { form: f, shiftId: x.id }, tr('shiftSaved'))}
+            onLimit={(v) => run('setOvertimeLimit', { value: v, shiftId: x.id }, tr('otLimitSaved'))}
+            onRemove={() => run('removeShift', { shiftId: x.id }, tr('shiftRemoved', { name: x.name }))} />
         ))}
       </ul>
       {adding && (
         <Sheet title={tr('addShift')} onClose={() => setAdding(false)} closeLabel={tr('close')}>
           <ShiftForm ctx={ctx} init={{ name: '', startHour: '14', endHour: '22' }} submitLabel={tr('addShift')}
-            onCancel={() => setAdding(false)} onSave={(f) => { run(() => addShift(store, f, now, by), tr('shiftAdded', { name: f.name.trim() })); setAdding(false); }} />
+            onCancel={() => setAdding(false)} onSave={(f) => { run('addShift', { form: f }, tr('shiftAdded', { name: f.name.trim() })); setAdding(false); }} />
         </Sheet>
       )}
     </section>
@@ -142,7 +154,7 @@ function FloorPart({ ctx, store, run, now, by }) {
     <section className="tp-section ad-set">
       <div className="ad-sec-head">
         <h2>{tr('set_floor')}</h2>
-        <button className="tp-outline" onClick={() => run(() => addColumn(store, now, by), tr('columnAdded'))} disabled={cols.length >= 6}><Plus size={16} aria-hidden="true" /> {tr('addColumn')}</button>
+        <button className="tp-outline" onClick={() => run('addColumn', {}, tr('columnAdded'))} disabled={cols.length >= 6}><Plus size={16} aria-hidden="true" /> {tr('addColumn')}</button>
       </div>
       <p className="tp-muted sv-small">{tr('floorHelp')}</p>
       {unassigned.length > 0 && <p className="sv-waiting">{tr('noMachineYet', { names: unassigned.map((p) => `${p.name} (${p.id})`).join(', ') })}</p>}
@@ -151,7 +163,7 @@ function FloorPart({ ctx, store, run, now, by }) {
           <div key={ci} className="ad-lcol">
             <div className="ad-lcol-head">
               <b>{tr('column', { n: ci + 1 })}</b>
-              {col.length === 0 && cols.length > 1 && <button className="tp-link" onClick={() => run(() => removeColumn(store, ci, now, by), tr('columnRemoved'))}>{tr('removeColumn')}</button>}
+              {col.length === 0 && cols.length > 1 && <button className="tp-link" onClick={() => run('removeColumn', { col: ci }, tr('columnRemoved'))}>{tr('removeColumn')}</button>}
             </div>
             <ol>
               {col.map((m, ri) => {
@@ -160,23 +172,23 @@ function FloorPart({ ctx, store, run, now, by }) {
                   <li key={m} className="ad-mrow">
                     <b className="ad-mno">{m}</b>
                     <select value={t?.id ?? ''} aria-label={tr('tailorOn', { m })}
-                      onChange={(e) => run(() => (e.target.value ? assignMachine(store, e.target.value, m, now, by) : assignMachine(store, t.id, null, now, by)), tr('assignSaved', { m }))}>
+                      onChange={(e) => run('assignMachine', e.target.value ? { tailorId: e.target.value, machine: m } : { tailorId: t.id, machine: null }, tr('assignSaved', { m }))}>
                       <option value="">{tr('noTailor')}</option>
                       {tailors.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.id}{machineOf(p.id) && machineOf(p.id) !== m ? ` (${machineOf(p.id)})` : ''}</option>)}
                     </select>
                     <span className="ad-mbtns">
-                      <button className="tp-ghost tp-icon" disabled={ri === 0} onClick={() => run(() => moveMachine(store, m, 'up', now, by))} aria-label={tr('moveUp', { m })}><ArrowUp size={16} aria-hidden="true" /></button>
-                      <button className="tp-ghost tp-icon" disabled={ri === col.length - 1} onClick={() => run(() => moveMachine(store, m, 'down', now, by))} aria-label={tr('moveDown', { m })}><ArrowDown size={16} aria-hidden="true" /></button>
-                      <button className="tp-ghost tp-icon" disabled={ci === 0} onClick={() => run(() => moveMachine(store, m, 'left', now, by))} aria-label={tr('moveLeft', { m })}><ArrowLeft size={16} aria-hidden="true" /></button>
-                      <button className="tp-ghost tp-icon" disabled={ci === cols.length - 1} onClick={() => run(() => moveMachine(store, m, 'right', now, by))} aria-label={tr('moveRight', { m })}><ArrowRight size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon" disabled={ri === 0} onClick={() => run('moveMachine', { machine: m, dir: 'up' })} aria-label={tr('moveUp', { m })}><ArrowUp size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon" disabled={ri === col.length - 1} onClick={() => run('moveMachine', { machine: m, dir: 'down' })} aria-label={tr('moveDown', { m })}><ArrowDown size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon" disabled={ci === 0} onClick={() => run('moveMachine', { machine: m, dir: 'left' })} aria-label={tr('moveLeft', { m })}><ArrowLeft size={16} aria-hidden="true" /></button>
+                      <button className="tp-ghost tp-icon" disabled={ci === cols.length - 1} onClick={() => run('moveMachine', { machine: m, dir: 'right' })} aria-label={tr('moveRight', { m })}><ArrowRight size={16} aria-hidden="true" /></button>
                       <button className="tp-ghost tp-icon ad-retire" disabled={!!t} title={t ? tr('retireBlocked') : undefined}
-                        onClick={() => run(() => retireMachine(store, m, now, by), tr('machineRetired', { m }))} aria-label={tr('retireMachine', { m })}><Archive size={16} aria-hidden="true" /></button>
+                        onClick={() => run('retireMachine', { machine: m }, tr('machineRetired', { m }))} aria-label={tr('retireMachine', { m })}><Archive size={16} aria-hidden="true" /></button>
                     </span>
                   </li>
                 );
               })}
             </ol>
-            <button className="tp-outline ad-addm" onClick={() => run(() => addMachine(store, ci, now, by), tr('machineAdded'))}><Plus size={16} aria-hidden="true" /> {tr('addMachine')}</button>
+            <button className="tp-outline ad-addm" onClick={() => run('addMachine', { col: ci }, tr('machineAdded'))}><Plus size={16} aria-hidden="true" /> {tr('addMachine')}</button>
           </div>
         ))}
       </div>
@@ -216,21 +228,21 @@ function PeoplePart({ ctx, store, run, now, by }) {
                   <button className="tp-link" onClick={() => setPinFor(p)} disabled={!p.active} aria-label={`${tr('resetPin')}: ${p.name}`}><KeyRound size={14} aria-hidden="true" /> {tr('resetPin')}</button>
                   {p.active
                     ? <button className="tp-link ad-danger-link" onClick={() => setOffFor(p)} aria-label={`${tr('deactivate')}: ${p.name}`}><UserX size={14} aria-hidden="true" /> {tr('deactivate')}</button>
-                    : <button className="tp-link" onClick={() => run(() => setActive(store, p.id, true, now, by), tr('reactivated', { name: p.name }))}><UserCheck size={14} aria-hidden="true" /> {tr('reactivate')}</button>}
+                    : <button className="tp-link" onClick={() => run('setActive', { id: p.id, active: true }, tr('reactivated', { name: p.name }))}><UserCheck size={14} aria-hidden="true" /> {tr('reactivate')}</button>}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {edit && <EditPerson ctx={ctx} p={edit} shifts={shifts} onClose={() => setEdit(null)} onSave={(f) => { run(() => updateUser(store, edit.id, f, now, by), tr('personSaved', { name: f.name.trim() })); setEdit(null); }} />}
-      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={(pin) => { run(() => resetPin(store, pinFor.id, pin, now, by), tr('pinSaved', { name: pinFor.name })); afterPinReset(pinFor.id, now, by); setPinFor(null); }} />}
+      {edit && <EditPerson ctx={ctx} p={edit} shifts={shifts} onClose={() => setEdit(null)} onSave={async (f) => { if (await run('updateUser', { id: edit.id, form: f }, tr('personSaved', { name: f.name.trim() }))) setEdit(null); }} />}
+      {pinFor && <PinSheet ctx={ctx} p={pinFor} onClose={() => setPinFor(null)} onSave={async (pin) => { if (!await run('resetPin', { id: pinFor.id, pin }, tr('pinSaved', { name: pinFor.name }))) return; if (!USES_SERVER) afterPinReset(pinFor.id, now, by); setPinFor(null); }} />}
       {offFor && (
         <Sheet title={tr('deactivateTitle', { name: offFor.name })} onClose={() => setOffFor(null)} closeLabel={tr('close')}>
           <p className="ad-confirm">{tr(offFor.role === 'tailor' ? 'deactivateBodyTailor' : 'deactivateBody')}</p>
           <div className="sv-sheet-actions">
             <button className="tp-outline" onClick={() => setOffFor(null)}>{tr('cancel')}</button>
-            <button className="tp-primary ad-danger-solid" onClick={() => { run(() => setActive(store, offFor.id, false, now, by), tr('deactivated', { name: offFor.name })); setOffFor(null); }}>{tr('deactivate')}</button>
+            <button className="tp-primary ad-danger-solid" onClick={() => { run('setActive', { id: offFor.id, active: false }, tr('deactivated', { name: offFor.name })); setOffFor(null); }}>{tr('deactivate')}</button>
           </div>
         </Sheet>
       )}
@@ -305,7 +317,7 @@ function ListsPart({ ctx, store, run, now, by }) {
           <h2>{tr(`list_${k}`)}</h2>
           <ul className="ad-chips">
             {all[k].map((v) => (
-              <li key={v}>{v}<button className="tp-ghost" onClick={() => run(() => removeListValue(store, k, v, now, by), tr('listRemoved', { v }))} aria-label={tr('removeValue', { v })}><X size={14} aria-hidden="true" /></button></li>
+              <li key={v}>{v}<button className="tp-ghost" onClick={() => run('removeListValue', { key: k, value: v }, tr('listRemoved', { v }))} aria-label={tr('removeValue', { v })}><X size={14} aria-hidden="true" /></button></li>
             ))}
           </ul>
           <form className="ad-addrow" noValidate onSubmit={(e) => {
@@ -313,7 +325,7 @@ function ListsPart({ ctx, store, run, now, by }) {
             const v = drafts[k] ?? '';
             const er = validateListValue(store, k, v);
             if (er) { setErrs({ ...errs, [k]: er }); return; }
-            run(() => addListValue(store, k, v, now, by), tr('listAdded', { v: v.trim() }));
+            run('addListValue', { key: k, value: v }, tr('listAdded', { v: v.trim() }));
             setDrafts({ ...drafts, [k]: '' });
           }}>
             <input value={drafts[k] ?? ''} onChange={(e) => { setDrafts({ ...drafts, [k]: e.target.value }); setErrs({ ...errs, [k]: null }); }} aria-label={tr('addTo', { list: tr(`list_${k}`) })} placeholder={tr(`listPh_${k}`)} aria-invalid={!!errs[k]} />
@@ -330,14 +342,22 @@ function ListsPart({ ctx, store, run, now, by }) {
 // Owner recovery code (client's decision 21 Dec 2026): made here, shown once to print, kept in the office
 // safe. It lets the owner set a new PIN from "Forgot PIN?" on the sign-in page. Works once.
 const fmtDay = (t, lang) => new Date(t).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
-function RecoveryPart({ ctx, by, onChange }) {
+function RecoveryPart({ ctx, by, onChange, serverRecovery }) {
   const { tr, lang } = ctx;
-  const [owner, setOwner] = useState(() => readJSON(OWNER_KEY, {}));
+  const [local, setOwner] = useState(() => readJSON(OWNER_KEY, {}));
+  // Factory build: the server keeps the code (scrambled) and says whether one is ready.
+  const owner = USES_SERVER ? { recovery: serverRecovery ? { [by]: serverRecovery } : {} } : local;
   const [confirmNew, setConfirmNew] = useState(false);
   const [shown, setShown] = useState(null); // the new code, shown once
   const state = recoveryState(owner, by);
   const r = recoveryOf(owner, by);
   async function create() {
+    if (USES_SERVER) {
+      const r = await send('POST', '/api/admin-recovery/make');
+      setConfirmNew(false);
+      if (r.ok) setShown({ code: r.data.code, at: r.data.createdAt });
+      return;
+    }
     const code = newRecoveryCode();
     const next = await withNewRecovery(readJSON(OWNER_KEY, {}), by, code, Date.now());
     writeJSON(OWNER_KEY, next);
