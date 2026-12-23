@@ -4,6 +4,7 @@
 // Without it these tests are skipped (the app's own tests still run).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import pg from 'pg';
+import fs from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { makePool } from './db.js';
 import { migrate } from './migrate.js';
@@ -72,7 +73,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
     expect(await migrate(pool)).toEqual([]);
     const { rows } = await pool.query('select s.name, t.start_hour, t.end_hour from shifts s join shift_timings t on t.shift_id = s.id');
     expect(rows).toEqual([{ name: 'Day', start_hour: 9, end_hour: 18 }]);
-    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '004_supervisor.sql' });
+    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '005_records.sql' });
   });
 
   it('refuses data that breaks the rules', async () => {
@@ -382,6 +383,25 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       const { rows: [n] } = await pool.query('select count(*)::int as slots from hour_slots');
       expect(n.slots).toBe(9); // the record stays
     });
+  });
+
+  it('has every table described in docs/data-model.md, and no other', async () => {
+    const doc = fs.readFileSync(new URL('../docs/data-model.md', import.meta.url), 'utf8');
+    const inDoc = [...doc.split('## Tables')[1].matchAll(/^\| (`[^|]+) \|/gm)].flatMap((m) => [...m[1].matchAll(/`(\w+)`/g)].map((x) => x[1]));
+    const { rows } = await pool.query("select table_name from information_schema.tables where table_schema = 'public' and table_name <> 'schema_migrations'");
+    expect(inDoc.sort()).toEqual(rows.map((r) => r.table_name).sort());
+  });
+
+  it('keeps the new records to their rules', async () => {
+    const bad = [
+      "insert into register_marks (work_date, person_id, present, at, by) values ('2026-12-28', 'S01', true, now(), 'S01')", // nobody marks themselves
+      "insert into attendance_fixes (work_date, person_id, present, at, by) values ('2026-12-28', 'T01', true, now(), 'A01')", // present needs an in time
+      "insert into expenses (id, type, amount_paise, from_date, to_date, at, by) values ('E1', 'Tea', 100, '2026-12-10', '2026-12-01', now(), 'A01')",
+      "insert into dispatches (id, bill_no, sent_on, sent_by, received_by, phone, at, by) values ('D1', '9100', '2026-12-28', 'S01', 'X', '12345', now(), 'S01')",
+      "insert into pick_lists (list, value, added_by) values ('other', 'x', 'A01')",
+    ];
+    for (const q of bad) await expect(pool.query(q)).rejects.toThrow();
+    await pool.query("insert into pick_lists (list, value, added_by) values ('expenses', 'Water', 'A01')");
   });
 
   // The supervisor's floor (hand-offs H3, H5, H13), on sample data.
