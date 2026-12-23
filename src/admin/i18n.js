@@ -423,6 +423,8 @@ const A = {
   si_unitOk: ['Count in {u}', '{u}-இல் எண்ணு'],
   inv_pricePer: ['Price per {u}', '{u} ஒன்றுக்கு விலை'],
   inv_priceDozen: ['Price per dozen', 'ஒரு டஜன் விலை'],
+  si_code: ['Item code', 'பொருள் குறியீடு'],
+  e_codeTaken: ['Another item already has this code', 'இந்தக் குறியீடு வேறு பொருளுக்கு உள்ளது'],
   inv_dozens: ['Dozens', 'டஜன்'],
   inv_loose: ['Loose pieces', 'தனி எண்ணிக்கை'],
   inv_piecesTotal: ['{n} pieces in all', 'மொத்தம் {n} எண்'],

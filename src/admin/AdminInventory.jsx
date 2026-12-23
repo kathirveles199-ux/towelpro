@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { PackagePlus, PackageMinus, AlertTriangle, Droplet } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import IssueForm, { stockName, BottleSheet, hasIssueItems, isOil } from '../supervisor/IssueForm.jsx';
-import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel, DOZEN, splitDozens } from '../shared/stock.js';
+import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel, setItemCode, validateItemCode, DOZEN, splitDozens } from '../shared/stock.js';
 import { formatRupees, formatTime } from '../tailor/rules.js';
 
 const FILTERS = ['all', 'low', 'consumable', 'part'];
@@ -70,7 +70,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
                 <tr key={r.key} className={r.low ? 'is-low' : r.tracked ? '' : 'is-off'}>
                   <th scope="row">
                     <button type="button" className="ad-mbtn" onClick={() => setOpenKey(r.key)}><b>{name(r)}</b>
-                      <small>{r.kind === 'part' ? tr('inv_part') : tr('inv_consumable')}{r.low && <> · <span className="ad-lowtag">{tr('inv_lowTag')}</span></>}</small></button>
+                      <small>{r.code && <>{r.code} · </>}{r.kind === 'part' ? tr('inv_part') : tr('inv_consumable')}{r.low && <> · <span className="ad-lowtag">{tr('inv_lowTag')}</span></>}</small></button>
                   </th>
                   <td className="num strong">{r.tracked ? qty(r, r.balance) : <i className="tp-muted">{tr('inv_notTracked')}</i>}</td>
                   <td className="num"><MinInput ctx={ctx} row={r} onSave={(v) => save(setMinLevel(store, r.key, v, now, by), tr('inv_minSaved', { item: name(r) }))} />
@@ -95,10 +95,10 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
       )}
       {receive !== null && (
         <ReceiveSheet ctx={ctx} store={store} now={now} initial={receive} name={name} onClose={() => setReceive(null)}
-          onSave={(f) => { save(addReceipt(store, f, stockItems(store), now, by), tr('inv_received_toast', { q: f.qty, item: name(stockItems(store).find((x) => x.key === f.item)) })); setReceive(null); }} />
+          onSave={(f) => { const base = f.code.trim() ? setItemCode(store, f.item, f.code, now, by) : store; save(addReceipt(base, f, stockItems(base), now, by), tr('inv_received_toast', { q: f.qty, item: name(stockItems(store).find((x) => x.key === f.item)) })); setReceive(null); }} />
       )}
       {open && (
-        <Sheet title={name(open)} sub={open.tracked ? `${tr('inv_balance')}: ${qty(open, open.balance)}` : tr('inv_notTracked')} onClose={() => setOpenKey(null)} closeLabel={tr('close')} wide>
+        <Sheet title={open.code ? `${open.code} · ${name(open)}` : name(open)} sub={open.tracked ? `${tr('inv_balance')}: ${qty(open, open.balance)}` : tr('inv_notTracked')} onClose={() => setOpenKey(null)} closeLabel={tr('close')} wide>
           <h3 className="sv-h3">{tr('inv_movements')}</h3>
           {open.ins.length + open.outs.length === 0 ? <p className="tp-muted">{tr('inv_noMoves')}</p> : (
             <ul className="sv-hist">
@@ -134,7 +134,7 @@ export function MinInput({ ctx, row, onSave }) {
 function ReceiveSheet({ ctx, store, now, initial, name, onSave, onClose }) {
   const { tr } = ctx;
   const items = stockItems(store);
-  const [f, setF] = useState({ item: initial, qty: '', unitPrice: '', supplier: '', billNo: '', date: dayKey(now) });
+  const [f, setF] = useState({ item: initial, code: '', qty: '', unitPrice: '', supplier: '', billNo: '', date: dayKey(now) });
   const [errors, setErrors] = useState({});
   const set = (p) => { setF({ ...f, ...p }); setErrors({}); };
   const it = items.find((x) => x.key === f.item);
@@ -149,6 +149,8 @@ function ReceiveSheet({ ctx, store, now, initial, name, onSave, onClose }) {
   const err = (k) => errors[k] && <span className="tp-error">{tr(`e_${errors[k]}`)}</span>;
   function submit() {
     const e = validateReceipt(f, items, now);
+    const bad = it && !it.code && validateItemCode(f.code, store, it.key);
+    if (bad) e.code = bad;
     setErrors(e);
     if (!Object.keys(e).length) onSave(f);
   }
@@ -156,12 +158,17 @@ function ReceiveSheet({ ctx, store, now, initial, name, onSave, onClose }) {
     <Sheet title={tr('inv_receive')} sub={tr('inv_receiveHelp')} onClose={onClose} onSubmit={submit} closeLabel={tr('close')}>
       <div className="ad-form">
         <label>{tr('inv_item')}
-          <select value={f.item} onChange={(e) => { setDz({ d: '', p: '' }); set({ item: e.target.value, qty: '' }); }} aria-invalid={!!errors.item}>
+          <select value={f.item} onChange={(e) => { setDz({ d: '', p: '' }); set({ item: e.target.value, qty: '', code: '' }); }} aria-invalid={!!errors.item}>
             <option value="">{tr('pickOne')}</option>
             <optgroup label={tr('inv_consumable')}>{items.filter((x) => x.kind === 'consumable').map((x) => <option key={x.key} value={x.key}>{name(x)}</option>)}</optgroup>
             <optgroup label={tr('inv_part')}>{items.filter((x) => x.kind === 'part').map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</optgroup>
           </select>{err('item')}
         </label>
+        {it && !it.code && (
+          <label>{tr('si_code')} <small>({tr('optional')})</small>
+            <input value={f.code} maxLength={20} onChange={(e) => set({ code: e.target.value })} aria-invalid={!!errors.code} />{err('code')}
+          </label>
+        )}
         <div className="ad-fields ad-fields2">
           {it?.priceBy === DOZEN ? (
             <div className="ad-dz">

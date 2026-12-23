@@ -58,7 +58,7 @@ export const threadUnit = (store) => (settingsOf(store).stockDefs?.thread?.unit 
 // store; parts go out when fitted. priceBy: the price is typed for 1 or for a dozen (12).
 export function stockItems(store) {
   const defs = settingsOf(store).stockDefs ?? {};
-  const withDef = (it) => ({ priceBy: 1, ...it, ...(defs[it.key]?.priceBy ? { priceBy: defs[it.key].priceBy } : {}) });
+  const withDef = (it) => ({ priceBy: 1, ...it, ...(defs[it.key]?.priceBy ? { priceBy: defs[it.key].priceBy } : {}), code: defs[it.key]?.code ?? '' });
   return [
     ...CONSUMABLES.map((c) => ({ ...c, kind: 'consumable', name: c.key, builtin: true, logged: true, ...(c.key === 'thread' ? { unit: threadUnit(store) } : {}) })),
     ...OIL_BOTTLES.map((c) => ({ ...c, kind: 'consumable', name: c.key, builtin: true, issue: true })),
@@ -103,6 +103,21 @@ export function setThreadUnit(store, unit, now, by) {
   if (!['kg', 'm'].includes(unit)) throw new Error('Unknown unit');
   const defs = settingsOf(store).stockDefs ?? {};
   return saveSettings(store, { stockDefs: { ...defs, thread: { ...defs.thread, unit } } }, { at: now, by, action: 'setThreadUnit', unit });
+}
+
+// The factory's own code for an item (owner, 23 Dec 2026): typed by the admin, never generated, and no two
+// items share one. It can be left empty, or corrected later.
+export function validateItemCode(value, store, key) {
+  const code = String(value ?? '').trim();
+  if (code.length > 20) return 'tooLong';
+  if (code && Object.entries(settingsOf(store).stockDefs ?? {}).some(([k, d]) => k !== key && d.code?.toLowerCase() === code.toLowerCase())) return 'codeTaken';
+  return null;
+}
+export function setItemCode(store, key, value, now, by) {
+  if (!stockItems(store).some((x) => x.key === key) || validateItemCode(value, store, key)) throw new Error('Invalid item code');
+  const code = String(value ?? '').trim();
+  const defs = settingsOf(store).stockDefs ?? {};
+  return saveSettings(store, { stockDefs: { ...defs, [key]: { ...defs[key], code } } }, { at: now, by, action: 'setItemCode', key, code });
 }
 
 // ---------- Issue from the store ----------
