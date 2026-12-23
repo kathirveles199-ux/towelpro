@@ -114,8 +114,12 @@ describe('stock items the owner sets up', () => {
     s = removeStockItem(s, key, NOW, 'A01');
     expect(stockItems(s).some((i) => i.key === key)).toBe(false);
   });
-  it('an oil bottle issued to a machine is that machine\'s oil cost', () => {
+  it('a finished oil bottle leaves the stock and is that machine\'s oil cost; a top-up changes neither', () => {
+    const left = (x) => stockSummary({}, x, floor, NOW).find((r) => r.key === 'oil_half').balance;
+    const top = addConsumable(ov, 'M05', 'oil', '1', NOW, 'S01');
+    expect(left(top)).toBe(left(ov));
     const o = addIssue(ov, { item: 'oil_half', qty: '1', machine: 'M05' }, {}, floor, NOW, 'S01');
+    expect(left(o)).toBe(left(ov) - 1);
     expect(machineTable(floor, NOW, 'today', o, stockPrices({}, o, NOW)).find((r) => r.machine === 'M05').costByKind.oil).toBe(9000);
     expect(stockItems(setPriceBy({}, 'oil_half', 12, NOW, 'A01')).find((i) => i.key === 'oil_half').priceBy).toBe(12);
     expect(() => setPriceBy({}, 'bobbin', 12, NOW, 'A01')).toThrow();

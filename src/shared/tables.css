@@ -60,3 +60,6 @@
 .tp-rt thead th { white-space: normal; line-height: 1.2; }
 .tp-rt-wrap { min-width: 0; max-width: 100%; }
 @media (max-width: 400px) { .tp-rt { font-size: 13px; } .tp-rt th, .tp-rt td { padding: 6px 4px; } .tp-rt td { white-space: normal; } .tp-rt thead th { font-size: 12px; } }
+
+/* Hidden labels inside a wide table stay inside its scroll area, so the page itself never gets wider. */
+.ad-table-wrap, .sv-scroll, .tp-rt-wrap { position: relative; }

@@ -420,7 +420,6 @@ const A = {
   inv_pricePer: ['Price per {u}', '{u} ஒன்றுக்கு விலை'],
   inv_priceDozen: ['Price per dozen', 'ஒரு டஜன் விலை'],
   inv_dozenHelp: ['{n} dozen', '{n} டஜன்'],
-  inv_help: ['Balance = received − used since the first receipt. Thread and needles go out as they are logged at machines; oil bottles and your own items go out when issued; parts go out when fitted.', 'இருப்பு = முதல் வரவிலிருந்து பெற்றது − பயன்படுத்தியது. நூலும் ஊசியும் இயந்திரத்தில் பதியும்போது வெளியேறும்; எண்ணெய் பாட்டிலும் உங்கள் பொருட்களும் கொடுக்கும்போது வெளியேறும்; பாகங்கள் பொருத்தும்போது வெளியேறும்.'],
   ratesTitle: ['Tailor rates per piece', 'ஒரு துண்டுக்கு தையல் கூலி'],
   itemRatesTitle: ['Tailor rate for each stitch size', 'ஒவ்வொரு தையல் அளவுக்கும் கூலி'],
   ratesHelp: ['In rupees, for example 0.85.', 'ரூபாயில், எ.கா. 0.85.'],
@@ -433,6 +432,7 @@ const A = {
   deliveryNote: ['Count pieces, mark them ready and record each delivery. The supervisor sees the same screen.', 'துண்டுகளை எண்ணவும், தயார் எனக் குறிக்கவும், ஒவ்வொரு டெலிவரியையும் பதிவு செய்யவும். மேற்பார்வையாளரும் இதே திரையைப் பார்ப்பார்.'],
   tshLegend: ['T tailors · S supervisors · H helpers present', 'T தைப்பவர்கள் · S மேற்பார்வையாளர்கள் · H உதவியாளர்கள் (வந்தவர்கள்)'],
   itemWord: ['item', 'பொருள்'],
+  inv_help: ['Balance = received − used since the first receipt. Thread and needles go out as they are logged at machines; an oil bottle goes out when it is recorded as finished; your own items go out when issued; parts go out when fitted.', 'இருப்பு = முதல் வரவிலிருந்து பெற்றது − பயன்படுத்தியது. நூலும் ஊசியும் இயந்திரத்தில் பதியும்போது வெளியேறும்; எண்ணெய் பாட்டில் முடிந்தது எனப் பதியும்போது வெளியேறும்; உங்கள் பொருட்கள் கொடுக்கும்போது வெளியேறும்; பாகங்கள் பொருத்தும்போது வெளியேறும்.'],
 };
 
 export function t(lang, key, vars) {

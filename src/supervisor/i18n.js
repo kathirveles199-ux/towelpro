@@ -320,10 +320,8 @@ const T = {
   unit_bobbin: ['kg', 'கிலோ'],
   oilTopups: ['Oil top-ups', 'எண்ணெய் நிரப்பல்'],
   tooManyMetres: ['Above 50,000 metres looks wrong. Check the figure.', '50,000 மீட்டருக்கு மேல் தவறாகத் தெரிகிறது. சரிபார்க்கவும்.'],
-  materialHelp: ['Material = needle thread, bobbin thread, needles, oil bottles and other store items issued, at the prices paid in Inventory. Service = parts fitted + mechanic\'s labour.', 'பொருள் = ஊசி நூல், பாபின் நூல், ஊசி, எண்ணெய் பாட்டில், கொடுத்த பிற பொருட்கள் (இருப்பில் கொடுத்த விலையில்). சேவை = பொருத்திய பாகங்கள் + மெக்கானிக் கூலி.'],
   issue: ['Issue', 'கொடு'],
   issueTitle: ['Issue from the store', 'இருப்பிலிருந்து கொடு'],
-  issueHelp: ['Oil bottles and other store items. The stock goes down and the cost is counted.', 'எண்ணெய் பாட்டில், பிற பொருட்கள். இருப்பு குறையும்; செலவு கணக்கில் சேரும்.'],
   issueGeneral: ['For general use', 'பொதுப் பயன்பாடு'],
   issuedToast: ['{n} × {p} issued', '{n} × {p} கொடுக்கப்பட்டது'],
   issuedLine: ['issued by {by}', '{by} கொடுத்தது'],
@@ -385,6 +383,14 @@ const T = {
   sum_delivered: ['Delivered', 'டெலிவரி'],
   sum_balance: ['Balance', 'மீதம்'],
   att_help: ['Tailors and supervisors press Start; helpers are marked by the supervisor. Any Start or mark counts as a present day. Working hours leave out breaks and repair time.', 'தைப்பவர்களும் மேற்பார்வையாளர்களும் தொடங்கு அழுத்துவர்; உதவியாளர்களை மேற்பார்வையாளர் குறிப்பார். எந்தத் தொடக்கமும் குறிப்பும் வருகை நாளாகும். வேலை நேரத்தில் இடைவேளை, பழுது நேரம் சேராது.'],
+  bottleTitle: ['Oil bottle finished', 'எண்ணெய் பாட்டில் முடிந்தது'],
+  bottleHelp: ['Record it when the bottle is empty. It comes out of the stock and its cost is counted now.', 'பாட்டில் காலியானதும் பதிவு செய்யவும். அது இருப்பிலிருந்து குறையும்; செலவும் இப்போது கணக்கில் சேரும்.'],
+  bottleSave: ['Record as finished', 'முடிந்தது எனப் பதிவு செய்'],
+  bottleShort: ['Finished', 'முடிந்தது'],
+  bottleToast: ['{n} × {p} finished. Stock updated.', '{n} × {p} முடிந்தது. இருப்பு குறைக்கப்பட்டது.'],
+  bottleLine: ['finished, recorded by {by}', 'முடிந்தது, {by} பதிவு'],
+  issueHelp: ['Your own store items. The stock goes down and the cost is counted.', 'உங்கள் பொருட்கள். இருப்பு குறையும்; செலவு கணக்கில் சேரும்.'],
+  materialHelp: ['Material = needle thread, bobbin thread, needles, oil bottles finished and other store items issued, at the prices paid in Inventory. Service = parts fitted + mechanic\'s labour.', 'பொருள் = ஊசி நூல், பாபின் நூல், ஊசி, முடிந்த எண்ணெய் பாட்டில், கொடுத்த பிற பொருட்கள் (இருப்பில் கொடுத்த விலையில்). சேவை = பொருத்திய பாகங்கள் + மெக்கானிக் கூலி.'],
 };
 
 export function t(lang, key, vars) {

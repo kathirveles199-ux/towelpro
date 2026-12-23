@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { PackagePlus, PackageMinus, AlertTriangle } from 'lucide-react';
+import { PackagePlus, PackageMinus, AlertTriangle, Droplet } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
-import IssueForm, { stockName } from '../supervisor/IssueForm.jsx';
+import IssueForm, { stockName, BottleSheet, hasIssueItems, isOil } from '../supervisor/IssueForm.jsx';
 import { stockSummary, stockItems, validateReceipt, addReceipt, setMinLevel, DOZEN } from '../shared/stock.js';
 import { formatRupees, formatTime } from '../tailor/rules.js';
 
@@ -14,6 +14,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
   const { tr, lang } = ctx;
   const [filter, setFilter] = useState('all');
   const [receive, setReceive] = useState(null); // item key or ''
+  const [bottle, setBottle] = useState(null); // oil bottle finished: item key or ''
   const [openKey, setOpenKey] = useState(null);
   const [issue, setIssue] = useState(null); // item key or ''
   const rows = useMemo(() => stockSummary(store, overlay, floor, now),
@@ -41,7 +42,8 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
           <div className="sv-chips" role="group" aria-label={tr('tab_inventory')}>
             {FILTERS.map((f) => <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{tr(`inv_f_${f}`)}</button>)}
           </div>
-          <button className="tp-outline ad-push" onClick={() => setIssue('')}><PackageMinus size={18} aria-hidden="true" /> {tr('issueTitle')}</button>
+          <button className="tp-outline ad-push" onClick={() => setBottle('')}><Droplet size={18} aria-hidden="true" /> {tr('bottleTitle')}</button>
+          {hasIssueItems() && <button className="tp-outline" onClick={() => setIssue('')}><PackageMinus size={18} aria-hidden="true" /> {tr('issueTitle')}</button>}
           <button className="tp-primary" onClick={() => setReceive('')}><PackagePlus size={18} aria-hidden="true" /> {tr('inv_receive')}</button>
         </div>
       </section>
@@ -68,7 +70,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
                   <td className="num">{r.tracked ? qty(r, r.received) : '—'}</td>
                   <td className="num">{r.tracked ? qty(r, r.used) : '—'}</td>
                   <td className="num">{r.lastUnitPaise != null ? money(r.lastUnitPaise) : '—'}</td>
-                  <td><button className="tp-link" onClick={() => setReceive(r.key)} aria-label={`${tr('inv_receive')}: ${name(r)}`}>{tr('inv_in')}</button>{r.issue && <button className="tp-link ad-issue-link" onClick={() => setIssue(r.key)} aria-label={`${tr('issue')}: ${name(r)}`}>− {tr('issue')}</button>}</td>
+                  <td><button className="tp-link" onClick={() => setReceive(r.key)} aria-label={`${tr('inv_receive')}: ${name(r)}`}>{tr('inv_in')}</button>{r.issue && <button className="tp-link ad-issue-link" onClick={() => (isOil(r.key) ? setBottle : setIssue)(r.key)} aria-label={`${tr(isOil(r.key) ? 'bottleShort' : 'issue')}: ${name(r)}`}>− {tr(isOil(r.key) ? 'bottleShort' : 'issue')}</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -77,6 +79,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
         <p className="tp-muted sv-small">{tr('inv_help')}</p>
       </section>
 
+      {bottle !== null && <BottleSheet ctx={ctx} overlay={overlay} floor={floor} now={now} item={bottle} actions={actions} onClose={() => setBottle(null)} />}
       {issue !== null && (
         <Sheet title={tr('issueTitle')} sub={tr('issueHelp')} onClose={() => setIssue(null)} closeLabel={tr('close')}>
           <IssueForm ctx={ctx} overlay={overlay} floor={floor} now={now} item={issue} onIssue={actions.issueStock} onDone={() => setIssue(null)} />

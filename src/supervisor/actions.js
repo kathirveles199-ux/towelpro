@@ -51,7 +51,13 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       play('saved');
       toast(tr('receivedToast', { n: form.qty, p: form.name }));
     },
-    // Oil bottles and the owner's own store items: issued to a machine, or for the floor in general.
+    // An oil bottle is finished: it leaves the stock now (owner, 23 Dec 2026).
+    finishBottle: (form) => {
+      update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
+      play('saved');
+      toast(tr('bottleToast', { n: form.qty, p: form.name }));
+    },
+    // The admin's own store items: issued to a machine, or for the floor in general.
     issueStock: (form) => {
       update((s) => ({ stockOuts: addIssue(s, form, liveStore(), floor, now, by).stockOuts }));
       play('saved');

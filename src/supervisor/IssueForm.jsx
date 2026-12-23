@@ -1,14 +1,19 @@
 import { useState } from 'react';
+import Sheet from './Sheet.jsx';
 import { stockItems, stockSummary, validateIssue } from '../shared/stock.js';
 import { allMachines, liveStore } from '../shared/settings.js';
 
+export const isOil = (key) => String(key).startsWith('oil_');
+export const hasIssueItems = () => stockItems(liveStore()).some((x) => x.issue && !isOil(x.key));
 export const stockName = (tr, it) => (it.builtin ? tr(it.key) : it.name);
 
-// Issue from the store: an oil bottle or one of the owner's own items goes out, to a machine or for general use.
-export default function IssueForm({ ctx, overlay, floor, now, machine = null, item = '', onIssue, onDone = null }) {
+// Two ways an item leaves the stock here (owner, 23 Dec 2026):
+// - oil: recorded when a bottle is finished (`oil`), not when it is handed out;
+// - the admin's own items: when they are issued, to a machine or for general use.
+export default function IssueForm({ ctx, overlay, floor, now, machine = null, item = '', oil = false, onIssue, onDone = null }) {
   const { tr, lang } = ctx;
   const store = liveStore();
-  const items = stockItems(store).filter((x) => x.issue);
+  const items = stockItems(store).filter((x) => x.issue && isOil(x.key) === oil);
   const balances = Object.fromEntries(stockSummary(store, overlay, floor, now).map((r) => [r.key, r.balance]));
   const [f, setF] = useState({ item, qty: '1', machine: machine ?? '' });
   const [errors, setErrors] = useState({});
@@ -46,7 +51,17 @@ export default function IssueForm({ ctx, overlay, floor, now, machine = null, it
           </label>
         )}
       </div>
-      <div className="sv-sheet-actions"><button type="button" className="tp-primary" onClick={submit}>{tr('issue')}</button></div>
+      <div className="sv-sheet-actions"><button type="button" className="tp-primary" onClick={submit}>{tr(oil ? 'bottleSave' : 'issue')}</button></div>
     </div>
+  );
+}
+
+// "Oil bottle finished": takes the bottle out of the stock and counts its cost.
+export function BottleSheet({ ctx, overlay, floor, now, item = '', actions, onClose }) {
+  const { tr } = ctx;
+  return (
+    <Sheet title={tr('bottleTitle')} sub={tr('bottleHelp')} onClose={onClose} closeLabel={tr('close')}>
+      <IssueForm ctx={ctx} overlay={overlay} floor={floor} now={now} item={item} oil onIssue={actions.finishBottle} onDone={onClose} />
+    </Sheet>
   );
 }

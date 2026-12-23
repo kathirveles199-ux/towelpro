@@ -465,3 +465,5 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
   :root:lang(ta) .sv-app .tp-tabs button { font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; text-align: center; }
 }
 @media (max-width: 380px) { .sv-app .tp-tabs button { font-size: 10px; } :root:lang(ta) .sv-app .tp-tabs button { font-size: 9px; } }
+
+.sv-bottle { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; min-height: 44px; }

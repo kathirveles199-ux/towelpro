@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Wrench, Cylinder, CircleDot, Scissors, Droplet, ArrowLeftRight, Pencil } from 'lucide-react';
 import Sheet from './Sheet.jsx';
-import IssueForm, { stockName } from './IssueForm.jsx';
+import IssueForm, { stockName, BottleSheet, hasIssueItems, isOil } from './IssueForm.jsx';
 import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { periodText } from '../shared/period.js';
 import PartLines, { blankPartLine, linesReady } from './PartLines.jsx';
@@ -18,6 +18,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
   const { tr, lang } = ctx;
   const [period, setPeriod] = useState('today');
   const [openM, setOpenM] = useState(null);
+  const [bottle, setBottle] = useState(false);
   const rows = useMemo(() => machineTable(floor, now, period, overlay, prices),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [floor, period, overlay.consumableAdds, overlay.consumableEdits, overlay.partChanges, overlay.fixedAlerts, overlay.stockOuts, overlay.stockIns]);
@@ -36,6 +37,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
           <div><dt>{tr('repairs')}</dt><dd>{rows.reduce((a, r) => a + r.repairs.length, 0)}</dd></div>
           <div><dt>{tr('downtime')}</dt><dd>{formatDuration(total('downtimeMs'), lang)}</dd></div>
         </dl>
+        <button type="button" className="tp-outline sv-bottle" onClick={() => setBottle(true)}><Droplet size={18} aria-hidden="true" /> {tr('bottleTitle')}</button>
         <p className="tp-muted sv-small">{tr('materialHelp')}</p>
       </section>
 
@@ -56,6 +58,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
         </div>
       </section>
 
+      {bottle && <BottleSheet ctx={ctx} overlay={overlay} floor={floor} now={now} actions={actions} onClose={() => setBottle(false)} />}
       {open && (
         <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} overlay={overlay} floor={floor} onClose={() => setOpenM(null)}
           stock={partStock(liveStore(), overlay, floor, now)} />
@@ -134,7 +137,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
       </div>
       {error && <p className="tp-error" role="alert">{tr(error)}</p>}
 
-      {overlay && (
+      {overlay && hasIssueItems() && (
         <>
           <div className="sv-parts-head">
             <h3 className="sv-h3">{tr('issueTitle')}</h3>
@@ -153,7 +156,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
           {events.map((ev) => (ev.type === 'issue' ? (
             <li key={ev.o.id}>
               <span className="sv-hist-when">{day(ev.at)} {formatTime(ev.at)}</span>
-              <span>{nameOfItem(ev.o.item)} <b>× {ev.o.qty}</b> · {money(ev.o.costPaise)} · {tr('issuedLine', { by: ev.o.by })}</span>
+              <span>{nameOfItem(ev.o.item)} <b>× {ev.o.qty}</b> · {money(ev.o.costPaise)} · {tr(isOil(ev.o.item) ? 'bottleLine' : 'issuedLine', { by: ev.o.by })}</span>
             </li>
           ) : ev.type === 'repair' ? (
             <li key={ev.r.id} className="is-repair">

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import PeriodPicker from '../shared/PeriodPicker.jsx';
-import { Wrench } from 'lucide-react';
+import { Wrench, Droplet } from 'lucide-react';
 import { machineTable } from '../supervisor/stage2.js';
 import { MachineSheet } from '../supervisor/Machines.jsx';
+import { BottleSheet } from '../supervisor/IssueForm.jsx';
 import { formatRupees } from '../tailor/rules.js';
 import { CONSUMABLES, OIL_BOTTLES, receipts, partStock, threadUnit } from '../shared/stock.js';
 
@@ -15,6 +16,7 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
   const { tr, lang } = ctx;
   const [period, setPeriod] = useState('today');
   const [openM, setOpenM] = useState(null);
+  const [bottle, setBottle] = useState(false);
   const rows = useMemo(() => machineTable(floor, now, period, overlay, prices),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [floor, period, store, overlay.consumableAdds, overlay.consumableEdits, overlay.partChanges, overlay.fixedAlerts, overlay.stockOuts, overlay.stockIns]);
@@ -64,11 +66,13 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
             </tfoot>
           </table>
         </div>
+        <button type="button" className="tp-outline sv-bottle" onClick={() => setBottle(true)}><Droplet size={18} aria-hidden="true" /> {tr('bottleTitle')}</button>
         <p className="tp-muted sv-small">{tr('materialHelp')}</p>
       </section>
 
       <StockPrices ctx={ctx} store={store} overlay={overlay} now={now} />
 
+      {bottle && <BottleSheet ctx={ctx} overlay={overlay} floor={floor} now={now} actions={actions} onClose={() => setBottle(false)} />}
       {open && (
         <MachineSheet ctx={ctx} row={open} period={period} now={now} alerts={alerts} actions={actions} overlay={overlay} floor={floor} onClose={() => setOpenM(null)}
           stock={partStock(store, overlay, floor, now)}
