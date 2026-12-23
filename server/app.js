@@ -8,6 +8,7 @@ import { networkChecker } from './config.js';
 import { signIn, sessionFrom, signOut, askPinReset, recoverAdmin } from './signin.js';
 import { ordersFor, once, saveNewOrder, savePrices, saveOrderEvent, saveAssignment } from './orders.js';
 import { tailorDay } from './tailorDay.js';
+import { floorFor, approveLines, fixAlert, swapMachines } from './floor.js';
 
 export const COOKIE = 'tp_session';
 const COOKIE_DAYS = 7; // the browser keeps the cookie this long; the server also ends a session after SESSION_HOURS unused
@@ -140,6 +141,21 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
   dayAction('/api/my/slots/:slotId/entry', 'entry', object({
     lines: { type: 'array', maxItems: 20, items: object({ billNo: text(20), itemId: text(30), stitch: text(3), colour: text(60), qty: { type: 'integer', minimum: 0, maximum: 2000 } }) },
   }));
+
+  // ---------- the supervisor's floor (the admin may do the same) ----------
+  const floorStaff = only('supervisor', 'admin');
+  app.get('/api/floor', { preHandler: floorStaff }, async () => {
+    const now = clock();
+    return (await once(pool, { personId: null, now }, async (db) => ({ status: 200, body: await floorFor(db, now) }))).body;
+  });
+  app.post('/api/floor/approvals', {
+    preHandler: floorStaff, schema: { body: object({ entries: { type: 'array', minItems: 1, maxItems: 500, items: object({ lineId: text(60), returned: { type: 'integer', minimum: 0, maximum: 2000 } }) } }) },
+  }, async (req, reply) => save(req, reply, (db, now) => approveLines(db, req.session, req.body.entries, now)));
+  app.post('/api/floor/alerts/:alertId/fix', {
+    preHandler: floorStaff, schema: { body: object({ servicePaise: { type: 'integer', minimum: 0, maximum: 10000000 }, note: text(200) }, []) },
+  }, async (req, reply) => save(req, reply, (db, now) => fixAlert(db, req.session, req.params.alertId, req.body ?? {}, now)));
+  app.post('/api/floor/moves', { preHandler: floorStaff, schema: { body: object({ tailorId: text(10), toMachine: text(10) }) } },
+    async (req, reply) => save(req, reply, (db, now) => swapMachines(db, req.session, req.body, now)));
 
   // Unknown API calls answer a code, not a page.
   app.setNotFoundHandler((req, reply) => (req.url.startsWith('/api/')

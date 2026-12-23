@@ -22,8 +22,12 @@ The full plan (architecture, data model, security, build days) is in the backend
   - The screens do not use these yet: they still save in the browser.
 - **The tailor's day on the server (`server/tailorDay.js`):** start, hour slots, pieces, pause, needle and repair alerts, thread / bobbin / oil logs, overtime, end and close day. It runs the tailor screen's own rules on the saved day. The time comes from the server and the rate from the order; a phone sends neither. A tailor reaches only their own day.
   - `GET /api/my/day`; `POST /api/my/day/start|overtime|pause|resume|end|close`, `/api/my/alerts`, `/api/my/maint`, `/api/my/slots/:slotId/entry`
-  - Not yet: the supervisor's approval and repair fix (so a repair pause cannot end on the server), machine moves, and the admin's choice of kg or metres.
-- Not yet on the server: the screens' connection to it, adding people, the floor, attendance, stock. See the build plan.
+  - Not yet: the admin's choice of kg or metres.
+- **The supervisor's floor on the server (`server/floor.js`):** every tailor's status, machine and order; pieces waiting for a count (from any day); approve with returns; close repair and needle alerts with a service cost and note; swap machines. The admin may do the same.
+  - `GET /api/floor`; `POST /api/floor/approvals`, `/api/floor/alerts/:alertId/fix`, `/api/floor/moves` (assigning orders: `/api/assignments`)
+  - A repair stays on its machine until someone closes it, also after the tailor closes the day.
+  - Not yet: parts fitted during a repair (needs stock on the server), attendance, stock and delivery.
+- Not yet on the server: the screens' connection to it, adding people, attendance, stock, delivery. See the build plan.
 
 After updating the code on a PC that already has the database, run `npm run server:migrate` again.
 
