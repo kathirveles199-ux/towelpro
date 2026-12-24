@@ -174,14 +174,22 @@ function MachineAlerts({ ctx, state, running, dispatch }) {
 // Thread, oil and needle logging, with today's count beside each (client's request, 20 Dec 2026).
 function Maintenance({ ctx, needleOpen, dispatch, shift }) {
   const { tr, lang } = ctx;
-  const unit = threadUnit(liveStore()); // needle thread: kg or metres, the admin's choice in Settings
+  // Needle thread: kg or metres, whichever the tailor was told (client, 24 Dec). It starts on the last one
+  // used this shift, else the unit chosen in Settings.
+  const [picked, setPicked] = useState(null);
+  const lastUsed = (shift?.slots ?? []).flatMap((s) => s.maint ?? []).filter((m) => m.kind === 'thread').sort((a, b) => a.at - b.at).at(-1)?.unit;
+  const unit = picked ?? lastUsed ?? threadUnit(liveStore());
   const today = maintToday(shift, unit);
+  const perUnit = ['kg', 'm'].map((u) => ({ u, ...maintToday(shift, u).thread }));
   const num = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 });
   const Today = ({ text }) => <small className="tm-maint-today">{tr('todayCount', { t: text })}</small>;
   const [thread, setThread] = useState('');
   const [bobbin, setBobbin] = useState('');
   const [oil, setOil] = useState('');
   const [flash, setFlash] = useState('');
+  const used = perUnit.filter((x) => x.times);
+  const threadText = (used.length ? used : [{ u: unit, ...today.thread }])
+    .map((x) => tr(`${x.u}${x.times === 1 ? 'Once' : 'Times'}`, { [x.u]: num(x.amount), n: num(x.times) })).join(' + ');
 
   async function log(kind, value, reset) {
     const n = Number(value);
@@ -204,8 +212,11 @@ function Maintenance({ ctx, needleOpen, dispatch, shift }) {
         </button>
       </div>
       <div className="tm-maint-row">
-        <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> <span>{tr('threadChange')}<Today text={tr(`${unit}${today.thread.times === 1 ? 'Once' : 'Times'}`, { [unit]: num(today.thread.amount), n: num(today.thread.times) })} /></span></label>
+        <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> <span>{tr('threadChange')}<Today text={threadText} /></span></label>
         <div className="tm-inline">
+          <select className="tm-unit" value={unit} aria-label={`${tr('threadChange')}: ${tr('unitLabel')}`} onChange={(e) => { setPicked(e.target.value); setThread(''); }}>
+            <option value="kg">{tr('kg')}</option><option value="m">{tr('metres')}</option>
+          </select>
           <input id="thread" inputMode="decimal" value={thread} onChange={(e) => setThread(e.target.value.replace(unit === 'm' ? /\D/g : /[^\d.]/g, ''))} placeholder={tr(unit === 'm' ? 'metres' : 'kg')} />
           <button className="tm-small-btn" onClick={() => log('thread', thread, setThread)}>{flash === 'thread' ? tr('logged') : tr('log')}</button>
         </div>

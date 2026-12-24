@@ -166,6 +166,8 @@ button.tm-cell-in:active { transform: translateY(1px); }
 .tm-maint-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; }
 .tm-inline { display: flex; gap: 6px; }
 .tm-inline input { width: 92px; min-height: 48px; border: 2px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 17px; background: var(--paper); }
+.tm-inline .tm-unit { min-height: 48px; border: 2px solid var(--line); border-radius: 10px; padding: 0 6px; font-size: 16px; background: var(--paper); color: var(--ink); }
+.tm-inline .tm-unit:focus,
 .tm-inline input:focus { border-color: var(--indigo); outline: none; }
 .tm-small-btn { min-height: 48px; min-width: 88px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--line); background: var(--paper); color: var(--indigo); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .tm-small-btn.tm-solid { background: var(--thread); border-color: var(--thread); color: var(--ink); }

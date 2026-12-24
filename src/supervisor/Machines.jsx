@@ -77,7 +77,8 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
   const [editing, setEditing] = useState(null); // { id, value, error }
   const openRepair = alerts.find((a) => a.kind === 'repair' && a.machine === row.machine);
   const money = (p) => formatRupees(p, lang);
-  const thr = threadUnit(liveStore());
+  const [picked, setPicked] = useState(null); // needle thread: kg or metres for this entry
+  const thr = picked ?? threadUnit(liveStore());
   const unit = (k, n, u) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(`unit_${k}${k === 'thread' && u === 'm' ? 'M' : ''}`)}`;
   const kindName = (k) => tr(k === 'oil' ? 'oilTopups' : k);
   const decimal = isWeighed(kind, thr);
@@ -87,7 +88,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
   function add() {
     const e = validateAmount(kind, amount, thr);
     if (e) { setError(e); return; }
-    actions.addConsumable(row.machine, kind, amount);
+    actions.addConsumable(row.machine, kind, amount, thr);
     setAmount(''); setFlash(true); setTimeout(() => setFlash(false), 1500);
   }
   function saveEdit(log) {
@@ -128,6 +129,11 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
         {KINDS.map(([k]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setAmount(''); setError(null); }}>{kindName(k)}</button>)}
       </div>
       <div className="sv-add">
+        {kind === 'thread' && (
+          <select className="sv-unit" value={thr} aria-label={`${kindName('thread')}: ${tr('si_unitOf')}`} onChange={(e) => { setPicked(e.target.value); setAmount(''); setError(null); }}>
+            <option value="kg">{tr('unit_thread')}</option><option value="m">{tr('u_m')}</option>
+          </select>
+        )}
         <label className="sv-add-field">{tr('amount')} ({tr(`unit_${kind}${kind === 'thread' && thr === 'm' ? 'M' : ''}`)})
           <input value={amount} inputMode={decimal ? 'decimal' : 'numeric'} aria-invalid={!!error}
             onChange={(e) => { setAmount(e.target.value.replace(decimal ? /[^\d.]/g : /\D/g, '')); setError(null); }}
