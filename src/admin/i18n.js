@@ -116,7 +116,7 @@ const A = {
   pcs: ['pcs', 'துண்டுகள்'],
   itemsN: ['{n} items', '{n} பொருட்கள்'],
   item1: ['1 item', '1 பொருள்'],
-  due: ['Due {d}', '{d} க்குள்'],
+  dueDate: ['Due {d}', '{d} க்குள்'],
   receivedOn: ['Received {d} {t} by {by}', '{d} {t} அன்று {by} பெற்றார்'],
   flowTitle: ['Production flow', 'உற்பத்தி ஓட்டம்'],
   arrival: ['Arrived', 'வந்தது'],
