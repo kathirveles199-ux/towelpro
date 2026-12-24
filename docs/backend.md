@@ -54,6 +54,8 @@ Each run creates a database named `towelpro_test_…`, fills it with sample data
 
 ## At the factory (install day)
 
+Step-by-step guide and scripts: [install.md](install.md) and the `install/` folder.
+
 The same steps, except:
 - the settings file is `C:\TowelPro\config\.env`, named by the `TOWELPRO_CONFIG` setting of the Windows service
 - `FACTORY_NETWORKS` is the factory Wi-Fi range

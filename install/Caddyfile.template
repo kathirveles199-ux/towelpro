@@ -1,0 +1,23 @@
+# HTTPS for the factory Wi-Fi. install.ps1 fills in the PC's address and writes C:\TowelPro\config\Caddyfile.
+{
+	storage file_system "__ROOT__/caddy-data"
+	default_sni __IP__
+	skip_install_trust
+}
+
+https://__IP__ {
+	tls internal
+	reverse_proxy 127.0.0.1:3000
+}
+
+# Phones fetch the certificate once from http://__IP__/towelpro.crt ; everything else goes to HTTPS.
+http://__IP__ {
+	handle /towelpro.crt {
+		root * "__ROOT__/public"
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		redir https://__IP__{uri}
+	}
+}
