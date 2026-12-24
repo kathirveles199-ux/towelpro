@@ -191,9 +191,9 @@ export async function changeWork(db, session, { action, args }, now) {
   const floor = (await floorFor(db, now)).tailors;
   try {
     if (action === 'addConsumable') {
-      const { machine, kind, amount } = args;
-      if (!allMachines(store).includes(machine) || !['needle', 'thread', 'bobbin', 'oil'].includes(kind)) return bad(400, 'invalid');
-      const e = addConsumable(overlay, machine, kind, amount, now, by, threadUnit(store)).consumableAdds.at(-1);
+      const { machine, kind, amount, unit = threadUnit(store) } = args;
+      if (!allMachines(store).includes(machine) || !['needle', 'thread', 'bobbin', 'oil'].includes(kind) || !['kg', 'm'].includes(unit)) return bad(400, 'invalid');
+      const e = addConsumable(overlay, machine, kind, amount, now, by, unit).consumableAdds.at(-1);
       await db.query('insert into machine_material (id, machine_id, kind, amount, unit, at, by) values ($1,$2,$3,$4,$5,$6,$7)', [e.id, machine, kind, e.amount, e.unit ?? null, at, by]);
       return done('machine', machine);
     }

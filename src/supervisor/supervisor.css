@@ -210,6 +210,7 @@
 .sv-add-field { flex: 1; display: grid; gap: 6px; font-weight: 700; font-size: 15px; }
 .sv-add input, .sv-edit input, .sv-filters select, .sv-qtyrows input { min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--paper); font-size: 18px; width: 100%; color: var(--ink); }
 .sv-add input:focus, .sv-edit input:focus, .sv-filters select:focus, .sv-qtyrows input:focus { border-color: var(--indigo); outline: none; }
+.sv-add .sv-unit { align-self: end; min-height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 8px; background: var(--paper); font-size: 16px; color: var(--ink); }
 .sv-add button { min-height: 48px; padding: 0 22px; }
 .sv-hist { list-style: none; margin: 0; padding: 0; display: grid; }
 .sv-hist li { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--wash); font-size: 15px; align-items: start; }

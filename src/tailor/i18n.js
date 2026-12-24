@@ -182,6 +182,7 @@ const T = {
   threadChange: ['Needle thread', 'ஊசி நூல்'],
   bobbinChange: ['Bobbin thread', 'பாபின் நூல்'],
   metres: ['metres', 'மீட்டர்'],
+  unitLabel: ['unit', 'அளவு'],
   mTimes: ['{m} m ({n} times)', '{m} மீ ({n} முறை)'],
   mOnce: ['{m} m (once)', '{m} மீ (1 முறை)'],
 };

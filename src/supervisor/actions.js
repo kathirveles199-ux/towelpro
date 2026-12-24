@@ -114,8 +114,8 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       play('saved');
       toast(tr('damageSaved', { n: form.pieces }));
     },
-    addConsumable: (machine, kind, amount) => (USES_SERVER ? work('addConsumable', { machine, kind, amount })
-      : update((s) => addConsumable(s, machine, kind, amount, now, by, threadUnit(liveStore())))),
+    addConsumable: (machine, kind, amount, unit) => (USES_SERVER ? work('addConsumable', { machine, kind, amount, unit })
+      : update((s) => addConsumable(s, machine, kind, amount, now, by, unit ?? threadUnit(liveStore())))),
     editConsumable: (log, amount) => (USES_SERVER ? work('editConsumable', { id: log.id, amount }) : update((s) => editConsumable(s, log, amount, now, by))),
     dispatch: async (flow, form) => {
       if (USES_SERVER) { if (!await work('dispatch', { billNo: flow.job.billNo, form })) return; }

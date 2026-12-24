@@ -342,6 +342,7 @@ const T = {
   pickOne: ['Choose…', 'தேர்வு செய்…'],
   u_kg: ['kg', 'கிலோ'],
   u_m: ['metres', 'மீட்டர்'],
+  si_unitOf: ['unit', 'அளவு'],
   u_pcs: ['pcs', 'எண்'],
   u_bottles: ['bottles', 'பாட்டில்'],
   e_moreThanStock: ['More than the stock', 'இருப்பை விட அதிகம்'],
