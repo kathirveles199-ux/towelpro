@@ -64,7 +64,7 @@ export default function JobOrders({ ctx, floor, now, jobs, handover, store, jobs
                 </div>
                 {status === 'active' && <p className="ad-job-sub">{tr('tailorsOnBill', { n: onBill(j.billNo) })}</p>}
                 <p className="ad-job-meta">
-                  {j.items.length === 1 ? tr('item1') : tr('itemsN', { n: j.items.length })} · {fmt(flow.totals.quantity)} {tr('pcs')} · {tr('due', { d: date(j.deadline) })}
+                  {j.items.length === 1 ? tr('item1') : tr('itemsN', { n: j.items.length })} · {fmt(flow.totals.quantity)} {tr('pcs')} · {tr('dueDate', { d: date(j.deadline) })}
                 </p>
                 <p className="ad-job-sub">{tr('receivedOn', { d: date(j.received), t: j.receivedTime || '', by: j.receivedBy })}</p>
                 {j.activeSpells?.length > 0 && status === 'queued' && <p className="ad-job-sub">{tr('wasActive', { from: when(j.activeSpells.at(-1).from), to: when(j.activeSpells.at(-1).to) })}</p>}
@@ -335,7 +335,7 @@ function JobDetail({ ctx, row, date, fmt, onClose }) {
   ];
   const cols = [['received', 'countedShort'], ['stitched', 'stitchedLabel'], ['approved', 'completedLabel'], ['damaged', 'damaged'], ['toComplete', 'remaining'], ['ready', 'readyLabel'], ['dispatched', 'dispatchedLabel']];
   return (
-    <Sheet title={`${tr('bill')} ${j.billNo} · ${j.company}`} sub={`${tr(`st_${status}`)} · ${tr('receivedOn', { d: date(j.received), t: j.receivedTime || '', by: j.receivedBy })} · ${tr('due', { d: date(j.deadline) })}`}
+    <Sheet title={`${tr('bill')} ${j.billNo} · ${j.company}`} sub={`${tr(`st_${status}`)} · ${tr('receivedOn', { d: date(j.received), t: j.receivedTime || '', by: j.receivedBy })} · ${tr('dueDate', { d: date(j.deadline) })}`}
       onClose={onClose} closeLabel={tr('close')} wide>
       {j.gstin && <p className="tp-muted">{tr('gstin')}: <b>{j.gstin}</b></p>}
       <h3 className="sv-h3">{tr('flowTitle')}</h3>
