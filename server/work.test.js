@@ -83,10 +83,10 @@ describe.skipIf(!ADMIN_URL)('stock, parts, delivery and history', () => {
     await pool.query(`insert into tailor_shifts (id,tailor_id,work_date,shift_id,start_hour,end_hour,shift_start,shift_end,ot_end,started_at,ended_at,closed_at)
       values ('w1','T07','2026-12-27','D',9,18,'2026-12-27 09:00+05:30','2026-12-27 18:00+05:30','2026-12-27 18:00+05:30','2026-12-27 09:00+05:30','2026-12-27 18:00+05:30','2026-12-27 18:00+05:30')`);
     await pool.query("insert into hour_slots (id,tailor_shift_id,starts_at,ends_at,closed_at,status) values ('ws1','w1','2026-12-27 09:00+05:30','2026-12-27 10:00+05:30','2026-12-27 10:00+05:30','submitted')");
-    await pool.query("insert into piece_lines (id,slot_id,line_no,bill_no,item_id,stitch,colour,qty,rate_paise,approved,returned) values ('wl1','ws1',1,'9001','9001-1','1/2','White',100,80,90,10)");
+    await pool.query("insert into piece_lines (id,slot_id,line_no,bill_no,item_id,stitch,colour,qty,rate_paise,approved,returned,approved_by) values ('wl1','ws1',1,'9001','9001-1','1/2','White',100,80,90,10,'A01')");
     await pool.query("insert into maint_logs (id,slot_id,kind,amount,at) values ('wm1','ws1','needle',1,'2026-12-27 09:30+05:30')");
     const days = (await read(sup)).floorDays['2026-12-27'];
-    expect(days.find((t) => t.id === 'T07')).toMatchObject({ present: true, slots: [{ lines: [{ qty: 100, approved: 90 }] }] });
+    expect(days.find((t) => t.id === 'T07')).toMatchObject({ present: true, slots: [{ lines: [{ qty: 100, approved: 90, approvedBy: { id: 'A01', role: 'admin' } }] }] });
     expect(days.find((t) => t.id === 'T12')).toMatchObject({ present: false });
     expect((await read(sup)).material).toMatchObject([{ id: 'wm1', machine: 'M07', kind: 'needle' }]);
 

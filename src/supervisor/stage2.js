@@ -5,7 +5,7 @@ import { USES_SERVER } from '../shared/api.js';
 import { serverWork } from '../shared/serverDays.js';
 import { partsFor } from '../shared/parts.js';
 import { periodRange } from '../shared/period.js';
-import { issuedIn } from '../shared/stock.js';
+import { issuedIn, SAMPLE_TOPUP_ML } from '../shared/stock.js';
 import { ROSTER, pastSampleDay, serverDay, tailorTotals, emptyOverlay, dayKey } from './floor.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { machineAt, todaysMoves } from '../shared/machines.js';
@@ -55,13 +55,13 @@ const defaultTailor = (m) => ROSTER.find((t) => t.machine === m);
 function sampleLogs(machine, dayStart, until) {
   const r = rng(`${machine}-${dayKey(dayStart)}-consumables`);
   const logs = [];
-  const add = (kind, amount, hour, min) => {
+  const add = (kind, amount, hour, min, unit) => {
     const at = dayStart + hour * HOUR_MS + min * 60000;
-    if (at <= until) logs.push({ id: `CL-${machine}-${dayKey(dayStart)}-${kind}-${hour}`, machine, kind, amount, at, by: defaultTailor(machine)?.id, source: 'tailor' });
+    if (at <= until) logs.push({ id: `CL-${machine}-${dayKey(dayStart)}-${kind}-${hour}`, machine, kind, amount, ...(unit ? { unit } : {}), at, by: defaultTailor(machine)?.id, source: 'tailor' });
   };
   if (r() < 0.45) add('thread', [0.25, 0.5][Math.floor(r() * 2)], 9 + Math.floor(r() * 8), Math.floor(r() * 60));
   if (r() < 0.35) add('needle', 1, 9 + Math.floor(r() * 8), Math.floor(r() * 60));
-  if (r() < 0.3) add('oil', 1, 9 + Math.floor(r() * 8), Math.floor(r() * 60));
+  if (r() < 0.3) add('oil', SAMPLE_TOPUP_ML, 9 + Math.floor(r() * 8), Math.floor(r() * 60), 'ml');
   if (r() < 0.35) add('bobbin', [0.1, 0.2][Math.floor(r() * 2)], 9 + Math.floor(r() * 8), Math.floor(r() * 60));
   return logs;
 }
@@ -78,6 +78,8 @@ const daysAgo = (now, t) => Math.round((atHour(now, 0) - atHour(t, 0)) / DAY_MS)
 // Settings → Stock items); bobbin thread in kg (owner's change, 22 Dec 2026).
 export const LOG_KINDS = ['thread', 'bobbin', 'needle', 'oil'];
 export const isWeighed = (kind, unit = 'kg') => kind === 'bobbin' || (kind === 'thread' && unit === 'kg');
+// Oil in ml (owner, 24 Dec 2026). The largest bottle is 1 litre, so one top-up cannot be more.
+export const MAX_OIL_ML = 1000;
 export function validateAmount(kind, value, unit = 'kg') {
   if (value === '' || value == null) return 'enterAmount';
   const n = Number(value);
@@ -85,6 +87,9 @@ export function validateAmount(kind, value, unit = 'kg') {
   if (kind === 'thread' && unit === 'm') {
     if (!Number.isInteger(n)) return 'wholeNumber';
     if (n > 50000) return 'tooManyMetres';
+  } else if (kind === 'oil' && unit === 'ml') {
+    if (!Number.isInteger(n)) return 'wholeNumber';
+    if (n > MAX_OIL_ML) return 'tooMuchOil';
   } else if (isWeighed(kind, unit)) {
     if (n > 5) return 'tooMuchThread';
     if (Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return 'twoDecimals';
@@ -125,8 +130,9 @@ export function consumableLogs(machine, now, period, overlay = emptyOverlay(), f
 }
 
 export function addConsumable(overlay, machine, kind, amount, now, by, unit = 'kg') {
-  if (validateAmount(kind, amount, unit)) throw new Error('Invalid amount');
-  const entry = { id: `CS-${machine}-${now}-${kind}`, machine, kind, amount: Number(amount), ...(kind === 'thread' ? { unit } : {}), at: now, by };
+  const u = kind === 'oil' ? 'ml' : unit;
+  if (validateAmount(kind, amount, u)) throw new Error('Invalid amount');
+  const entry = { id: `CS-${machine}-${now}-${kind}`, machine, kind, amount: Number(amount), ...(kind === 'thread' || kind === 'oil' ? { unit: u } : {}), at: now, by };
   return { ...overlay, consumableAdds: [...(overlay.consumableAdds ?? []), entry] };
 }
 
@@ -137,10 +143,11 @@ export function editConsumable(overlay, log, amount, now, by) {
   return { ...overlay, consumableEdits: { ...(overlay.consumableEdits ?? {}), [log.id]: { amount: Number(amount), at: now, by, was: first } } };
 }
 
+// Top-ups in ml carry no price: oil is costed by the bottle, when it is finished.
 // prices: a price list, or a function giving the prices in force at a time (admin's price history).
 export function materialPaise(logs, prices = SAMPLE_PRICES) {
   const at = typeof prices === 'function' ? prices : () => prices;
-  return Math.round(logs.reduce((a, l) => a + l.amount * (at(l.at)[l.unit === 'm' ? `${l.kind}@m` : l.kind] ?? 0), 0));
+  return Math.round(logs.filter((l) => l.unit !== 'ml').reduce((a, l) => a + l.amount * (at(l.at)[l.unit === 'm' ? `${l.kind}@m` : l.kind] ?? 0), 0));
 }
 
 // ---------- Repairs and service cost (BR-05, S-10) ----------
@@ -200,8 +207,8 @@ export function machineTable(floor, now, period, overlay = emptyOverlay(), price
       parts, partsPaise, labourPaise,
       servicePaise: labourPaise + partsPaise,
       downtimeMs: repairs.reduce((a, r) => a + r.downtimeMs, 0),
-      qty: LOG_KINDS.reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k && l.unit !== 'm').reduce((a, l) => a + l.amount, 0) }),
-        { threadM: logs.filter((l) => l.kind === 'thread' && l.unit === 'm').reduce((a, l) => a + l.amount, 0) }),
+      qty: LOG_KINDS.reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k && !['m', 'ml'].includes(l.unit)).reduce((a, l) => a + l.amount, 0) }),
+        { threadM: logs.filter((l) => l.unit === 'm').reduce((a, l) => a + l.amount, 0), oilMl: logs.filter((l) => l.unit === 'ml').reduce((a, l) => a + l.amount, 0) }),
     };
   });
 }

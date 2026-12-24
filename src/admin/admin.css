@@ -389,3 +389,8 @@
 
 .ad-item-price legend small { font-weight: 400; }
 .ad-value b { color: var(--ink); }
+
+.ad-oil { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; }
+.ad-oil label { font-weight: 600; }
+.ad-oil small { flex-basis: 100%; }
+.ad-oil-left { display: flex; align-items: center; gap: 6px; margin: 10px 0; font-weight: 600; }

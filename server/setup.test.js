@@ -46,6 +46,15 @@ describe.skipIf(!ADMIN_URL)('factory set-up on the server', () => {
     await admin?.end();
   });
 
+  it('keeps the ml of one oil top-up; it is empty until the admin sets it', async () => {
+    expect((await read()).settings.oilTopupMl).toBe(null);
+    expect((await change('setOilTopup', { value: '1001' })).statusCode).toBe(400);
+    expect((await change('setOilTopup', { value: '25' })).statusCode).toBe(200);
+    expect((await read()).settings.oilTopupMl).toBe(25);
+    await change('setOilTopup', { value: '' });
+    expect((await read()).settings.oilTopupMl).toBe(null);
+  });
+
   it('starts with the factory floor and no sample people', async () => {
     const s = await read();
     expect(s.people).toEqual([]);

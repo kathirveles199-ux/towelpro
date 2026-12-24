@@ -4,7 +4,8 @@ import { periodRange, validateRange } from './period.js';
 import { addExpense, cancelExpense, expenseShare, expenseGaps, expensesOf, validateExpense } from './expenses.js';
 import { markRegister, roleCounts } from './register.js';
 import { attendanceDay, dateKey } from './attendance.js';
-import { stockItems, stockSummary, addStockItem, removeStockItem, setPriceBy, addReceipt, addIssue, stockPrices, validateStockItem } from './stock.js';
+import { stockItems, stockSummary, addStockItem, removeStockItem, setPriceBy, addReceipt, addIssue, stockPrices, validateStockItem, oilLeft, oilTopupMl, setOilTopup } from './stock.js';
+import { approversOf } from './approver.js';
 import { summaryData } from './orderSummary.js';
 import { costSummary, emptyStore } from '../admin/rules.js';
 import { buildFloor, emptyOverlay } from '../supervisor/floor.js';
@@ -114,6 +115,26 @@ describe('stock items the owner sets up', () => {
     s = removeStockItem(s, key, NOW, 'A01');
     expect(stockItems(s).some((i) => i.key === key)).toBe(false);
   });
+  it('top-ups in ml lower the litres left; finishing the bottle does not take them off twice', () => {
+    const start = oilLeft({}, ov, floor, NOW - 1);
+    const o1 = addConsumable(ov, 'M05', 'oil', '30', NOW, 'S01');
+    expect(oilLeft({}, o1, floor, NOW).leftMl).toBe(start.leftMl - 30);
+    const o2 = addIssue(o1, { item: 'oil_half', qty: '1', machine: '' }, {}, floor, NOW + 1, 'S01');
+    const bottles = 6 * 500 + 2 * 1000; // SAMPLE receipts
+    expect(oilLeft({}, o2, floor, NOW + 2)).toEqual({ leftMl: bottles - 500, openMl: 0 });
+    expect(oilTopupMl(setOilTopup({}, '25', NOW, 'A01'))).toBe(25);
+    expect(oilTopupMl(setOilTopup({}, '', NOW, 'A01'))).toBe(null);
+    expect(() => setOilTopup({}, '1001', NOW, 'A01')).toThrow();
+  });
+
+  it('names who approved, with their designation, or their role without one', () => {
+    const tr = (k) => k;
+    const lines = [{ approved: 5, approvedBy: 'S01' }, { approved: 3, approvedBy: 'S01' }, { approved: null }];
+    expect(approversOf(tr, lines)).toBe('Selvam, Floor supervisor');
+    expect(approversOf(tr, [{ approved: 1, approvedBy: { id: 'A01', name: 'Owner', designation: null, role: 'admin' } }])).toBe('Owner, r_admin');
+    expect(approversOf(tr, [{ approved: 1, approvedBy: null }])).toBe('');
+  });
+
   it('a finished oil bottle leaves the stock and is that machine\'s oil cost; a top-up changes neither', () => {
     const left = (x) => stockSummary({}, x, floor, NOW).find((r) => r.key === 'oil_half').balance;
     const top = addConsumable(ov, 'M05', 'oil', '1', NOW, 'S01');

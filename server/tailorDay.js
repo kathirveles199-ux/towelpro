@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { reducer, advance } from '../src/tailor/state.js';
 import { validateLine, rateFor, runningSlot, canCorrect } from '../src/tailor/rules.js';
 import { shiftAt, shiftOnDay, shiftList } from '../src/shared/settings.js';
+import { validateAmount } from '../src/supervisor/stage2.js';
 import { loadStore } from './orders.js';
 import { jobsForSlot, hourWaits, activeJobs } from '../src/shared/orders.js';
 import { machineAt, todaysMoves } from '../src/shared/machines.js';
@@ -38,6 +39,9 @@ export async function machineNow(db, tailorId, now) {
   return machineAt(tailorId, p.home_machine, await loadMoves(db, now));
 }
 
+// Who approved a line: { id, name, designation, role }, or null. `ap` = people joined on approved_by.
+export const APPROVER = "case when ap.id is not null then json_build_object('id', ap.id, 'name', ap.name, 'designation', ap.designation, 'role', ap.role) end as approver";
+
 // The tailor's day that is not closed yet: { rowId, state: { shift, alerts } }.
 // `closedOn` (the supervisor's floor): also a day already closed, if it started on that date.
 export async function loadDay(db, tailorId, closedOn = null) {
@@ -47,7 +51,7 @@ export async function loadDay(db, tailorId, closedOn = null) {
   const all = async (sql) => (await db.query(sql, [r.id])).rows;
   const mine = 'slot_id in (select id from hour_slots where tailor_shift_id = $1)';
   const slots = await all('select * from hour_slots where tailor_shift_id = $1 order by starts_at, id');
-  const lines = await all(`select * from piece_lines where ${mine} order by slot_id, line_no`);
+  const lines = await all(`select l.*, ${APPROVER} from piece_lines l left join people ap on ap.id = l.approved_by where l.${mine} order by l.slot_id, l.line_no`);
   const maint = await all(`select * from maint_logs where ${mine} order by at, id`);
   const pauses = await all('select * from work_pauses where tailor_shift_id = $1 order by since');
   const alerts = await all('select * from machine_alerts where tailor_shift_id = $1 order by at desc, id');
@@ -63,7 +67,7 @@ export async function loadDay(db, tailorId, closedOn = null) {
       status: s.status, submittedAt: ms(s.submitted_at),
       lines: lines.filter((l) => l.slot_id === s.id).map((l) => ({
         id: l.id, billNo: l.bill_no, itemId: l.item_id, stitch: l.stitch, colour: l.colour, qty: l.qty,
-        ratePaise: l.rate_paise, approved: l.approved, returned: l.returned,
+        ratePaise: l.rate_paise, approved: l.approved, returned: l.returned, approvedBy: l.approver,
       })),
       maint: maint.filter((m) => m.slot_id === s.id).map((m) => ({ id: m.id, kind: m.kind, amount: Number(m.amount), ...(m.unit ? { unit: m.unit } : {}), at: ms(m.at) })),
     })),
@@ -150,8 +154,9 @@ const ACTIONS = {
   maint({ state, now, body }) {
     if (!working(state.shift) || !runningSlot(state.shift)) return no('notWorking');
     const { kind, amount, unit } = body;
-    const wholeOnly = kind === 'oil' || unit === 'm';
-    if (!(amount > 0 && amount <= 100000) || (wholeOnly && !Number.isInteger(amount)) || (kind === 'thread') !== !!unit) return no('invalid', 400);
+    const units = { thread: ['kg', 'm'], oil: ['ml'] }[kind] ?? [undefined];
+    if (!units.includes(unit) || !(amount > 0 && amount <= 100000) || (unit === 'm' && !Number.isInteger(amount))) return no('invalid', 400);
+    if (kind === 'oil' && validateAmount('oil', amount, 'ml')) return no('invalid', 400);
     return reducer(state, { type: 'LOG_MAINT', kind, amount, ...(unit ? { unit } : {}), now });
   },
   end({ state, now }) {

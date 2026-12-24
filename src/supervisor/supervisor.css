@@ -471,3 +471,5 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-earlier-group li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .sv-earlier-group input { width: 76px; margin-left: 6px; min-height: 40px; }
 .sv-earlier-group > button { justify-self: start; }
+
+.sv-approver { display: block; color: var(--muted); }

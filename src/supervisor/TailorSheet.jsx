@@ -3,6 +3,7 @@ import { X, Minus, Plus, ArrowLeftRight } from 'lucide-react';
 import { pendingLines, tailorTotals, validateReturn } from './floor.js';
 import { findItem } from '../shared/adminData.js';
 import { lineBill } from '../shared/orders.js';
+import { approversOf } from '../shared/approver.js';
 import { slotLabel, stitchLabel, formatTime } from '../tailor/rules.js';
 
 // One tailor's day, and the batch-approval form (S-06, BR-08, BR-09).
@@ -123,6 +124,7 @@ export default function TailorSheet({ ctx, tailor, jobs = [], approveMode, onApp
               const pcs = s.lines.reduce((a, l) => a + l.qty, 0);
               const pend = s.lines.filter((l) => l.approved == null).reduce((a, l) => a + l.qty, 0);
               const ret = s.lines.reduce((a, l) => a + (l.returned ?? 0), 0);
+              const who = approversOf(tr, s.lines);
               return (
                 <li key={s.id}>
                   <span>{slotLabel(s)}{s.overtime ? ` · ${tr('overtime')}` : ''}</span>
@@ -130,6 +132,7 @@ export default function TailorSheet({ ctx, tailor, jobs = [], approveMode, onApp
                   {s.status === 'submitted' && (
                     <small className={pend ? 'sv-pend' : ''}>
                       {pend ? `${tr('pending')} ${pend}` : `${tr('approved')} ${pcs - ret}${ret ? ` · ${tr('returned')} ${ret}` : ''}`}
+                      {who && <span className="sv-approver">{tr('approvedBy', { who })}</span>}
                     </small>
                   )}
                 </li>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, Pause, AlertTriangle } from 'lucide-react';
 import { scheduleOn, slotLabel, stitchLabel, hourState, repairHit, hourRange, rangeLines, occurrenceFor, HOUR_MS, canCorrect } from './rules.js';
 import { findItem, readAdmin } from '../shared/adminData.js';
+import { approverText } from '../shared/approver.js';
 
 // The shift's hours as one compact strip (T-05, T-07, T-20): 9–10 am … 5–6 pm (a night shift 9–10 pm … 5–6 am),
 // plus overtime hours.
@@ -145,7 +146,7 @@ export function SlotDetails({ ctx, slot, jobs = [] }) {
   const { tr, lang } = ctx;
   const maintLabel = { needle: tr('needleChange'), thread: tr('threadChange'), bobbin: tr('bobbinChange'), oil: tr('oilChange') };
   // Needle thread carries the unit it was logged in (kg or metres).
-  const unit = (m) => (m.kind === 'thread' ? ` ${tr(m.unit === 'm' ? 'metres' : 'kg')}` : m.kind === 'bobbin' ? ` ${tr('kg')}` : '');
+  const unit = (m) => (m.kind === 'thread' ? ` ${tr(m.unit === 'm' ? 'metres' : 'kg')}` : m.kind === 'bobbin' ? ` ${tr('kg')}` : m.unit === 'ml' ? ` ${tr('ml')}` : '');
   return (
     <div className="tp-details">
       {(slot.overtime || slot.partial) && (
@@ -160,7 +161,7 @@ export function SlotDetails({ ctx, slot, jobs = [] }) {
               <li key={l.id}>
                 <span>{ctx.multiOrder && l.billNo ? `${tr('bill')} ${l.billNo} · ` : ''}{item ? `${item.towelType} · ${item.dimensions}` : l.itemId} · {stitchLabel(l.stitch, lang)} · {l.colour}</span>
                 <b>{l.qty}</b>
-                {l.approved != null && <small>{tr('approved')} {l.approved}{l.returned ? ` · ${tr('returned')} ${l.returned}` : ''}</small>}
+                {l.approved != null && <small>{tr('approved')} {l.approved}{l.returned ? ` · ${tr('returned')} ${l.returned}` : ''}{l.approvedBy && <span className="tp-approver">{tr('approvedBy', { who: approverText(tr, l.approvedBy) })}</span>}</small>}
               </li>
             );
           })}

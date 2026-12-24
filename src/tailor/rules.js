@@ -197,7 +197,7 @@ export function maintToday(shift, unit = 'kg') {
   for (const sl of shift?.slots ?? []) for (const m of sl.maint ?? []) {
     if (!out[m.kind] || (m.kind === 'thread' && (m.unit ?? 'kg') !== unit)) continue;
     out[m.kind].times += 1;
-    out[m.kind].amount += Number(m.amount) || 0;
+    if (m.kind !== 'oil' || m.unit === 'ml') out[m.kind].amount += Number(m.amount) || 0; // oil: ml only
   }
   for (const k of ['thread', 'bobbin']) out[k].amount = Math.round(out[k].amount * 100) / 100;
   return out;

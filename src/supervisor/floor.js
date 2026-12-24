@@ -148,10 +148,10 @@ export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, j
         const rate = pick(rs, itemRates(job, item));
         const lineId = `${id}-${k}`;
         const ret = Math.floor(rs() * 3); // sample returns for work approved earlier in the day
-        let approved = null; let returned = null;
-        if (overlay.approvals[lineId]) ({ approved, returned } = overlay.approvals[lineId]);
-        else if (e <= now - 2 * HOUR_MS) { returned = Math.min(ret, qty); approved = qty - returned; }
-        lines.push({ id: lineId, billNo: job.billNo, itemId: item.id, stitch: rate.stitch, colour: pick(rs, item.colours), qty, ratePaise: rate.ratePaise, approved, returned });
+        let approved = null; let returned = null; let approvedBy = null;
+        if (overlay.approvals[lineId]) ({ approved, returned, by: approvedBy = null } = overlay.approvals[lineId]);
+        else if (e <= now - 2 * HOUR_MS) { returned = Math.min(ret, qty); approved = qty - returned; approvedBy = 'S01'; /* SAMPLE */ }
+        lines.push({ id: lineId, billNo: job.billNo, itemId: item.id, stitch: rate.stitch, colour: pick(rs, item.colours), qty, ratePaise: rate.ratePaise, approved, returned, approvedBy });
       }
     }
     slots.push({ id, startsAt: s, endsAt: e, closedAt: closed ? e : null, status: closed ? 'submitted' : 'running', overtime: false, lines });
@@ -169,7 +169,7 @@ export function sampleTailor(t, now, overlay = emptyOverlay(), blocked = null, j
 // The tailor using tailor mode on this device, as the supervisor sees them.
 export function liveTailor(t, tailorState, overlay = emptyOverlay()) {
   const { shift, alerts = [] } = tailorState;
-  const mapLine = (l) => (l.approved == null && overlay.approvals[l.id] ? { ...l, ...overlay.approvals[l.id] } : l);
+  const mapLine = (l) => { const a = l.approved == null && overlay.approvals[l.id]; return a ? { ...l, approved: a.approved, returned: a.returned, approvedBy: a.by } : l; };
   const slots = (shift?.slots ?? []).map((s) => ({ ...s, lines: s.lines.map(mapLine) }));
   const myAlerts = alerts.map((a) => ({
     ...a, tailorId: t.id, machine: machineAt(t.id, t.machine, overlay.moves ?? [], a.at),

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import { stockName } from '../supervisor/IssueForm.jsx';
-import { stockItems, minLevels, validateStockItem, validateItemCode, DOZEN } from '../shared/stock.js';
+import { stockItems, minLevels, validateStockItem, validateItemCode, oilTopupMl, DOZEN } from '../shared/stock.js';
+import { validateAmount } from '../supervisor/stage2.js';
 import { MinInput } from './AdminInventory.jsx';
 
 // Settings → Stock items (22 Dec 2026): how each item is counted, whether its price is for one or for a dozen,
@@ -19,6 +20,7 @@ export default function StockSettings({ ctx, store, run, now, by }) {
         <h2>{tr('set_stock')}</h2>
         <button className="tp-outline" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> {tr('si_add')}</button>
       </div>
+      <OilTopup key={String(oilTopupMl(store))} ctx={ctx} saved={oilTopupMl(store)} onSave={(v) => run('setOilTopup', { value: v }, tr('si_saved'))} />
       <p className="tp-muted sv-small">{tr('si_help')}</p>
       <div className="ad-table-wrap">
         <table className="ad-table">
@@ -44,6 +46,25 @@ export default function StockSettings({ ctx, store, run, now, by }) {
       </div>
       {adding && <AddItem ctx={ctx} store={store} onClose={() => setAdding(false)} onSave={(f) => { run('addStockItem', { form: f }, tr('listAdded', { v: f.name.trim() })); setAdding(false); }} />}
     </section>
+  );
+}
+
+// One oil top-up in ml: fills in the box when a tailor or supervisor logs one.
+function OilTopup({ ctx, saved, onSave }) {
+  const { tr } = ctx;
+  const [v, setV] = useState(String(saved ?? ''));
+  const changed = v !== String(saved ?? '');
+  const error = v && validateAmount('oil', v, 'ml');
+  const save = () => { if (changed && !error) onSave(v); };
+  return (
+    <div className="ad-oil">
+      <label htmlFor="oil-ml">{tr('si_oilTopup')}</label>
+      <span className="ad-min"><input id="oil-ml" inputMode="numeric" value={v} placeholder="—" aria-invalid={!!error}
+        onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} /> {tr('ml')}
+        {changed && !error && <button type="button" className="tp-link" onClick={save}>{tr('save')}</button>}</span>
+      {error && <span className="tp-error">{tr(error)}</span>}
+      <small className="tp-muted">{tr('si_oilHelp')}</small>
+    </div>
   );
 }
 
