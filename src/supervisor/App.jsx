@@ -8,7 +8,7 @@ import { signInCheck, liveStore, people } from '../shared/settings.js';
 import { staffShiftKey, staffShiftOf, startStaffShift, endStaffShift } from '../shared/staffShift.js';
 import StartScreen from './StartScreen.jsx';
 import Sheet from './Sheet.jsx';
-import { goToSignIn } from '../shared/session.js';
+import { goToSignIn, logSignOut } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 
 import { attendanceDay } from '../shared/attendance.js';
@@ -179,7 +179,7 @@ export default function App() {
         <button className="tp-ghost" onClick={() => setSv({ ...sv, lang: sv.lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
           <Languages size={18} aria-hidden="true" /> {sv.lang === 'en' ? 'தமிழ்' : 'EN'}
         </button>
-        <button className="tp-ghost tp-icon" onClick={() => { if (USES_SERVER) serverSignOut(); setSv({ ...sv, supervisorId: null }); }} aria-label={tr('signOut')}>
+        <button className="tp-ghost tp-icon" onClick={() => { if (USES_SERVER) serverSignOut(); else logSignOut(sv.supervisorId); setSv({ ...sv, supervisorId: null }); }} aria-label={tr('signOut')}>
           <LogOut size={18} aria-hidden="true" />
         </button>
       </header>

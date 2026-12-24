@@ -8,6 +8,8 @@ import { roleCounts } from '../shared/register.js';
 import { attendanceDay } from '../shared/attendance.js';
 import { floorForDay } from '../supervisor/floor.js';
 import { serverSignIns } from '../shared/serverDays.js';
+import { USES_SERVER } from '../shared/api.js';
+import { demoSignIns } from '../shared/session.js';
 import { atHour } from '../tailor/rules.js';
 
 // A-11 to A-13: a month calendar (how many were present each day), then the chosen day in full.
@@ -77,7 +79,7 @@ export default function AdminAttendance({ ctx, now, floor, overlay, tailorState,
       </section>
       <h2 className="ad-day-title">{single ? new Date(picked).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }) : periodText(tr, lang, period)}</h2>
       {single
-        ? <AttendanceViews key={picked} ctx={ctx} rows={dayRows[0]} dayStart={picked} now={now} actions={actions} signIns={serverSignIns} />
+        ? <AttendanceViews key={picked} ctx={ctx} rows={dayRows[0]} dayStart={picked} now={now} actions={actions} signIns={USES_SERVER ? serverSignIns : demoSignIns()} />
         : <AttendanceRange ctx={ctx} dayRows={dayRows} />}
     </>
   );

@@ -94,8 +94,17 @@ export function declinePinReset(id, now, by) {
   writeJSON(PIN_REQUESTS_KEY, withDecision(readJSON(PIN_REQUESTS_KEY, []), id, 'notNow', now, by));
 }
 
+// Demo only: when people signed in and out in this browser, for the admin's attendance. The factory build
+// reads the server's sessions instead. Same shape: [{ id, in, out }].
+export const SIGNIN_LOG_KEY = 'towelpro.signins.v1';
+export const demoSignIns = () => readJSON(SIGNIN_LOG_KEY, []);
+export function logSignOut(id, now = Date.now()) {
+  writeJSON(SIGNIN_LOG_KEY, demoSignIns().map((s) => (s.id === id && s.out == null ? { ...s, out: now } : s)));
+}
+
 // Record the sign-in where that mode looks for it, in the chosen language.
 export function startSession(role, id, lang, now = Date.now()) {
+  if (role !== 'admin') writeJSON(SIGNIN_LOG_KEY, [...demoSignIns(), { id, in: now, out: null }].slice(-500));
   if (role === 'admin') writeJSON(ADMIN_SESSION_KEY, { ...readJSON(ADMIN_SESSION_KEY, {}), lang, adminId: id });
   if (role === 'supervisor') writeJSON(SUPERVISOR_KEY, { ...readJSON(SUPERVISOR_KEY, {}), lang, supervisorId: id });
   if (role === 'tailor') {

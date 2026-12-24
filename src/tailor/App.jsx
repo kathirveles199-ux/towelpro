@@ -14,7 +14,7 @@ import { useAdminData } from '../shared/adminData.js';
 import { useServerData, onSignedOut } from '../shared/serverData.js';
 import { billAt, jobsForSlot } from '../shared/orders.js';
 import { buildFloor, openAlerts, emptyOverlay } from '../supervisor/floor.js';
-import { goToSignIn } from '../shared/session.js';
+import { goToSignIn, logSignOut } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
 
 import Home from './Home.jsx';
@@ -163,7 +163,7 @@ export default function App() {
             <button className="tm-top-btn" onClick={() => dispatch({ type: 'SET_LANG', lang: lang === 'en' ? 'ta' : 'en' })} aria-label="Language / மொழி">
               <Languages size={18} aria-hidden="true" /><span>{lang === 'en' ? 'தமிழ்' : 'EN'}</span>
             </button>
-            <button className="tm-top-btn" onClick={() => { if (USES_SERVER) serverSignOut(); dispatch({ type: 'SIGN_OUT' }); }} aria-label={tr('signOut')}>
+            <button className="tm-top-btn" onClick={() => { if (USES_SERVER) serverSignOut(); else logSignOut(state.tailorId); dispatch({ type: 'SIGN_OUT' }); }} aria-label={tr('signOut')}>
               <LogOut size={18} aria-hidden="true" />
             </button>
           </div>
