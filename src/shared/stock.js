@@ -14,12 +14,14 @@ import { partsList, partsSince } from './parts.js';
 import { consumableLogs } from '../supervisor/stage2.js';
 
 const DAY_MS = 24 * HOUR_MS;
-// Owner's changes, 22 Dec 2026: two threads. Needle thread is counted in kg or metres (one choice, in Settings);
-// bobbin thread in kg. Oil is bought in ½ litre and 1 litre bottles, so bottles are what the stock counts:
+// Owner's changes, 22 Dec 2026: two threads. Bobbin thread is counted in kg. Needle thread is measured in kg or
+// metres (client, 24 Dec): each has its own stock, 'thread' (kg) and 'thread_m' (metres). Nothing is converted.
+// Oil is bought in ½ litre and 1 litre bottles, so bottles are what the stock counts:
 // a bottle goes out when it is issued. Oil top-ups on machines stay in the machine's history, without a price.
 // The owner adds other store items in Settings, by count, weight or length.
 export const CONSUMABLES = [
   { key: 'thread', unit: 'kg', decimals: true },
+  { key: 'thread_m', unit: 'm' },
   { key: 'bobbin', unit: 'kg', decimals: true },
   // Needles are bought by the dozen and used one at a time (owner, 23 Dec 2026). Stock is kept in pieces.
   { key: 'needle', unit: 'pcs', priceBy: 12 },
@@ -27,6 +29,13 @@ export const CONSUMABLES = [
 export const OIL_BOTTLES = [{ key: 'oil_half', unit: 'bottles' }, { key: 'oil_one', unit: 'bottles' }];
 export const MEASURES = { count: 'pcs', weight: 'kg', length: 'm' };
 export const DOZEN = 12;
+// The needle thread unit last picked on this device, so it need not be chosen again each time.
+export function lastThreadUnit() {
+  try { return localStorage.getItem('towelpro.threadUnit') === 'm' ? 'm' : 'kg'; } catch { return 'kg'; }
+}
+export function rememberThreadUnit(unit) {
+  try { localStorage.setItem('towelpro.threadUnit', unit); } catch { /* not remembered */ }
+}
 // A count of pieces as whole dozens and the pieces left over.
 export const splitDozens = (n) => ({ d: Math.trunc(n / DOZEN), p: n % DOZEN });
 export const partKey = (name) => `part:${name}`;
@@ -42,18 +51,17 @@ const SAMPLE_MIN = { thread: 10, bobbin: 5, needle: 50, oil_half: 2, oil_one: 2,
 const stockOf = (store) => store?.stock ?? {};
 // overlay.stockIns: purchases recorded at a machine by the supervisor or owner (shared floor record).
 export function receipts(store, now, overlay = {}) {
+  // Receipts saved earlier as thread counted in metres belong to the metres stock.
   return [
     ...(USES_SERVER ? [] : SAMPLE_RECEIPTS).map((r) => ({ ...r, at: atHour(now, 0) - r.daysAgo * DAY_MS + 10 * HOUR_MS })),
     ...(stockOf(store).receipts ?? []),
     ...(overlay?.stockIns ?? []),
-  ];
+  ].map((r) => (r.item === 'thread' && r.unit === 'm' ? { ...r, item: 'thread_m' } : r));
 }
 export const minLevels = (store) => ({ ...(USES_SERVER ? {} : SAMPLE_MIN), ...(stockOf(store).min ?? {}) });
 
 const settingsOf = (store) => store?.settings ?? {};
 export const customItems = (store) => settingsOf(store).stockCustom ?? [];
-// The unit needle thread is counted in: 'kg' or 'm'.
-export const threadUnit = (store) => (settingsOf(store).stockDefs?.thread?.unit === 'm' ? 'm' : 'kg');
 
 // Every item in the store. `logged`: goes out through machine entries; `issue`: goes out when issued from the
 // store; parts go out when fitted. priceBy: the price is typed for 1 or for a dozen (12).
@@ -61,7 +69,7 @@ export function stockItems(store) {
   const defs = settingsOf(store).stockDefs ?? {};
   const withDef = (it) => ({ priceBy: 1, ...it, ...(defs[it.key]?.priceBy ? { priceBy: defs[it.key].priceBy } : {}), code: defs[it.key]?.code ?? '' });
   return [
-    ...CONSUMABLES.map((c) => ({ ...c, kind: 'consumable', name: c.key, builtin: true, logged: true, ...(c.key === 'thread' ? { unit: threadUnit(store) } : {}) })),
+    ...CONSUMABLES.map((c) => ({ ...c, kind: 'consumable', name: c.key, builtin: true, logged: true })),
     ...OIL_BOTTLES.map((c) => ({ ...c, kind: 'consumable', name: c.key, builtin: true, issue: true })),
     ...customItems(store).filter((c) => !c.removed).map((c) => ({ key: c.key, name: c.name, unit: MEASURES[c.measure], decimals: c.measure !== 'count', priceBy: c.priceBy, kind: 'consumable', custom: true, issue: true })),
     ...partsList(store).map((p) => ({ key: partKey(p), name: p, unit: 'pcs', kind: 'part' })),
@@ -98,14 +106,6 @@ export function setPriceBy(store, key, priceBy, now, by) {
   const defs = settingsOf(store).stockDefs ?? {};
   return saveSettings(store, { stockDefs: { ...defs, [key]: { ...defs[key], priceBy } } }, { at: now, by, action: 'setPriceBy', key, priceBy });
 }
-// Changing the thread's unit starts a separate stock in the new unit. Nothing is converted: entries made in
-// the old unit stay in the record with their unit and cost.
-export function setThreadUnit(store, unit, now, by) {
-  if (!['kg', 'm'].includes(unit)) throw new Error('Unknown unit');
-  const defs = settingsOf(store).stockDefs ?? {};
-  return saveSettings(store, { stockDefs: { ...defs, thread: { ...defs.thread, unit } } }, { at: now, by, action: 'setThreadUnit', unit });
-}
-
 // The factory's own code for an item (owner, 23 Dec 2026): typed by the admin, never generated, and no two
 // items share one. It can be left empty, or corrected later.
 export function validateItemCode(value, store, key) {
@@ -150,7 +150,7 @@ function usage(store, overlay, floor, now) {
   const machines = allMachines(store);
   const out = [];
   for (const m of machines) {
-    for (const l of consumableLogs(m, now, USES_SERVER ? 'all' : 'd30', overlay, floor)) out.push({ item: l.kind, unit: l.unit, qty: l.amount, at: l.at, machine: m, by: l.by, ref: l.id });
+    for (const l of consumableLogs(m, now, USES_SERVER ? 'all' : 'd30', overlay, floor)) out.push({ item: l.kind === 'thread' && l.unit === 'm' ? 'thread_m' : l.kind, qty: l.amount, at: l.at, machine: m, by: l.by, ref: l.id });
   }
   for (const o of overlay?.stockOuts ?? []) out.push({ item: o.item, qty: o.qty, at: o.at, machine: o.machine, by: o.by, ref: o.id, costPaise: o.costPaise });
   for (const p of partsSince(machines, 0, now, overlay)) out.push({ item: partKey(p.part), qty: p.qty, at: p.at, machine: p.machine, by: p.by, ref: p.id, costPaise: p.costPaise });
@@ -162,10 +162,9 @@ export function stockSummary(store, overlay, floor, now) {
   const used = usage(store, overlay, floor, now);
   const min = minLevels(store);
   return stockItems(store).map((it) => {
-    const inUnit = (x) => it.key !== 'thread' || (x.unit ?? 'kg') === it.unit;
-    const ins = all.filter((r) => r.item === it.key && inUnit(r)).sort((a, b) => a.at - b.at);
+    const ins = all.filter((r) => r.item === it.key).sort((a, b) => a.at - b.at);
     const since = ins[0]?.at ?? null;
-    const outs = since == null ? [] : used.filter((u) => u.item === it.key && inUnit(u) && u.at >= since);
+    const outs = since == null ? [] : used.filter((u) => u.item === it.key && u.at >= since);
     const received = round(ins.reduce((a, r) => a + r.qty, 0));
     const usedQty = round(outs.reduce((a, u) => a + u.qty, 0));
     const balance = round(received - usedQty);
@@ -183,18 +182,18 @@ const round = (n) => Math.round(n * 100) / 100;
 
 // The last price paid for an item, to fill in when fitting it (it can be changed).
 export function lastPrice(store, now, itemKey, overlay = {}) {
-  const r = receipts(store, now, overlay).filter((x) => x.item === itemKey && (itemKey !== 'thread' || (x.unit ?? 'kg') === threadUnit(store))).sort((a, b) => b.at - a.at)[0];
+  const r = receipts(store, now, overlay).filter((x) => x.item === itemKey).sort((a, b) => b.at - a.at)[0];
   return r?.unitPaise ?? null;
 }
 
 // Material prices for machine cost: for each consumable, the unit price of the latest stock received
 // on or before time `at` (if used before the first receipt, that first receipt's price; none at all: 0).
 export function stockPrices(store, overlay, now) {
-  // Needle thread bought in metres is kept apart from thread bought in kg: 'thread' and 'thread@m'.
+  // Machine entries price thread in metres under 'thread@m' (the 'thread_m' stock).
   const all = receipts(store, now, overlay);
   const byItem = {};
-  for (const key of [...CONSUMABLES.map((c) => c.key), 'thread@m']) {
-    byItem[key] = all.filter((r) => (r.unit === 'm' && r.item === 'thread' ? 'thread@m' : r.item) === key).sort((a, b) => a.at - b.at);
+  for (const { key } of CONSUMABLES) {
+    byItem[key === 'thread_m' ? 'thread@m' : key] = all.filter((r) => r.item === key).sort((a, b) => a.at - b.at);
   }
   return (at) => Object.fromEntries(Object.entries(byItem).map(([key, ins]) => {
     const r = [...ins].reverse().find((x) => x.at <= at) ?? ins[0];

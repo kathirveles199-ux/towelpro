@@ -10,7 +10,6 @@ import { MinInput } from './AdminInventory.jsx';
 export default function StockSettings({ ctx, store, run, now, by }) {
   const { tr } = ctx;
   const [adding, setAdding] = useState(false);
-  const [unitAsk, setUnitAsk] = useState(null);
   const min = minLevels(store);
   const items = stockItems(store);
   const dozenable = (it) => ['pcs', 'bottles'].includes(it.unit);
@@ -29,11 +28,7 @@ export default function StockSettings({ ctx, store, run, now, by }) {
               <tr key={it.key}>
                 <th scope="row"><b>{stockName(tr, it)}</b><small>{tr(it.kind === 'part' ? 'inv_part' : it.custom ? 'si_own' : 'inv_consumable')}</small></th>
                 <td><CodeInput key={`${it.key}-${it.code}`} ctx={ctx} store={store} item={it} onSave={(v) => run('setItemCode', { key: it.key, value: v }, tr('si_saved'))} /></td>
-                <td>{it.key === 'thread' ? (
-                  <select className="ad-inline-sel" value={it.unit} aria-label={`${tr('si_counted')}: ${tr('thread')}`} onChange={(e) => setUnitAsk(e.target.value)}>
-                    <option value="kg">{tr('u_kg')}</option><option value="m">{tr('u_m')}</option>
-                  </select>
-                ) : tr(`u_${it.unit}`)}</td>
+                <td>{tr(`u_${it.unit}`)}</td>
                 <td>{dozenable(it) ? (
                   <select className="ad-inline-sel" value={it.priceBy} disabled={it.custom} aria-label={`${tr('si_priceFor')}: ${stockName(tr, it)}`}
                     onChange={(e) => run('setPriceBy', { key: it.key, priceBy: Number(e.target.value) }, tr('si_saved'))}>
@@ -48,15 +43,6 @@ export default function StockSettings({ ctx, store, run, now, by }) {
         </table>
       </div>
       {adding && <AddItem ctx={ctx} store={store} onClose={() => setAdding(false)} onSave={(f) => { run('addStockItem', { form: f }, tr('listAdded', { v: f.name.trim() })); setAdding(false); }} />}
-      {unitAsk && (
-        <Sheet title={tr('si_unitTitle')} onClose={() => setUnitAsk(null)} closeLabel={tr('close')}>
-          <p className="ad-confirm">{tr('si_unitBody', { u: tr(`u_${unitAsk}`) })}</p>
-          <div className="sv-sheet-actions">
-            <button className="tp-outline" onClick={() => setUnitAsk(null)}>{tr('cancel')}</button>
-            <button className="tp-primary" onClick={() => { run('setThreadUnit', { unit: unitAsk }, tr('si_saved')); setUnitAsk(null); }}>{tr('si_unitOk', { u: tr(`u_${unitAsk}`) })}</button>
-          </div>
-        </Sheet>
-      )}
     </section>
   );
 }

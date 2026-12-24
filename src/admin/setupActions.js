@@ -5,7 +5,7 @@ import {
   updateUser, setUnlockEntries, resetPin, setActive, setShift, addShift, removeShift, setOvertimeLimit,
 } from './settingsRules.js';
 import { addEmployee } from './rules.js';
-import { stockItems, addStockItem, removeStockItem, setPriceBy, setThreadUnit, setItemCode, setMinLevel, addReceipt } from '../shared/stock.js';
+import { stockItems, addStockItem, removeStockItem, setPriceBy, setItemCode, setMinLevel, addReceipt } from '../shared/stock.js';
 
 // A receipt may carry the item's code, typed for the first time with it.
 const receive = (s, f, now, by) => {
@@ -35,7 +35,6 @@ const RULES = {
   addStockItem: (s, a, now, by) => addStockItem(s, a.form, now, by),
   removeStockItem: (s, a, now, by) => removeStockItem(s, a.key, now, by),
   setPriceBy: (s, a, now, by) => setPriceBy(s, a.key, a.priceBy, now, by),
-  setThreadUnit: (s, a, now, by) => setThreadUnit(s, a.unit, now, by),
   setItemCode: (s, a, now, by) => setItemCode(s, a.key, a.value, now, by),
   setMinLevel: (s, a, now, by) => setMinLevel(s, a.key, a.value, now, by),
   addReceipt: (s, a, now, by) => receive(s, a.form, now, by),

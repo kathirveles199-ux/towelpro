@@ -4,7 +4,7 @@ import { periodRange, validateRange } from './period.js';
 import { addExpense, cancelExpense, expenseShare, expenseGaps, expensesOf, validateExpense } from './expenses.js';
 import { markRegister, roleCounts } from './register.js';
 import { attendanceDay, dateKey } from './attendance.js';
-import { stockItems, stockSummary, addStockItem, removeStockItem, setPriceBy, setThreadUnit, addReceipt, addIssue, stockPrices, validateStockItem } from './stock.js';
+import { stockItems, stockSummary, addStockItem, removeStockItem, setPriceBy, addReceipt, addIssue, stockPrices, validateStockItem } from './stock.js';
 import { summaryData } from './orderSummary.js';
 import { costSummary, emptyStore } from '../admin/rules.js';
 import { buildFloor, emptyOverlay } from '../supervisor/floor.js';
@@ -124,14 +124,16 @@ describe('stock items the owner sets up', () => {
     expect(stockItems(setPriceBy({}, 'oil_half', 12, NOW, 'A01')).find((i) => i.key === 'oil_half').priceBy).toBe(12);
     expect(() => setPriceBy({}, 'bobbin', 12, NOW, 'A01')).toThrow();
   });
-  it('needle thread in metres is a separate stock; kg entries keep their own price', () => {
-    let s = setThreadUnit({}, 'm', NOW, 'A01');
-    const row = () => stockSummary(s, o, floor, NOW + 5).find((r) => r.key === 'thread');
+  it('needle thread has two stocks, kg and metres; each entry reduces its own', () => {
+    let s = {};
     let o = ov;
-    expect(row()).toMatchObject({ unit: 'm', tracked: false });
-    s = addReceipt(s, { item: 'thread', qty: '10000', unitPrice: '0.02', date: '2026-12-18' }, stockItems(s), NOW, 'A01');
+    const row = (key) => stockSummary(s, o, floor, NOW + 5).find((r) => r.key === key);
+    const kg = row('thread').balance;
+    expect(row('thread_m')).toMatchObject({ unit: 'm', tracked: false });
+    s = addReceipt(s, { item: 'thread_m', qty: '10000', unitPrice: '0.02', date: '2026-12-18' }, stockItems(s), NOW, 'A01');
     o = addConsumable(ov, 'M02', 'thread', '500', NOW + 1, 'S01', 'm');
-    expect(row()).toMatchObject({ balance: 9500, received: 10000 });
+    expect(row('thread_m')).toMatchObject({ balance: 9500, received: 10000 });
+    expect(row('thread').balance).toBe(kg);
     const prices = stockPrices(s, o, NOW + 5)(NOW + 5);
     expect([prices.thread, prices['thread@m']]).toEqual([32000, 2]);
     const logs = consumableLogs('M02', NOW + 5, 'today', o, floor);

@@ -5,7 +5,11 @@ import { allMachines, liveStore } from '../shared/settings.js';
 
 export const isOil = (key) => String(key).startsWith('oil_');
 export const hasIssueItems = () => stockItems(liveStore()).some((x) => x.issue && !isOil(x.key));
-export const stockName = (tr, it) => (it.builtin ? tr(it.key) : it.name);
+// The two needle thread stocks are told apart by their unit.
+export const stockName = (tr, it) => {
+  if (it.key === 'thread' || it.key === 'thread_m') return `${tr('thread')} (${tr(`u_${it.unit}`)})`;
+  return it.builtin ? tr(it.key) : it.name;
+};
 
 // Two ways an item leaves the stock here (owner, 23 Dec 2026):
 // - oil: recorded when a bottle is finished (`oil`), not when it is handed out;

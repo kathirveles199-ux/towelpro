@@ -5,10 +5,10 @@ import { machineTable } from '../supervisor/stage2.js';
 import { MachineSheet } from '../supervisor/Machines.jsx';
 import { BottleSheet } from '../supervisor/IssueForm.jsx';
 import { formatRupees } from '../tailor/rules.js';
-import { CONSUMABLES, OIL_BOTTLES, receipts, partStock, threadUnit } from '../shared/stock.js';
+import { CONSUMABLES, OIL_BOTTLES, receipts, partStock } from '../shared/stock.js';
 
 const PERIODS = ['today', 'd7', 'd30'];
-const PRICE_LABEL = { thread: 'priceThread', bobbin: 'priceBobbin', needle: 'priceNeedle', oil_half: 'priceOilHalf', oil_one: 'priceOilOne' };
+const PRICE_LABEL = { thread: 'priceThread', thread_m: 'priceThread', bobbin: 'priceBobbin', needle: 'priceNeedle', oil_half: 'priceOilHalf', oil_one: 'priceOilOne' };
 
 // A-06: the supervisor's machine table with every cost column. Material is costed at the prices paid
 // in Inventory (client's decision 19 Dec 2026: Inventory is the one price source; no separate price table).
@@ -90,17 +90,16 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
 function StockPrices({ ctx, store, overlay, now }) {
   const { tr, lang } = ctx;
   const all = receipts(store, now, overlay);
-  const unit = threadUnit(store);
   const day = (t) => new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' });
   return (
     <section className="tp-section ad-prices">
       <h2>{tr('prices')}</h2>
       <ul className="ad-plog">
         {[...CONSUMABLES, ...OIL_BOTTLES].map((c) => {
-          const last = all.filter((r) => r.item === c.key && (c.key !== 'thread' || (r.unit ?? 'kg') === unit)).sort((a, b) => b.at - a.at)[0];
+          const last = all.filter((r) => r.item === c.key).sort((a, b) => b.at - a.at)[0];
           return (
             <li key={c.key}>
-              <span>{tr(PRICE_LABEL[c.key], { u: tr(`u_${unit}`) })}</span>
+              <span>{tr(PRICE_LABEL[c.key], { u: tr(`u_${c.unit}`) })}</span>
               <b>{last ? formatRupees(last.unitPaise, lang) : '—'}</b>
               {last && <span className="sv-hist-when">{tr('priceFrom', { d: day(last.at), s: last.supplier || '—' })}</span>}
             </li>
