@@ -3,7 +3,7 @@
 // what is new is written.
 import { emptyOverlay } from '../src/supervisor/floor.js';
 import { addConsumable, editConsumable, consumableLogs, handoverFlow, withStatus, emptyHandover, recordCounting, recordDamage, recordDispatch } from '../src/supervisor/stage2.js';
-import { addStockIn, addIssue, stockItems, partStock, stockShortfall, threadUnit, partKey } from '../src/shared/stock.js';
+import { addStockIn, addIssue, stockItems, partStock, stockShortfall, partKey } from '../src/shared/stock.js';
 import { addPartChanges, validatePartLine, partsList } from '../src/shared/parts.js';
 import { setServerWork } from '../src/shared/serverDays.js';
 import { allMachines } from '../src/shared/settings.js';
@@ -191,7 +191,7 @@ export async function changeWork(db, session, { action, args }, now) {
   const floor = (await floorFor(db, now)).tailors;
   try {
     if (action === 'addConsumable') {
-      const { machine, kind, amount, unit = threadUnit(store) } = args;
+      const { machine, kind, amount, unit = 'kg' } = args;
       if (!allMachines(store).includes(machine) || !['needle', 'thread', 'bobbin', 'oil'].includes(kind) || !['kg', 'm'].includes(unit)) return bad(400, 'invalid');
       const e = addConsumable(overlay, machine, kind, amount, now, by, unit).consumableAdds.at(-1);
       await db.query('insert into machine_material (id, machine_id, kind, amount, unit, at, by) values ($1,$2,$3,$4,$5,$6,$7)', [e.id, machine, kind, e.amount, e.unit ?? null, at, by]);

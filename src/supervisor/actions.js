@@ -3,7 +3,7 @@
 import { approveBatch, fixAlert, changeMachine, emptyOverlay } from './floor.js';
 import { addConsumable, editConsumable, recordDispatch, recordCounting, recordDamage, emptyHandover } from './stage2.js';
 import { addPartChanges } from '../shared/parts.js';
-import { addStockIn, addIssue, stockItems, threadUnit } from '../shared/stock.js';
+import { addStockIn, addIssue, stockItems } from '../shared/stock.js';
 import { assignOrder } from '../shared/orders.js';
 import { USES_SERVER } from '../shared/api.js';
 import { send } from '../shared/serverData.js';
@@ -115,7 +115,7 @@ export function floorActions({ floor, now, by, update, tr, toast, ui }) {
       toast(tr('damageSaved', { n: form.pieces }));
     },
     addConsumable: (machine, kind, amount, unit) => (USES_SERVER ? work('addConsumable', { machine, kind, amount, unit })
-      : update((s) => addConsumable(s, machine, kind, amount, now, by, unit ?? threadUnit(liveStore())))),
+      : update((s) => addConsumable(s, machine, kind, amount, now, by, unit ?? 'kg'))),
     editConsumable: (log, amount) => (USES_SERVER ? work('editConsumable', { id: log.id, amount }) : update((s) => editConsumable(s, log, amount, now, by))),
     dispatch: async (flow, form) => {
       if (USES_SERVER) { if (!await work('dispatch', { billNo: flow.job.billNo, form })) return; }

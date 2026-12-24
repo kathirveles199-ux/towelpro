@@ -111,5 +111,5 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`. Since Dec 2026
 - **Not built (by decision, Dec 2026):** messages from the supervisor to a tailor ("supervisor instructions"), and a rework flow in which the tailor marks returned pieces as reworked and sends them back for approval. Returned pieces are shown, with the note to rework them and hand them to the supervisor.
 
 ## Changes of 22–23 Dec 2026
-Rates come from the chosen item, so they appear once the towel type and size are chosen. Needle thread is logged in kg or metres (the admin's choice) and bobbin thread in kg.
+Rates come from the chosen item, so they appear once the towel type and size are chosen. Needle thread is logged in kg or metres (picked for each entry) and bobbin thread in kg.
 - **Entry after an order is finished (23 Dec):** the entry sheet for a waiting hour also offers orders whose stitching was finished after that hour began.

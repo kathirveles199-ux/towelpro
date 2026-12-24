@@ -7,7 +7,7 @@ import {
   dueSlots, runningSlot, slotLabel, formatTime, maintToday } from './rules.js';
 import SlotTimeline from './SlotTimeline.jsx';
 import RateTable from '../shared/RateTable.jsx';
-import { threadUnit } from '../shared/stock.js';
+import { lastThreadUnit, rememberThreadUnit } from '../shared/stock.js';
 import { liveStore } from '../shared/settings.js';
 
 // Home (tailor mode). Sections, top to bottom:
@@ -175,10 +175,10 @@ function MachineAlerts({ ctx, state, running, dispatch }) {
 function Maintenance({ ctx, needleOpen, dispatch, shift }) {
   const { tr, lang } = ctx;
   // Needle thread: kg or metres, whichever the tailor was told (client, 24 Dec). It starts on the last one
-  // used this shift, else the unit chosen in Settings.
+  // used this shift, else the last one picked on this phone.
   const [picked, setPicked] = useState(null);
   const lastUsed = (shift?.slots ?? []).flatMap((s) => s.maint ?? []).filter((m) => m.kind === 'thread').sort((a, b) => a.at - b.at).at(-1)?.unit;
-  const unit = picked ?? lastUsed ?? threadUnit(liveStore());
+  const unit = picked ?? lastUsed ?? lastThreadUnit();
   const today = maintToday(shift, unit);
   const perUnit = ['kg', 'm'].map((u) => ({ u, ...maintToday(shift, u).thread }));
   const num = (n) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 });
@@ -214,7 +214,7 @@ function Maintenance({ ctx, needleOpen, dispatch, shift }) {
       <div className="tm-maint-row">
         <label className="tm-maint-label" htmlFor="thread"><Cylinder size={18} aria-hidden="true" /> <span>{tr('threadChange')}<Today text={threadText} /></span></label>
         <div className="tm-inline">
-          <select className="tm-unit" value={unit} aria-label={`${tr('threadChange')}: ${tr('unitLabel')}`} onChange={(e) => { setPicked(e.target.value); setThread(''); }}>
+          <select className="tm-unit" value={unit} aria-label={`${tr('threadChange')}: ${tr('unitLabel')}`} onChange={(e) => { setPicked(e.target.value); rememberThreadUnit(e.target.value); setThread(''); }}>
             <option value="kg">{tr('kg')}</option><option value="m">{tr('metres')}</option>
           </select>
           <input id="thread" inputMode="decimal" value={thread} onChange={(e) => setThread(e.target.value.replace(unit === 'm' ? /\D/g : /[^\d.]/g, ''))} placeholder={tr(unit === 'm' ? 'metres' : 'kg')} />

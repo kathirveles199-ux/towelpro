@@ -6,7 +6,7 @@ import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { periodText } from '../shared/period.js';
 import PartLines, { blankPartLine, linesReady } from './PartLines.jsx';
 import { liveStore } from '../shared/settings.js';
-import { partStock, stockItems, threadUnit } from '../shared/stock.js';
+import { partStock, stockItems, lastThreadUnit, rememberThreadUnit } from '../shared/stock.js';
 import { machineTable, validateAmount, isWeighed } from './stage2.js';
 import { formatRupees, formatTime, formatDuration } from '../tailor/rules.js';
 
@@ -78,7 +78,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
   const openRepair = alerts.find((a) => a.kind === 'repair' && a.machine === row.machine);
   const money = (p) => formatRupees(p, lang);
   const [picked, setPicked] = useState(null); // needle thread: kg or metres for this entry
-  const thr = picked ?? threadUnit(liveStore());
+  const thr = picked ?? lastThreadUnit();
   const unit = (k, n, u) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(`unit_${k}${k === 'thread' && u === 'm' ? 'M' : ''}`)}`;
   const kindName = (k) => tr(k === 'oil' ? 'oilTopups' : k);
   const decimal = isWeighed(kind, thr);
@@ -130,7 +130,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
       </div>
       <div className="sv-add">
         {kind === 'thread' && (
-          <select className="sv-unit" value={thr} aria-label={`${kindName('thread')}: ${tr('si_unitOf')}`} onChange={(e) => { setPicked(e.target.value); setAmount(''); setError(null); }}>
+          <select className="sv-unit" value={thr} aria-label={`${kindName('thread')}: ${tr('si_unitOf')}`} onChange={(e) => { setPicked(e.target.value); rememberThreadUnit(e.target.value); setAmount(''); setError(null); }}>
             <option value="kg">{tr('unit_thread')}</option><option value="m">{tr('u_m')}</option>
           </select>
         )}
