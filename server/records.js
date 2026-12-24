@@ -135,13 +135,21 @@ export async function myHistory(db, tailorId, now) {
 const firstDay = (now) => { const d = new Date(now); d.setDate(d.getDate() - ATTENDANCE_DAYS); return dateKey(d.getTime()); };
 
 // The supervisor reads attendance; only the admin also reads expenses.
+// When each person signed in to the app and out of it (client, 24 Dec). A session that was never signed
+// out of (browser closed, left idle) has no out time: the moment it expired is not when they left.
+async function signIns(db, from) {
+  const { rows } = await db.query(`select person_id, started_at, ended_at, end_reason from sessions
+    where started_at >= $1 and mode <> 'admin' order by started_at`, [from]);
+  return rows.map((s) => ({ id: s.person_id, in: s.started_at.getTime(), out: s.end_reason && s.end_reason !== 'idle' ? s.ended_at.getTime() : null }));
+}
+
 export async function recordsFor(db, session, now) {
   const from = firstDay(now);
   return {
     ...(await attendanceRecords(db, from)),
     tailorDays: await tailorDays(db, from, now),
     // Pay figures and expenses are for the admin only.
-    ...(session.mode === 'admin' ? { pieces: await pieceLines(db, from), ...(await expenseRecords(db)) } : {}),
+    ...(session.mode === 'admin' ? { pieces: await pieceLines(db, from), signIns: await signIns(db, from), ...(await expenseRecords(db)) } : {}),
   };
 }
 

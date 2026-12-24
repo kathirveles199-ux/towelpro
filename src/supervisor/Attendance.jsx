@@ -10,7 +10,7 @@ const hrs = (ms) => (ms ? `${Math.floor(ms / 3600000)}h ${String(Math.round((ms 
 
 // One day's attendance (A-12, S-16, S-17): who came, in and out, total and working hours, machine.
 // The supervisor and the owner can mark someone present or absent and correct times; each change is kept.
-export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEdit = true, selfId = null }) {
+export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEdit = true, selfId = null, signIns = null }) {
   const { tr, lang } = ctx;
   const [role, setRole] = useState('all');
   const [edit, setEdit] = useState(null);
@@ -19,6 +19,8 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
   const present = rows.filter((r) => r.present).length;
   const unmarked = rows.filter((r) => r.unmarked).length;
   const working = rows.reduce((a, r) => a + (r.workingMs ?? 0), 0);
+  // App sign-ins of that day, for the admin only: each as "in – out".
+  const appTimes = (id) => (signIns ?? []).filter((s) => s.id === id && dateKey(s.in) === dateKey(dayStart));
   const label = (r) => (r.present ? tr('att_present') : r.unmarked ? tr('att_unmarked') : tr('att_absent'));
 
   return (
@@ -39,6 +41,7 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
               <tr>
                 <th scope="col">{tr('name')}</th><th scope="col">{tr('att_status')}</th><th scope="col">{tr('att_in')}</th><th scope="col">{tr('att_out')}</th>
                 <th scope="col" className="num">{tr('att_total')}</th><th scope="col" className="num">{tr('att_working')}</th><th scope="col" className="num">{tr('att_overtime')}</th><th scope="col">{tr('machineCol')}</th>
+                {signIns && <th scope="col">{tr('att_app')}</th>}
                 {canEdit && <th scope="col"><span className="sr-only">{tr('edit')}</span></th>}
               </tr>
             </thead>
@@ -58,6 +61,11 @@ export default function AttendanceDay({ ctx, rows, dayStart, now, actions, canEd
                   <td className="num">{r.present ? hrs(r.workingMs) : '—'}</td>
                   <td className="num">{r.overtimeMs ? hrs(r.overtimeMs) : '—'}</td>
                   <td>{r.machines?.length ? r.machines.join(', ') : '—'}</td>
+                  {signIns && (
+                    <td>{appTimes(r.id).length ? appTimes(r.id).map((s) => (
+                      <small key={s.in} className="sv-att-app">{formatTime(s.in)} – {s.out ? formatTime(s.out) : <i className="tp-muted">{tr('att_noOut')}</i>}</small>
+                    )) : '—'}</td>
+                  )}
                   {canEdit && r.id === selfId && <td><small className="tp-muted">{tr('att_ownByOwner')}</small></td>}
                   {canEdit && r.id !== selfId && (
                     <td>

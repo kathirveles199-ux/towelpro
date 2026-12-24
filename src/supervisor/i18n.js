@@ -185,6 +185,8 @@ const T = {
   att_status: ['Status', 'நிலை'],
   att_in: ['In', 'வருகை'],
   att_out: ['Out', 'வெளியேற்றம்'],
+  att_app: ['App sign-in – out', 'செயலி உள்நுழைவு – வெளியேற்றம்'],
+  att_noOut: ['not signed out', 'வெளியேறவில்லை'],
   att_total: ['Total', 'மொத்தம்'],
   att_working: ['Working', 'வேலை'],
   att_overtime: ['Overtime', 'கூடுதல் நேரம்'],
