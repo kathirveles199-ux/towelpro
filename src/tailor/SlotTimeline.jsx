@@ -143,8 +143,9 @@ export function HourPopup({ ctx, title, slot, jobs = [], onClose, onCorrect = nu
 // jobs: all job orders, so a line from any order is described (lines carry their bill since 20 Dec 2026).
 export function SlotDetails({ ctx, slot, jobs = [] }) {
   const { tr, lang } = ctx;
-  const maintLabel = { needle: tr('needleChange'), thread: tr('threadChange'), oil: tr('oilChange') };
-  const unit = { needle: '', thread: ` ${tr('kg')}`, oil: '' };
+  const maintLabel = { needle: tr('needleChange'), thread: tr('threadChange'), bobbin: tr('bobbinChange'), oil: tr('oilChange') };
+  // Needle thread carries the unit it was logged in (kg or metres).
+  const unit = (m) => (m.kind === 'thread' ? ` ${tr(m.unit === 'm' ? 'metres' : 'kg')}` : m.kind === 'bobbin' ? ` ${tr('kg')}` : '');
   return (
     <div className="tp-details">
       {(slot.overtime || slot.partial) && (
@@ -168,7 +169,7 @@ export function SlotDetails({ ctx, slot, jobs = [] }) {
       <h3>{tr('maintenance')}</h3>
       {slot.maint.length === 0 ? <p className="tp-muted">{tr('noMaint')}</p> : (
         <ul className="tp-lines">
-          {slot.maint.map((m) => <li key={m.id}><span>{maintLabel[m.kind]}</span><b>{m.kind === 'needle' ? '✓' : `${m.amount}${unit[m.kind]}`}</b></li>)}
+          {slot.maint.map((m) => <li key={m.id}><span>{maintLabel[m.kind]}</span><b>{m.kind === 'needle' ? '✓' : `${m.amount}${unit(m)}`}</b></li>)}
         </ul>
       )}
     </div>
