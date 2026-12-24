@@ -12,6 +12,7 @@ import { dateKey } from '../src/shared/attendance.js';
 import { loadSetup } from './setup.js';
 import { loadStore, addEarlier } from './orders.js';
 import { floorFor } from './floor.js';
+import { APPROVER } from './tailorDay.js';
 import { audit } from './db.js';
 
 export const HISTORY_DAYS = 92;
@@ -97,7 +98,7 @@ export async function floorDays(db, now) {
   const range = 'select id from tailor_shifts where work_date >= $1 and work_date < $2';
   const shifts = await all('select * from tailor_shifts where work_date >= $1 and work_date < $2 order by work_date, started_at');
   const slots = await all(`select * from hour_slots where tailor_shift_id in (${range}) order by starts_at, id`);
-  const lines = await all(`select l.* from piece_lines l join hour_slots s on s.id = l.slot_id where s.tailor_shift_id in (${range}) order by l.slot_id, l.line_no`);
+  const lines = await all(`select l.*, ${APPROVER} from piece_lines l join hour_slots s on s.id = l.slot_id left join people ap on ap.id = l.approved_by where s.tailor_shift_id in (${range}) order by l.slot_id, l.line_no`);
   const alerts = await all(`select * from machine_alerts where tailor_shift_id in (${range}) order by at`);
   const group = (rows, key) => rows.reduce((m, r) => m.set(r[key], [...(m.get(r[key]) ?? []), r]), new Map());
   const slotsOf = group(slots, 'tailor_shift_id'), linesOf = group(lines, 'slot_id'), alertsOf = group(alerts, 'tailor_shift_id');
@@ -116,7 +117,7 @@ export async function floorDays(db, now) {
       };
       const daySlots = mine.flatMap((d) => slotsOf.get(d.id) ?? []).map((s) => ({
         id: s.id, startsAt: ms(s.starts_at), endsAt: ms(s.ends_at), closedAt: ms(s.closed_at ?? s.ends_at), overtime: s.overtime, partial: s.partial, status: s.status,
-        lines: (linesOf.get(s.id) ?? []).map((l) => ({ id: l.id, billNo: l.bill_no, itemId: l.item_id, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: l.rate_paise, approved: l.approved, returned: l.returned })),
+        lines: (linesOf.get(s.id) ?? []).map((l) => ({ id: l.id, billNo: l.bill_no, itemId: l.item_id, stitch: l.stitch, colour: l.colour, qty: l.qty, ratePaise: l.rate_paise, approved: l.approved, returned: l.returned, approvedBy: l.approver })),
         maint: [],
       }));
       return {

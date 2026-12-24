@@ -6,7 +6,7 @@ import PeriodPicker from '../shared/PeriodPicker.jsx';
 import { periodText } from '../shared/period.js';
 import PartLines, { blankPartLine, linesReady } from './PartLines.jsx';
 import { liveStore } from '../shared/settings.js';
-import { partStock, stockItems, lastThreadUnit, rememberThreadUnit } from '../shared/stock.js';
+import { partStock, stockItems, oilTopupMl, lastThreadUnit, rememberThreadUnit } from '../shared/stock.js';
 import { machineTable, validateAmount, isWeighed } from './stage2.js';
 import { formatRupees, formatTime, formatDuration } from '../tailor/rules.js';
 
@@ -79,17 +79,18 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
   const money = (p) => formatRupees(p, lang);
   const [picked, setPicked] = useState(null); // needle thread: kg or metres for this entry
   const thr = picked ?? lastThreadUnit();
-  const unit = (k, n, u) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(`unit_${k}${k === 'thread' && u === 'm' ? 'M' : ''}`)}`;
+  const unit = (k, n, u) => `${n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')} ${tr(u === 'ml' ? 'ml' : `unit_${k}${k === 'thread' && u === 'm' ? 'M' : ''}`)}`;
   const kindName = (k) => tr(k === 'oil' ? 'oilTopups' : k);
   const decimal = isWeighed(kind, thr);
+  const usual = (k) => (k === 'oil' ? String(oilTopupMl(liveStore()) ?? '') : ''); // the admin's ml for one top-up
   const [issuing, setIssuing] = useState(false);
   const nameOfItem = (key) => { const it = stockItems(liveStore()).find((x) => x.key === key); return it ? stockName(tr, it) : key; };
 
   function add() {
-    const e = validateAmount(kind, amount, thr);
+    const e = validateAmount(kind, amount, kind === 'oil' ? 'ml' : thr);
     if (e) { setError(e); return; }
     actions.addConsumable(row.machine, kind, amount, thr);
-    setAmount(''); setFlash(true); setTimeout(() => setFlash(false), 1500);
+    setAmount(usual(kind)); setFlash(true); setTimeout(() => setFlash(false), 1500);
   }
   function saveEdit(log) {
     const e = validateAmount(log.kind, editing.value, log.unit);
@@ -120,13 +121,13 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
         <div><dt>{tr('downtime')}</dt><dd>{formatDuration(row.downtimeMs, lang)}</dd></div>
       </dl>
       <ul className="sv-qty">
-        {KINDS.map(([k, Icon]) => <li key={k}><Icon size={16} aria-hidden="true" /> {kindName(k)} <b>{k === 'thread' && row.qty.threadM > 0 ? `${row.qty.thread ? `${unit(k, Math.round(row.qty.thread * 100) / 100)} + ` : ''}${unit(k, row.qty.threadM, 'm')}` : unit(k, Math.round(row.qty[k] * 100) / 100)}</b></li>)}
+        {KINDS.map(([k, Icon]) => <li key={k}><Icon size={16} aria-hidden="true" /> {kindName(k)} <b>{k === 'thread' && row.qty.threadM > 0 ? `${row.qty.thread ? `${unit(k, Math.round(row.qty.thread * 100) / 100)} + ` : ''}${unit(k, row.qty.threadM, 'm')}` : k === 'oil' ? [row.qty.oilMl > 0 || !row.qty.oil ? unit(k, row.qty.oilMl, 'ml') : '', row.qty.oil ? unit(k, row.qty.oil) : ''].filter(Boolean).join(' + ') : unit(k, Math.round(row.qty[k] * 100) / 100)}</b></li>)}
       </ul>
 
       {extra}
       <h3 className="sv-h3">{tr('addConsumable')}</h3>
       <div className="sv-seg sv-seg4" role="radiogroup" aria-label={tr('addConsumable')}>
-        {KINDS.map(([k]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setAmount(''); setError(null); }}>{kindName(k)}</button>)}
+        {KINDS.map(([k]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setAmount(usual(k)); setError(null); }}>{kindName(k)}</button>)}
       </div>
       <div className="sv-add">
         {kind === 'thread' && (
@@ -134,7 +135,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
             <option value="kg">{tr('unit_thread')}</option><option value="m">{tr('u_m')}</option>
           </select>
         )}
-        <label className="sv-add-field">{tr('amount')} ({tr(`unit_${kind}${kind === 'thread' && thr === 'm' ? 'M' : ''}`)})
+        <label className="sv-add-field">{tr('amount')} ({tr(kind === 'oil' ? 'ml' : `unit_${kind}${kind === 'thread' && thr === 'm' ? 'M' : ''}`)})
           <input value={amount} inputMode={decimal ? 'decimal' : 'numeric'} aria-invalid={!!error}
             onChange={(e) => { setAmount(e.target.value.replace(decimal ? /[^\d.]/g : /\D/g, '')); setError(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter') add(); }} placeholder={decimal ? '0.25' : kind === 'thread' ? '500' : '1'} />

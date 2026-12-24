@@ -197,10 +197,10 @@ describe('hour labels and daily maintenance counts (20 Dec 2026)', () => {
   it("today's thread, oil and needle logs are added up per kind", async () => {
     const { maintToday } = await import('./rules.js');
     const shift = { slots: [
-      { maint: [{ kind: 'thread', amount: 0.25 }, { kind: 'oil', amount: 1 }] },
-      { maint: [{ kind: 'thread', amount: 0.5 }, { kind: 'needle', amount: 1 }, { kind: 'oil', amount: 2 }] },
+      { maint: [{ kind: 'thread', amount: 0.25 }, { kind: 'oil', amount: 20, unit: 'ml' }] },
+      { maint: [{ kind: 'thread', amount: 0.5 }, { kind: 'needle', amount: 1 }, { kind: 'oil', amount: 25, unit: 'ml' }] },
     ] };
-    expect(maintToday(shift)).toEqual({ thread: { times: 2, amount: 0.75 }, bobbin: { times: 0, amount: 0 }, oil: { times: 2, amount: 3 }, needle: { times: 1, amount: 1 } });
+    expect(maintToday(shift)).toEqual({ thread: { times: 2, amount: 0.75 }, bobbin: { times: 0, amount: 0 }, oil: { times: 2, amount: 45 }, needle: { times: 1, amount: 1 } });
     expect(maintToday(null).thread).toEqual({ times: 0, amount: 0 });
   });
 });

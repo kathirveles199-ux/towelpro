@@ -11,7 +11,7 @@ import { USES_SERVER } from './api.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { allMachines } from './settings.js';
 import { partsList, partsSince } from './parts.js';
-import { consumableLogs } from '../supervisor/stage2.js';
+import { consumableLogs, validateAmount } from '../supervisor/stage2.js';
 
 const DAY_MS = 24 * HOUR_MS;
 // Owner's changes, 22 Dec 2026: two threads. Bobbin thread is counted in kg. Needle thread is measured in kg or
@@ -27,6 +27,16 @@ export const CONSUMABLES = [
   { key: 'needle', unit: 'pcs', priceBy: 12 },
 ];
 export const OIL_BOTTLES = [{ key: 'oil_half', unit: 'bottles' }, { key: 'oil_one', unit: 'bottles' }];
+// How much oil one top-up takes, in ml (Settings → Stock items; owner, 24 Dec 2026). It fills in the box when a
+// top-up is logged; whoever logs it can change it. Not set: the ml is typed each time.
+export const SAMPLE_TOPUP_ML = 20; // SAMPLE, demo only
+export const oilTopupMl = (store) => { const v = store?.settings?.oilTopupMl; return v === undefined && !USES_SERVER ? SAMPLE_TOPUP_ML : v ?? null; };
+export function setOilTopup(store, value, now, by) {
+  const v = String(value ?? '').trim();
+  if (v !== '' && validateAmount('oil', v, 'ml')) throw new Error('Invalid amount');
+  const ml = v === '' ? null : Number(v);
+  return { ...store, settings: { ...store.settings, oilTopupMl: ml }, log: [...(store.log ?? []), { at: now, by, action: 'setOilTopup', ml }] };
+}
 export const MEASURES = { count: 'pcs', weight: 'kg', length: 'm' };
 export const DOZEN = 12;
 // The needle thread unit last picked on this device, so it need not be chosen again each time.
@@ -150,11 +160,23 @@ function usage(store, overlay, floor, now) {
   const machines = allMachines(store);
   const out = [];
   for (const m of machines) {
-    for (const l of consumableLogs(m, now, USES_SERVER ? 'all' : 'd30', overlay, floor)) out.push({ item: l.kind === 'thread' && l.unit === 'm' ? 'thread_m' : l.kind, qty: l.amount, at: l.at, machine: m, by: l.by, ref: l.id });
+    for (const l of consumableLogs(m, now, USES_SERVER ? 'all' : 'd30', overlay, floor)) out.push({ item: l.kind === 'thread' && l.unit === 'm' ? 'thread_m' : l.kind, unit: l.unit, qty: l.amount, at: l.at, machine: m, by: l.by, ref: l.id });
   }
   for (const o of overlay?.stockOuts ?? []) out.push({ item: o.item, qty: o.qty, at: o.at, machine: o.machine, by: o.by, ref: o.id, costPaise: o.costPaise });
   for (const p of partsSince(machines, 0, now, overlay)) out.push({ item: partKey(p.part), qty: p.qty, at: p.at, machine: p.machine, by: p.by, ref: p.id, costPaise: p.costPaise });
   return out;
+}
+
+// The oil left, in ml: the bottles in stock less what was topped up since the last bottle was finished. A finished
+// bottle leaves the stock whole, so its top-ups are not taken off a second time. An estimate when several
+// bottles are open at once. null until oil bottles are received.
+const BOTTLE_ML = { oil_half: 500, oil_one: 1000 };
+export function oilLeft(store, overlay, floor, now) {
+  const bottles = stockSummary(store, overlay, floor, now).filter((r) => BOTTLE_ML[r.key] && r.tracked);
+  if (!bottles.length) return null;
+  const since = Math.max(Math.min(...bottles.map((r) => r.since)), ...(overlay?.stockOuts ?? []).filter((o) => BOTTLE_ML[o.item]).map((o) => o.at));
+  const openMl = usage(store, overlay, floor, now).filter((u) => u.unit === 'ml' && u.at > since).reduce((a, u) => a + u.qty, 0);
+  return { leftMl: Math.max(0, bottles.reduce((a, r) => a + r.balance * BOTTLE_ML[r.key], 0) - openMl), openMl };
 }
 
 export function stockSummary(store, overlay, floor, now) {

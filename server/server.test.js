@@ -73,7 +73,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
     expect(await migrate(pool)).toEqual([]);
     const { rows } = await pool.query('select s.name, t.start_hour, t.end_hour from shifts s join shift_timings t on t.shift_id = s.id');
     expect(rows).toEqual([{ name: 'Day', start_hour: 9, end_hour: 18 }]);
-    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '009_settings.sql' });
+    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '010_oil_ml.sql' });
   });
 
   it('refuses data that breaks the rules', async () => {
@@ -338,12 +338,15 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       now = on(10, 20);
       expect((await post('/api/my/day/resume', t)).statusCode).toBe(200);
       expect((await post('/api/my/maint', t, { kind: 'thread', amount: 0.25, unit: 'kg' })).statusCode).toBe(200);
-      expect((await post('/api/my/maint', t, { kind: 'oil', amount: 1.5 })).statusCode).toBe(400);
+      expect((await post('/api/my/maint', t, { kind: 'oil', amount: 1.5, unit: 'ml' })).statusCode).toBe(400);
+      expect((await post('/api/my/maint', t, { kind: 'oil', amount: 1 })).statusCode).toBe(400); // ml, not a count
+      expect((await post('/api/my/maint', t, { kind: 'oil', amount: 1001, unit: 'ml' })).statusCode).toBe(400);
+      expect((await post('/api/my/maint', t, { kind: 'oil', amount: 20, unit: 'ml' })).statusCode).toBe(200);
       expect((await post('/api/my/alerts', t, { kind: 'needle' })).statusCode).toBe(200);
       expect((await post('/api/my/alerts', t, { kind: 'needle' })).json()).toEqual({ code: 'alreadyRaised' });
       const d = await day(t);
       expect(d.shift.pauses).toEqual([{ since: on(10, 10), until: on(10, 20), reason: 'break' }]);
-      expect(d.shift.slots[0].maint.map((m) => m.kind)).toEqual(['thread', 'needle']);
+      expect(d.shift.slots[0].maint.map((m) => m.kind)).toEqual(['thread', 'oil', 'needle']);
     });
 
     it('takes the pieces for a finished hour at the order\u2019s rate, not the phone\u2019s', async () => {
@@ -475,7 +478,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
       expect((await post('/api/floor/approvals', s, { entries: [{ lineId, returned: 41 }] })).json().errors).toEqual({ [lineId]: 'moreThanStitched' });
       expect((await post('/api/floor/approvals', s, { entries: [{ lineId, returned: 3 }] })).json()).toEqual({ approved: 1 });
       expect((await post('/api/floor/approvals', a, { entries: [{ lineId, returned: 0 }] })).json()).toEqual({ code: 'alreadyApproved' });
-      expect((await get('/api/my/day', t)).shift.slots[0].lines[0]).toMatchObject({ approved: 37, returned: 3 });
+      expect((await get('/api/my/day', t)).shift.slots[0].lines[0]).toMatchObject({ approved: 37, returned: 3, approvedBy: { id: 'S01', role: 'supervisor', name: expect.any(String) } });
       expect((await floor()).pending.some((p) => p.lineId === lineId)).toBe(false);
     });
 

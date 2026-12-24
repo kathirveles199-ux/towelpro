@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { PackagePlus, PackageMinus, AlertTriangle, Droplet } from 'lucide-react';
 import Sheet from '../supervisor/Sheet.jsx';
 import IssueForm, { stockName, BottleSheet, hasIssueItems, isOil } from '../supervisor/IssueForm.jsx';
-import { stockSummary, stockItems, validateReceipt, validateItemCode, DOZEN, splitDozens } from '../shared/stock.js';
+import { oilLeft, stockSummary, stockItems, validateReceipt, validateItemCode, DOZEN, splitDozens } from '../shared/stock.js';
 import { applySetup } from './setupActions.js';
 import { USES_SERVER } from '../shared/api.js';
 import { send } from '../shared/serverData.js';
@@ -33,6 +33,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
   const rows = useMemo(() => stockSummary(store, overlay, floor, now),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store.stock, store.settings, overlay.partChanges, overlay.consumableAdds, overlay.consumableEdits, overlay.stockOuts, overlay.stockIns, floor]);
+  const oil = oilLeft(store, overlay, floor, now);
   const money = (p) => formatRupees(p, lang);
   const name = (r) => stockName(tr, r);
   // Items bought by the dozen are shown as dozens and pieces.
@@ -58,6 +59,7 @@ export default function AdminInventory({ ctx, store, save, overlay, floor, now, 
           <div><dt>{tr('inv_used30')}</dt><dd>{rows.reduce((a, r) => a + r.outs.length, 0)}</dd></div>
         </dl>
         {low.length > 0 && <p className="sv-waiting"><AlertTriangle size={16} aria-hidden="true" /> {tr('inv_lowList', { items: low.map(name).join(', ') })}</p>}
+        {oil && <p className="ad-oil-left"><Droplet size={16} aria-hidden="true" /> {tr('inv_oilLeft', { l: (oil.leftMl / 1000).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 }), ml: oil.openMl.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN') })}</p>}
         <div className="ad-bar-row">
           <div className="sv-chips" role="group" aria-label={tr('tab_inventory')}>
             {FILTERS.map((f) => <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{tr(`inv_f_${f}`)}</button>)}

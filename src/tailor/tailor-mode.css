@@ -299,3 +299,8 @@ button.tm-cell-in:active { transform: translateY(1px); }
 /* Factory build: a tap that did not reach the server. */
 .tm-problem { position: sticky; bottom: 84px; z-index: 5; margin: 0; padding: 12px 14px; border-radius: 10px; background: #8f1d1d; color: #fff; font-weight: 700; text-align: center; }
 .tm-connect { padding: 32px 16px; text-align: center; }
+
+.tm-ml { align-self: center; font-size: 15px; }
+.tm-maint-row .tp-error { flex-basis: 100%; margin: 0; }
+
+.tp-approver { display: block; color: var(--muted); }

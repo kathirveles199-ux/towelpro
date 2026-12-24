@@ -7,7 +7,8 @@ import {
   dueSlots, runningSlot, slotLabel, formatTime, maintToday } from './rules.js';
 import SlotTimeline from './SlotTimeline.jsx';
 import RateTable from '../shared/RateTable.jsx';
-import { lastThreadUnit, rememberThreadUnit } from '../shared/stock.js';
+import { lastThreadUnit, rememberThreadUnit, oilTopupMl } from '../shared/stock.js';
+import { validateAmount } from '../supervisor/stage2.js';
 import { liveStore } from '../shared/settings.js';
 
 // Home (tailor mode). Sections, top to bottom:
@@ -185,8 +186,11 @@ function Maintenance({ ctx, needleOpen, dispatch, shift }) {
   const Today = ({ text }) => <small className="tm-maint-today">{tr('todayCount', { t: text })}</small>;
   const [thread, setThread] = useState('');
   const [bobbin, setBobbin] = useState('');
-  const [oil, setOil] = useState('');
+  // Oil: the admin's usual ml is filled in; the tailor changes it if this top-up took more or less.
+  const [typedOil, setTypedOil] = useState(null);
+  const oil = typedOil ?? String(oilTopupMl(liveStore()) ?? '');
   const [flash, setFlash] = useState('');
+  const [oilBad, setOilBad] = useState(false);
   const used = perUnit.filter((x) => x.times);
   const threadText = (used.length ? used : [{ u: unit, ...today.thread }])
     .map((x) => tr(`${x.u}${x.times === 1 ? 'Once' : 'Times'}`, { [x.u]: num(x.amount), n: num(x.times) })).join(' + ');
@@ -194,7 +198,8 @@ function Maintenance({ ctx, needleOpen, dispatch, shift }) {
   async function log(kind, value, reset) {
     const n = Number(value);
     if (!value || !(n > 0)) return;
-    const saved = await dispatch({ type: 'LOG_MAINT', kind, amount: n, ...(kind === 'thread' ? { unit } : {}) });
+    if (kind === 'oil' && validateAmount('oil', value, 'ml')) { setOilBad(true); return; }
+    const saved = await dispatch({ type: 'LOG_MAINT', kind, amount: n, ...(kind === 'thread' ? { unit } : kind === 'oil' ? { unit: 'ml' } : {}) });
     if (saved === false) return; // not saved: keep what was typed
     reset('');
     setFlash(kind);
@@ -229,11 +234,13 @@ function Maintenance({ ctx, needleOpen, dispatch, shift }) {
         </div>
       </div>
       <div className="tm-maint-row">
-        <label className="tm-maint-label" htmlFor="oil"><Droplet size={18} aria-hidden="true" /> <span>{tr('oilChange')}<Today text={tr(today.oil.amount === 1 ? 'oneTopup' : 'nTopups', { n: num(today.oil.amount) })} /></span></label>
+        <label className="tm-maint-label" htmlFor="oil"><Droplet size={18} aria-hidden="true" /> <span>{tr('oilChange')}<Today text={tr(today.oil.times === 1 ? 'mlOnce' : 'mlTimes', { ml: num(today.oil.amount), n: num(today.oil.times) })} /></span></label>
         <div className="tm-inline">
-          <input id="oil" inputMode="numeric" value={oil} onChange={(e) => setOil(e.target.value.replace(/\D/g, ''))} placeholder={tr('count')} />
-          <button className="tm-small-btn" onClick={() => log('oil', oil, setOil)}>{flash === 'oil' ? tr('logged') : tr('log')}</button>
+          <input id="oil" inputMode="numeric" value={oil} aria-invalid={oilBad} onChange={(e) => { setTypedOil(e.target.value.replace(/\D/g, '')); setOilBad(false); }} placeholder={tr('ml')} />
+          <span className="tm-ml">{tr('ml')}</span>
+          <button className="tm-small-btn" onClick={() => log('oil', oil, () => setTypedOil(null))}>{flash === 'oil' ? tr('logged') : tr('log')}</button>
         </div>
+        {oilBad && <p className="tp-error" role="alert">{tr('tooMuchOil')}</p>}
       </div>
     </div>
   );

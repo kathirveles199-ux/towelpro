@@ -184,7 +184,7 @@ export function reducer(state, action) {
             const a = approvals[l.id];
             if (!a || l.approved != null) return l;
             changed = true;
-            return { ...l, approved: a.approved, returned: a.returned };
+            return { ...l, approved: a.approved, returned: a.returned, approvedBy: a.by };
           }),
         }));
         if (changed) s = withShift(s, { slots });

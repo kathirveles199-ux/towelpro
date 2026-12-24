@@ -16,6 +16,7 @@ export async function loadSetup(db) {
   const machines = await all('select * from machines order by col, position, id');
   const live = machines.filter((m) => !m.retired_at);
   const { rows: [saved] } = await db.query("select value from factory_settings where key = 'columns'");
+  const { rows: [oil] } = await db.query("select value from factory_settings where key = 'oilTopupMl'");
   const { rows: [unlock] } = await db.query("select value from factory_settings where key = 'unlockEntries'");
   const count = Math.max(saved?.value ?? 3, 1, ...live.map((m) => m.col + 1));
   const shifts = await all('select id, name, removed_at from shifts order by created_at, id');
@@ -42,6 +43,7 @@ export async function loadSetup(db) {
     settings: {
       columns: Array.from({ length: count }, (_, c) => live.filter((m) => m.col === c).map((m) => m.id)),
       unlockEntries: unlock?.value === true,
+      oilTopupMl: oil?.value ?? null,
       retired: machines.filter((m) => m.retired_at).map((m) => m.id),
       shiftList: shifts.filter((s) => s.id !== 'D').map((s) => ({ id: s.id, name: s.name, startHour: 9, endHour: 18 })),
       shiftNames: Object.fromEntries(shifts.filter((s) => s.id === 'D').map((s) => ['D', s.name])),
@@ -127,6 +129,12 @@ async function writeUnlock(db, before, after, by, at) {
     on conflict (key) do update set value = $1, updated_at = $2, updated_by = $3`, [JSON.stringify(!!after.settings.unlockEntries), at, by]);
 }
 
+async function writeOilTopup(db, before, after, by, at) {
+  if (before.settings.oilTopupMl === after.settings.oilTopupMl) return;
+  await db.query(`insert into factory_settings (key, value, updated_at, updated_by) values ('oilTopupMl', $1, $2, $3)
+    on conflict (key) do update set value = $1, updated_at = $2, updated_by = $3`, [JSON.stringify(after.settings.oilTopupMl), at, by]);
+}
+
 async function writeShifts(db, before, after, by, at) {
   const B = before.settings, A = after.settings;
   for (const s of (A.shiftList ?? []).filter((x) => !(B.shiftList ?? []).some((y) => y.id === x.id))) {
@@ -203,6 +211,7 @@ export async function changeSetup(db, session, { action, args }, now) {
   }
   await writeMachines(db, before, after, by, at);
   await writeUnlock(db, before, after, by, at);
+  await writeOilTopup(db, before, after, by, at);
   await writeShifts(db, before, after, by, at);
   await writePeople(db, before, after, by, at);
   await writeLists(db, before, after, by, at);

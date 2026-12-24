@@ -35,7 +35,7 @@ New **Attendance** tab (mark everyone, compared with Start), **Count and mark re
 | **Material cost** = thread (kg), needles and oil used on that machine × the price paid for that stock in Inventory (latest purchase on or before the day). The supervisor sees the total only; the thread/needle split is for the admin | S-08, A-06 |
 | **Service cost** = parts fitted + mechanic's labour. Marking a repair fixed asks for the parts (from stock) and the labour charge; routine parts are recorded from the machine pop-up | S-08, BR-05 |
 | Tap a machine: quantities used, history of consumables and repairs (downtime, cost, note) | S-08 |
-| **Add consumable**: thread (kg, up to 2 decimals, max 5 kg at once), needles or oil (whole numbers, max 20 at once) | S-09 |
+| **Add consumable**: thread (kg, up to 2 decimals, max 5 kg at once), needles (whole numbers, max 20 at once) or oil (ml, max 1,000 at once) | S-09 |
 | **Edit** any entry, including a tailor's. The correction shows who changed it, when, and the original figure | S-09, BR-12, BR-13 |
 | A machine under repair shows **Change machine** and **Mark fixed** in its pop-up | S-10 |
 
@@ -147,3 +147,5 @@ The brand (logo, colours, fonts) is described in `docs/brand.md`.
 - "To approve" counts can be large in the demo because sample tailors leave the last two hours uncounted.
 
 **Menu (23 Dec 2026):** the sections are in a side menu, as in admin mode, instead of tabs at the bottom. Where this document says "tab", read "menu section".
+
+**Who approved (24 Dec 2026):** each approved hour shows the approver's name and designation, to the tailor, supervisor and admin. Without a designation in Settings → People, their role is shown. It is the person's present designation, not the one on the day.

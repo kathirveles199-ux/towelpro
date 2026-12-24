@@ -150,7 +150,7 @@ export async function buildApp({ pool, cfg, clock = () => Date.now(), logger = f
     }));
   for (const a of ['start', 'overtime', 'pause', 'resume', 'end', 'close']) dayAction(`/api/my/day/${a}`, a);
   dayAction('/api/my/alerts', 'alert', object({ kind: { type: 'string', enum: ['repair', 'needle'] } }));
-  dayAction('/api/my/maint', 'maint', object({ kind: { type: 'string', enum: ['thread', 'bobbin', 'oil'] }, amount: { type: 'number' }, unit: { type: 'string', enum: ['kg', 'm'] } }, ['kind', 'amount']));
+  dayAction('/api/my/maint', 'maint', object({ kind: { type: 'string', enum: ['thread', 'bobbin', 'oil'] }, amount: { type: 'number' }, unit: { type: 'string', enum: ['kg', 'm', 'ml'] } }, ['kind', 'amount']));
   dayAction('/api/my/slots/:slotId/entry', 'entry', object({
     lines: { type: 'array', maxItems: 20, items: object({ billNo: text(20), itemId: text(30), stitch: text(3), colour: text(60), qty: { type: 'integer', minimum: 0, maximum: 2000 } }) },
   }));
