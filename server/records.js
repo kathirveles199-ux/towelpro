@@ -21,16 +21,18 @@ async function tailorDays(db, from, now, tailorId = null) {
   const days = `select id from tailor_shifts where ${mine}`;
   const slots = await all(`select * from hour_slots where tailor_shift_id in (${days}) order by starts_at, id`);
   const pauses = await all(`select * from work_pauses where tailor_shift_id in (${days}) order by since`);
+  const slotsOf = Map.groupBy(slots, (s) => s.tailor_shift_id), pausesOf = Map.groupBy(pauses, (p) => p.tailor_shift_id);
   const out = {};
   for (const r of rows) {
-    const open = pauses.find((p) => p.tailor_shift_id === r.id && !p.until);
+    const mine = pausesOf.get(r.id) ?? [];
+    const open = mine.find((p) => !p.until);
     // Hours follow the clock even when the phone has not checked in since (nothing is saved here).
     const { shift } = advance({ shift: {
       startedAt: ms(r.started_at), endedAt: ms(r.ended_at), ending: r.ending, afterHours: r.after_hours,
       schedule: { startHour: r.start_hour, endHour: r.end_hour },
       pause: open ? { since: ms(open.since) } : null,
-      pauses: pauses.filter((p) => p.tailor_shift_id === r.id && p.until).map((p) => ({ since: ms(p.since), until: ms(p.until) })),
-      slots: slots.filter((s) => s.tailor_shift_id === r.id).map((s) => ({
+      pauses: mine.filter((p) => p.until).map((p) => ({ since: ms(p.since), until: ms(p.until) })),
+      slots: (slotsOf.get(r.id) ?? []).map((s) => ({
         id: s.id, startsAt: ms(s.starts_at), endsAt: ms(s.ends_at), closedAt: ms(s.closed_at), status: s.status, overtime: s.overtime,
       })),
     } }, now);

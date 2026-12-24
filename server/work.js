@@ -7,7 +7,7 @@ import { addStockIn, addIssue, stockItems, partStock, stockShortfall, partKey } 
 import { addPartChanges, validatePartLine, partsList } from '../src/shared/parts.js';
 import { setServerWork } from '../src/shared/serverDays.js';
 import { allMachines } from '../src/shared/settings.js';
-import { machineAt, todaysMoves } from '../src/shared/machines.js';
+import { machineAt } from '../src/shared/machines.js';
 import { dateKey } from '../src/shared/attendance.js';
 import { loadSetup } from './setup.js';
 import { loadStore, addEarlier } from './orders.js';
@@ -31,7 +31,8 @@ export async function loadWork(db) {
   const all = async (sql, args) => (await db.query(sql, args)).rows;
   const moves = await allMoves(db);
   const home = new Map((await all('select id, home_machine from people')).map((p) => [p.id, p.home_machine]));
-  const machineOf = (tailorId, at) => machineAt(tailorId, home.get(tailorId), todaysMoves(moves, at), at);
+  const byDay = Map.groupBy(moves, (m) => dateKey(m.at)); // only that day's moves matter
+  const machineOf = (tailorId, at) => machineAt(tailorId, home.get(tailorId), byDay.get(dateKey(at)) ?? [], at);
 
   const material = (await all(`select m.*, d.tailor_id from maint_logs m join hour_slots s on s.id = m.slot_id
       join tailor_shifts d on d.id = s.tailor_shift_id order by m.at, m.id`)).map((m) => ({
@@ -100,10 +101,11 @@ export async function floorDays(db, now) {
   const slots = await all(`select * from hour_slots where tailor_shift_id in (${range}) order by starts_at, id`);
   const lines = await all(`select l.*, ${APPROVER} from piece_lines l join hour_slots s on s.id = l.slot_id left join people ap on ap.id = l.approved_by where s.tailor_shift_id in (${range}) order by l.slot_id, l.line_no`);
   const alerts = await all(`select * from machine_alerts where tailor_shift_id in (${range}) order by at`);
-  const group = (rows, key) => rows.reduce((m, r) => m.set(r[key], [...(m.get(r[key]) ?? []), r]), new Map());
+  const group = (rows, key) => Map.groupBy(rows, (r) => r[key]);
   const slotsOf = group(slots, 'tailor_shift_id'), linesOf = group(lines, 'slot_id'), alertsOf = group(alerts, 'tailor_shift_id');
   const tailors = (await db.query("select id, name, home_machine, active from people where role = 'tailor' order by id")).rows;
   const moves = await allMoves(db);
+  const movesOf = Map.groupBy(moves, (m) => dateKey(m.at));
   const byDate = group(shifts, 'work_date');
   const out = {};
   for (const [date, list] of byDate) {
@@ -112,7 +114,7 @@ export async function floorDays(db, now) {
       const mine = mineOf.get(t.id) ?? [];
       const at = mine.at(-1)?.shift_end.getTime() ?? new Date(`${date}T12:00`).getTime();
       const base = {
-        id: t.id, name: t.name, live: true, homeMachine: t.home_machine, machine: machineAt(t.id, t.home_machine, todaysMoves(moves, at), at), pause: null,
+        id: t.id, name: t.name, live: true, homeMachine: t.home_machine, machine: machineAt(t.id, t.home_machine, movesOf.get(dateKey(at)) ?? [], at), pause: null,
         present: mine.length > 0, startedAt: ms(mine[0]?.started_at), status: mine.length ? 'ended' : 'notStarted',
       };
       const daySlots = mine.flatMap((d) => slotsOf.get(d.id) ?? []).map((s) => ({
