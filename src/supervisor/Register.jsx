@@ -60,7 +60,7 @@ export function Register({ ctx, rows, dayStart, actions, selfId = null, onTimes 
 }
 
 // One day: the register and the times, as two views of the same people.
-export function AttendanceViews({ ctx, rows, dayStart, now, actions, selfId = null }) {
+export function AttendanceViews({ ctx, rows, dayStart, now, actions, selfId = null, signIns = null }) {
   const { tr } = ctx;
   const [view, setView] = useState('register');
   const c = roleCounts(rows);
@@ -78,7 +78,7 @@ export function AttendanceViews({ ctx, rows, dayStart, now, actions, selfId = nu
       </div>
       {view === 'register'
         ? <Register ctx={ctx} rows={list} dayStart={dayStart} actions={actions} selfId={selfId} onTimes={() => setView('times')} />
-        : <AttendanceDay ctx={ctx} rows={rows} dayStart={dayStart} now={now} actions={actions} selfId={selfId} />}
+        : <AttendanceDay ctx={ctx} rows={rows} dayStart={dayStart} now={now} actions={actions} selfId={selfId} signIns={signIns} />}
     </>
   );
 }

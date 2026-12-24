@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, USES_SERVER } from './api.js';
 import { goToSignIn } from './session.js';
 import { setLiveStore } from './settings.js';
-import { setServerDays, setServerPieces, setServerWork, serverWork } from './serverDays.js';
+import { setServerDays, setServerPieces, setServerWork, setServerSignIns, serverWork } from './serverDays.js';
 import { readJSON } from './bus.js';
 import { ADMIN_KEY } from './adminData.js';
 
@@ -35,7 +35,7 @@ export async function refreshOrders({ settings = false } = {}) {
   // Attendance and expenses: supervisor and admin screens, about once a minute and after each save.
   if (screen !== 'tailor' && (settings || !records || polls % 6 === 1)) {
     const x = await api('GET', '/api/records');
-    if (x.ok) { records = x.data; setServerDays(records.tailorDays); setServerPieces(records.pieces); }
+    if (x.ok) { records = x.data; setServerDays(records.tailorDays); setServerPieces(records.pieces); setServerSignIns(records.signIns); }
     const w = await api('GET', '/api/work');
     if (w.ok) {
       work = w.data; setServerWork(work);
