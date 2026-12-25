@@ -14,7 +14,7 @@ import { USES_SERVER, serverSignOut } from '../shared/api.js';
 import { attendanceDay } from '../shared/attendance.js';
 import AttendanceTab from './Register.jsx';
 import { useAdminData } from '../shared/adminData.js';
-import { useServerData, onSignedOut, send } from '../shared/serverData.js';
+import { useServerData, onSignedOut, refreshOrders, send } from '../shared/serverData.js';
 import { useServerFloor } from '../shared/serverFloor.js';
 import EarlierPending from './EarlierPending.jsx';
 import { stockPrices, partStock } from '../shared/stock.js';
@@ -79,6 +79,8 @@ export default function App() {
   useEffect(() => { writeJSON(SUPERVISOR_KEY, sv); }, [sv]);
   onSignedOut('supervisor', () => writeJSON(SUPERVISOR_KEY, { ...readJSON(SUPERVISOR_KEY, {}), supervisorId: null }));
   useEffect(() => { document.documentElement.lang = sv.lang; }, [sv.lang]);
+  // Factory build: opening a tab reads stock, costs and attendance again at once, not at the next minute.
+  useEffect(() => { if (USES_SERVER && sv.supervisorId) refreshOrders({ settings: true }); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => subscribe(TAILOR_KEY, setTailorState), []);
   // The owner (admin mode) can approve, fix and record too: take in floor changes made in another tab,
   // keeping this supervisor's own sign-in and language.

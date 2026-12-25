@@ -69,7 +69,7 @@ export async function loadDay(db, tailorId, closedOn = null) {
         id: l.id, billNo: l.bill_no, itemId: l.item_id, stitch: l.stitch, colour: l.colour, qty: l.qty,
         ratePaise: l.rate_paise, approved: l.approved, returned: l.returned, approvedBy: l.approver,
       })),
-      maint: maint.filter((m) => m.slot_id === s.id).map((m) => ({ id: m.id, kind: m.kind, amount: Number(m.amount), ...(m.unit ? { unit: m.unit } : {}), at: ms(m.at) })),
+      maint: maint.filter((m) => m.slot_id === s.id).map((m) => ({ id: m.id, kind: m.kind, amount: Number(m.amount), ...(m.unit ? { unit: m.unit } : {}), ...(m.machine_id ? { machine: m.machine_id } : {}), at: ms(m.at) })),
     })),
   };
   return { rowId: r.id, state: { tailorId, shift, alerts: alerts.map((a) => ({ id: a.id, kind: a.kind, at: ms(a.at), status: a.status, slotId: a.slot_id, closedAt: ms(a.closed_at), leftMachine: a.left_machine })) } };
@@ -101,8 +101,8 @@ export async function saveDay(db, tailorId, rowId, state, machine) {
         [l.id, sl.id, n + 1, l.billNo, l.itemId, l.stitch, l.colour, l.qty, l.ratePaise]);
     }
     for (const m of sl.maint) {
-      await db.query('insert into maint_logs (id, slot_id, kind, amount, unit, at) values ($1,$2,$3,$4,$5,$6) on conflict (id) do nothing',
-        [m.id, sl.id, m.kind, m.amount, m.unit ?? null, at(m.at)]);
+      await db.query('insert into maint_logs (id, slot_id, kind, amount, unit, at, machine_id) values ($1,$2,$3,$4,$5,$6,$7) on conflict (id) do nothing',
+        [m.id, sl.id, m.kind, m.amount, m.unit ?? null, at(m.at), machine ?? null]);
     }
   }
   for (const p of [...s.pauses, ...(s.pause ? [s.pause] : [])]) {

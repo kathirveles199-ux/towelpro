@@ -90,6 +90,15 @@ describe.skipIf(!ADMIN_URL)('stock, parts, delivery and history', () => {
     expect(days.find((t) => t.id === 'T12')).toMatchObject({ present: false });
     expect((await read(sup)).material).toMatchObject([{ id: 'wm1', machine: 'M07', kind: 'needle' }]);
 
+    // An entry stays on the machine it was made on, whoever has that machine later (25 Dec 2026).
+    await pool.query("update maint_logs set machine_id = 'M07' where id = 'wm1'");
+    await pool.query("update people set home_machine = null where id = 'T07'");
+    expect((await read(sup)).material).toMatchObject([{ id: 'wm1', machine: 'M07' }]);
+    // An older entry without a machine is still sent, so it still leaves the stock.
+    await pool.query("update maint_logs set machine_id = null where id = 'wm1'");
+    expect((await read(sup)).material).toMatchObject([{ id: 'wm1', machine: null }]);
+    await pool.query("update people set home_machine = 'M07' where id = 'T07'");
+
     const bill = '9001';
     expect((await work(sup, 'recordCounting', { billNo: bill, form: { counts: { '9001-1': '980' }, ready: { '9001-1': '50' }, checkedBy: 'Sample checker' } })).statusCode).toBe(200);
     expect((await work(sup, 'recordDamage', { billNo: bill, form: { itemId: '9001-1', pieces: '5', reason: 'cloth', checkedBy: 'Sample checker' } })).statusCode).toBe(200);

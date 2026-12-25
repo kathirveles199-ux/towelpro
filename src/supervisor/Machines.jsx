@@ -50,7 +50,7 @@ export default function Machines({ ctx, floor, now, overlay, alerts, actions, pr
           {rows.map((r) => (
             <button key={r.machine} className={`sv-mrow is-${r.status}`} role="row" onClick={() => setOpenM(r.machine)}>
               <span role="cell" className="sv-mcell-m"><b>{r.machine}</b><i className={`sv-status is-${r.status}`}>{r.status === 'repair' && <Wrench size={13} aria-hidden="true" />} {tr(`status_${r.status}`)}</i></span>
-              <span role="cell" className="sv-mcell-who">{r.tailorName}</span>
+              <span role="cell" className="sv-mcell-who">{r.tailorName || tr('noTailor')}</span>
               <span role="cell" data-l={tr('materialCost')}>{money(r.materialPaise)}</span>
               <span role="cell" data-l={tr('serviceCost')}>{money(r.servicePaise)}{r.repairs.length > 0 && <small className="sv-rep" aria-label={`${tr('repairs')}: ${r.repairs.length}`}> · <Wrench size={12} aria-hidden="true" /> {r.repairs.length}</small>}</span>
             </button>
@@ -107,7 +107,7 @@ export function MachineSheet({ ctx, row, period, alerts, actions, onClose, extra
   const day = (t) => new Date(t).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' });
 
   return (
-    <Sheet title={`${row.machine} · ${row.tailorName}`} sub={`${tr(`status_${row.status}`)} · ${periodText(tr, lang, period)}`} onClose={onClose} closeLabel={tr('close')}>
+    <Sheet title={`${row.machine} · ${row.tailorName || tr('noTailor')}`} sub={`${tr(`status_${row.status}`)} · ${periodText(tr, lang, period)}`} onClose={onClose} closeLabel={tr('close')}>
       {openRepair && (
         <div className="sv-sheet-actions sv-top-actions">
           <button className="tp-outline" onClick={() => actions.pickMachine(openRepair.tailorId)}><ArrowLeftRight size={16} aria-hidden="true" /> {tr('changeMachine')}</button>

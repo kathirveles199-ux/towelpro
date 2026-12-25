@@ -45,7 +45,7 @@ import { attendanceDay } from '../shared/attendance.js';
 // SAMPLE ACCOUNT ONLY. In production the server checks the PIN.
 import { ADMIN_SESSION_KEY as SESSION_KEY, goToSignIn } from '../shared/session.js';
 import { USES_SERVER, serverSignOut } from '../shared/api.js';
-import { useServerData, onSignedOut, send } from '../shared/serverData.js';
+import { useServerData, onSignedOut, refreshOrders, send } from '../shared/serverData.js';
 import { useServerFloor } from '../shared/serverFloor.js';
 import EarlierPending from '../supervisor/EarlierPending.jsx';
 import { jobActions } from './jobActions.js';
@@ -109,6 +109,8 @@ export default function App() {
   useEffect(() => { writeJSON(SESSION_KEY, session); }, [session]);
   onSignedOut('admin', () => writeJSON(SESSION_KEY, { ...readJSON(SESSION_KEY, {}), adminId: null }));
   useEffect(() => { document.documentElement.lang = session.lang; }, [session.lang]);
+  // Factory build: opening a tab reads stock, costs and attendance again at once, not at the next minute.
+  useEffect(() => { if (USES_SERVER && session.adminId) refreshOrders({ settings: true }); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => subscribe(TAILOR_KEY, setTailorState), []);
   useEffect(() => subscribe(PIN_REQUESTS_KEY, () => setPinTick((n) => n + 1)), []);
   useEffect(() => subscribe(SUPERVISOR_KEY, (v) => setSv(v ?? {})), []);

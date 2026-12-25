@@ -69,7 +69,7 @@ touch work already entered.
 | `hour_slots` | One clock hour of that shift: running, waiting for entry, or entered |
 | `piece_lines` | Pieces of one item, stitch and colour, with rate, approved and returned |
 | `work_pauses` | A break or a repair wait |
-| `maint_logs` | A tailor's thread, bobbin, oil or needle entry |
+| `maint_logs` | A tailor's thread, bobbin, oil or needle entry, with the machine it was made on |
 | `machine_alerts` | A repair or needle alert; who closed it and the service cost |
 | `machine_moves` | A machine swap between two tailors |
 
