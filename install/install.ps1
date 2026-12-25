@@ -105,6 +105,7 @@ Register-ScheduledTask -TaskName 'TowelPro Backup' -Action $backup -Trigger (New
 if (-not (Get-NetFirewallRule -DisplayName 'TowelPro HTTPS' -ErrorAction SilentlyContinue)) {
   New-NetFirewallRule -DisplayName 'TowelPro HTTPS' -Direction Inbound -Protocol TCP -LocalPort 80, 443 -RemoteAddress LocalSubnet -Action Allow | Out-Null
 }
+& "$PSScriptRoot\backup-icon.ps1"
 powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
 
