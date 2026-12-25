@@ -1,13 +1,13 @@
 # First install on the factory PC. Run once, as Administrator:
 #   powershell -ExecutionPolicy Bypass -File C:\TowelPro\app\install\install.ps1
-# Before running: Node.js 22, PostgreSQL and C:\TowelPro\caddy\caddy.exe (see docs/install.md).
+# Before running: Node.js 26 LTS, PostgreSQL and C:\TowelPro\caddy\caddy.exe (see docs/install.md).
 . "$PSScriptRoot\common.ps1"
 Require-Admin
 
 if ((Split-Path $PSScriptRoot -Parent) -ne $App) { throw "The app must be in $App. See docs/install.md." }
 if (Test-Path $Config) { throw "Already installed: $Config exists. Use update.ps1 for a new version." }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js is not installed.' }
-if ((node -v) -notmatch '^v22\.') { throw "Node.js 22 is needed; this PC has $(node -v)." }
+if ((node -v) -notmatch '^v(22|24|26)\.') { throw "Node.js 26 LTS is needed (22 and 24 also work); this PC has $(node -v)." }
 if (-not (Test-Path "$Root\caddy\caddy.exe")) { throw "Put caddy.exe in $Root\caddy first." }
 $pg = Find-PgBin
 

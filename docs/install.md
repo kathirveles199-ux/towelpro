@@ -12,7 +12,7 @@ Everything runs on one office PC. Phones reach it over the factory Wi-Fi. No clo
 - A password manager belonging to the client.
 
 ## Install
-1. Install **Node.js 22**, **PostgreSQL** (note the `postgres` password you choose) and **Git**.
+1. Install **Node.js 26 LTS** (22 and 24 also work; not 27), **PostgreSQL** (note the `postgres` password you choose) and **Git**.
 2. Download the Windows `caddy.exe` from caddyserver.com and put it in `C:\TowelPro\caddy\`.
 3. In PowerShell (Run as administrator): `git clone https://github.com/kathirveles199-ux/towelpro C:\TowelPro\app`
    (If the repository is made private, Git will ask for a GitHub sign-in that may read it.)
