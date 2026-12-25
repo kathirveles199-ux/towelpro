@@ -32,7 +32,7 @@ After updating the code on a PC that already has the database, run `npm run serv
 
 ## Run it on your laptop (development, sample data only)
 
-You need PostgreSQL (already installed) and Node.js 22.
+You need PostgreSQL (already installed) and Node.js 26 LTS (22 and 24 also work).
 
 1. Create an empty database for development, for example `towelpro_dev`, in pgAdmin or `psql`.
 2. Copy `server/.env.example` to `server/.env`, and set `DATABASE_URL` with your local PostgreSQL user and password. `server/.env` is git-ignored: never commit it, and keep the password in your password manager.
