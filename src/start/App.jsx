@@ -150,7 +150,7 @@ export default function App() {
         {error && <p className="tp-error" role="alert">{error}{note && <><br />{note}</>}</p>}
         <button className="tp-primary tp-wide" type="submit" disabled={busy} aria-busy={busy}>{tr('signIn')}</button>
         <button type="button" className="tp-link" onClick={() => { setForgot(true); setError(''); setNote(''); }}>{tr('forgot')}</button>
-        <p className="tp-hint">{tr('demoHint')}</p>
+        {!USES_SERVER && <p className="tp-hint">{tr('demoHint')}</p>}
       </form>
       )}
       <button className="tp-link" onClick={() => setLang(lang === 'en' ? 'ta' : 'en')}>

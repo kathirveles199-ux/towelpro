@@ -36,7 +36,7 @@ export async function loadWork(db) {
 
   const material = (await all(`select m.*, d.tailor_id from maint_logs m join hour_slots s on s.id = m.slot_id
       join tailor_shifts d on d.id = s.tailor_shift_id order by m.at, m.id`)).map((m) => ({
-    id: m.id, machine: machineOf(m.tailor_id, m.at.getTime()), kind: m.kind, amount: Number(m.amount), ...opt('unit', m.unit), at: m.at.getTime(), by: m.tailor_id, source: 'tailor',
+    id: m.id, machine: m.machine_id ?? machineOf(m.tailor_id, m.at.getTime()) ?? null, kind: m.kind, amount: Number(m.amount), ...opt('unit', m.unit), at: m.at.getTime(), by: m.tailor_id, source: 'tailor',
   }));
   const repairs = (await all("select * from machine_alerts where kind = 'repair' order by at")).map((a) => ({
     id: a.id, machine: a.machine_id, at: a.at.getTime(), fixedAt: ms(a.closed_at), costPaise: a.service_paise ?? 0, note: a.note ?? '', status: a.status,

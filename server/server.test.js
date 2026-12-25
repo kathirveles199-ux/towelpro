@@ -73,7 +73,7 @@ describe.skipIf(!ADMIN_URL)('server with a test database', () => {
     expect(await migrate(pool)).toEqual([]);
     const { rows } = await pool.query('select s.name, t.start_hour, t.end_hour from shifts s join shift_timings t on t.shift_id = s.id');
     expect(rows).toEqual([{ name: 'Day', start_hour: 9, end_hour: 18 }]);
-    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '010_oil_ml.sql' });
+    expect((await call('GET', '/api/health')).json()).toMatchObject({ ok: true, tables: '011_log_machine.sql' });
   });
 
   it('refuses data that breaks the rules', async () => {

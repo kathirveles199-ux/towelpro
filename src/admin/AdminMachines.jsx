@@ -53,7 +53,7 @@ export default function AdminMachines({ ctx, floor, now, overlay, alerts, action
                       <i className={`sv-status is-${r.status}`}>{r.status === 'repair' && <Wrench size={12} aria-hidden="true" />} {tr(`status_${r.status}`)}</i>
                     </button>
                   </th>
-                  <td>{r.tailorName}</td>
+                  <td>{r.tailorName || tr('noTailor')}</td>
                   {cols.map(([k, f]) => <td key={k} className={`num${k === 'costPerMachine' ? ' strong' : ''}`}>{money(f(r))}</td>)}
                 </tr>
               ))}

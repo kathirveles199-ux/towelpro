@@ -11,7 +11,7 @@ import { USES_SERVER } from './api.js';
 import { atHour, HOUR_MS } from '../tailor/rules.js';
 import { allMachines } from './settings.js';
 import { partsList, partsSince } from './parts.js';
-import { consumableLogs, validateAmount } from '../supervisor/stage2.js';
+import { consumableLogs, usedMachines, validateAmount } from '../supervisor/stage2.js';
 
 const DAY_MS = 24 * HOUR_MS;
 // Owner's changes, 22 Dec 2026: two threads. Bobbin thread is counted in kg. Needle thread is measured in kg or
@@ -157,7 +157,7 @@ export const issuedIn = (overlay, { from, to }) => (overlay?.stockOuts ?? []).fi
 
 // Everything that went out of the store, per item, since `since` (each item's own opening date).
 function usage(store, overlay, floor, now) {
-  const machines = allMachines(store);
+  const machines = [...new Set([...allMachines(store), ...usedMachines(overlay, floor)])];
   const out = [];
   for (const m of machines) {
     for (const l of consumableLogs(m, now, USES_SERVER ? 'all' : 'd30', overlay, floor)) out.push({ item: l.kind === 'thread' && l.unit === 'm' ? 'thread_m' : l.kind, unit: l.unit, qty: l.amount, at: l.at, machine: m, by: l.by, ref: l.id });

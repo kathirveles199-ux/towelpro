@@ -102,6 +102,16 @@ export function validateAmount(kind, value, unit = 'kg') {
 
 // Every consumable log for one machine in the period: sample tailors' logs, the live tailor's logs,
 // the supervisor's own entries, with the supervisor's corrections applied (each correction keeps who/when/was).
+// Every machine with something recorded on it, also one that is retired or has no tailor now. null holds
+// entries whose machine is not known: they still left the store.
+export function usedMachines(overlay = emptyOverlay(), floor = []) {
+  const all = [
+    ...(USES_SERVER ? [...serverWork.material, ...serverWork.repairs] : []), ...(overlay.consumableAdds ?? []), ...(overlay.partChanges ?? []), ...(overlay.stockOuts ?? []).filter((o) => o.machine),
+  ].map((x) => x.machine ?? null);
+  for (const t of floor.filter((x) => x.live)) if (t.slots.some((s) => s.maint?.length)) all.push(t.homeMachine ?? t.machine ?? null, t.machine ?? null, ...t.slots.flatMap((s) => (s.maint ?? []).map((m) => m.machine).filter(Boolean)));
+  return [...new Set(all)];
+}
+
 export function consumableLogs(machine, now, period, overlay = emptyOverlay(), floor = []) {
   // 'all' = since the first entry, for stock in the factory build.
   const { from, to, days } = period === 'all' ? { from: 0, to: Infinity, days: [] } : periodRange(now, period);
@@ -117,7 +127,7 @@ export function consumableLogs(machine, now, period, overlay = emptyOverlay(), f
   // The live tailor's own logs (tailor mode), on whatever machine they were on at the time.
   for (const t of floor.filter((x) => x.live)) {
     for (const s of t.slots) for (const m of s.maint ?? []) {
-      if (m.at >= from && m.at <= to && machineAt(t.id, t.homeMachine ?? t.machine, todaysMoves(overlay.moves, now), m.at) === machine) {
+      if (m.at >= from && m.at <= to && (m.machine ?? machineAt(t.id, t.homeMachine ?? t.machine, todaysMoves(overlay.moves, now), m.at) ?? null) === machine) {
         logs.push({ id: m.id, machine, kind: m.kind, amount: m.amount, ...(m.unit ? { unit: m.unit } : {}), at: m.at, by: t.id, source: 'tailor' });
       }
     }
@@ -182,8 +192,11 @@ export function repairsFor(machine, now, period, floor, overlay = emptyOverlay()
 // service cost; the split into thread and needle cost is for the admin only.
 export function machineTable(floor, now, period, overlay = emptyOverlay(), prices = SAMPLE_PRICES) {
   const issues = issuedIn(overlay, periodRange(now, period));
-  return floor.filter((t) => t.machine) // a tailor may not have a machine yet
-    .sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
+  const withTailor = floor.filter((t) => t.machine); // a tailor may not have a machine yet
+  // A machine without a tailor now still has its costs (factory build; the demo has a tailor on each).
+  const has = new Set(withTailor.map((t) => t.machine));
+  const others = USES_SERVER ? usedMachines(overlay, floor).filter((m) => m && !has.has(m)).map((machine) => ({ machine, id: null, name: '', status: 'notStarted', none: true })) : [];
+  return [...withTailor, ...others].sort((a, b) => machineNo(a.machine) - machineNo(b.machine)).map((t) => {
     const logs = consumableLogs(t.machine, now, period, overlay, floor);
     const repairs = repairsFor(t.machine, now, period, floor, overlay);
     // Store items issued to this machine (oil bottles and the owner's own items), at the price when issued.
@@ -210,7 +223,7 @@ export function machineTable(floor, now, period, overlay = emptyOverlay(), price
       qty: LOG_KINDS.reduce((o, k) => ({ ...o, [k]: logs.filter((l) => l.kind === k && !['m', 'ml'].includes(l.unit)).reduce((a, l) => a + l.amount, 0) }),
         { threadM: logs.filter((l) => l.unit === 'm').reduce((a, l) => a + l.amount, 0), oilMl: logs.filter((l) => l.unit === 'ml').reduce((a, l) => a + l.amount, 0) }),
     };
-  });
+  }).filter((r) => r.tailorId || r.logs.length || r.repairs.length || r.issued.length || r.parts.length);
 }
 
 // ---------- Employee Development (S-11, S-12) ----------
