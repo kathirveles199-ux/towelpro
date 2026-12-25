@@ -57,7 +57,7 @@ What it means:
 ## Daily backup
 Runs at 10:45 pm (or at the next start if the PC was off) into `C:\TowelPro\backups`, kept 30 days.
 For a second copy, write the folder on the other drive (for example `E:\TowelProBackups`, which must exist) into `C:\TowelPro\config\backup-copy.txt`.
-**On demand:** double-click **TOWEL PRO Backup** on the desktop, answer **Yes** to Windows, and wait for the message. No PowerShell needed.
+**On demand:** double-click **TOWEL PRO Backup** on the desktop, answer **Yes** to Windows, plug in the pen drive when asked. It copies every backup to `TowelProBackups` on the drive, checks each copy, then offers to clear backup files older than the newest 7 from the PC. Factory records are never cleared. Keep the drive locked away: it holds names and pay, and is not encrypted. A USB hard disk is not listed as a pen drive; use `backup-copy.txt` for one that stays plugged in.
 Check `C:\TowelPro\logs\backup.log` once a week: each day should say OK.
 The backup on the same PC does not protect against the PC failing.
 
