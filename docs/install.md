@@ -57,6 +57,7 @@ What it means:
 ## Daily backup
 Runs at 10:45 pm (or at the next start if the PC was off) into `C:\TowelPro\backups`, kept 30 days.
 For a second copy, write the folder on the other drive (for example `E:\TowelProBackups`, which must exist) into `C:\TowelPro\config\backup-copy.txt`.
+**On demand:** double-click **TOWEL PRO Backup** on the desktop, answer **Yes** to Windows, and wait for the message. No PowerShell needed.
 Check `C:\TowelPro\logs\backup.log` once a week: each day should say OK.
 The backup on the same PC does not protect against the PC failing.
 

@@ -25,4 +25,5 @@ try {
   Pop-Location
   Start-ScheduledTask -TaskName 'TowelPro Server'
 }
+& "$App\install\backup-icon.ps1"
 Write-Host 'Updated. Refresh the screens (Ctrl+F5 on a PC).'
