@@ -51,12 +51,13 @@ try {
   $old = @($files | Select-Object -Skip $keep)
   if ($old.Count -gt 0) {
     if ((Ask "$done`n`nClear $($old.Count) older backup file(s) from this PC? They stay on the pen drive, and the newest $keep stay here.`nFactory records are not touched." 'YesNo' 'Question') -eq 'Yes') {
-      $old | Remove-Item
-      $done += "`n$($old.Count) older backup file(s) cleared from this PC."
+      $gone = 0
+      foreach ($f in $old) { try { Remove-Item $f.FullName; $gone++ } catch { } }
+      $done += "`n$gone of $($old.Count) older backup file(s) cleared from this PC."
     }
   }
   [void](Ask "$done`n`nUse 'Safely Remove Hardware' before unplugging. Keep the pen drive locked away: it holds names and pay." 'OK' 'Information')
 } catch {
-  [void](Ask "The copy to the pen drive did NOT work.`n`n$($_.Exception.Message)`n`n$onPc Nothing was cleared." 'OK' 'Error')
+  [void](Ask "The copy to the pen drive did NOT work.`n`n$($_.Exception.Message)`n`n$onPc" 'OK' 'Error')
   exit 1
 }
