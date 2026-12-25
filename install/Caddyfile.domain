@@ -1,0 +1,9 @@
+# The client's domain, added by domain.ps1. The certificate is proved through the domain's DNS settings on
+# Cloudflare, so nothing on this PC is opened to the internet. The token is in C:\TowelPro\config\caddy.env.
+https://__NAME__ {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+	reverse_proxy 127.0.0.1:3000
+}

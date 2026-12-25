@@ -22,12 +22,30 @@ Everything runs on one office PC. Phones reach it over the factory Wi-Fi. No clo
 6. Save the two database passwords it prints into the client's password manager.
 7. Open `https://<PC address>` on the PC, sign in as admin and print the recovery code (Settings).
 
-## Each phone (once)
+## Each phone (once) - not needed when the domain is used
 Connect to the factory Wi-Fi, then open `http://<PC address>/towelpro.crt` to download the certificate.
 - **Android:** Settings → search "CA certificate" → install the downloaded file. Menu names differ by phone.
 - **iPhone:** open the link in Safari, then Settings → Profile Downloaded → Install. After that: Settings → General → About → Certificate Trust Settings → switch it on.
 
 Then open `https://<PC address>` and add it to the home screen. Installing a certificate is a trust decision: tell staff it is only for this factory system.
+
+## Use the domain (so phones need no certificate)
+Do this after the install works on the PC's own address. The domain, the GoDaddy account and the Cloudflare account belong to the client.
+
+1. **Cloudflare:** create a free account with the client's email and add `towelpro.co.in` on the Free plan. It shows two nameservers.
+2. **GoDaddy:** My Products → the domain → DNS → Nameservers → Change → enter those two. If DNSSEC is on, turn it off first. The change can take from minutes to a day; Cloudflare emails when it is active.
+3. **Cloudflare → DNS → Add record:** type **A**, name `app`, address = the PC's Wi-Fi address (for example 192.168.1.10), proxy **off** ("DNS only", grey cloud).
+4. **Cloudflare → My Profile → API Tokens → Create Token → "Edit zone DNS"**, for the specific zone `towelpro.co.in` only. Copy it into the client's password manager. Never send it in chat or email.
+5. On the PC: `powershell -ExecutionPolicy Bypass -File C:\TowelPro\app\install\domain.ps1`
+   It asks for `app.towelpro.co.in` and the token.
+6. On a phone on the factory Wi-Fi, open `https://app.towelpro.co.in` and add it to the home screen.
+
+What it means:
+- The PC needs internet now and then, to renew the certificate (Caddy does it by itself, weeks before it ends). No factory data is sent.
+- The address `app.towelpro.co.in` and the PC's private address are publicly visible in DNS. The app is still reachable only on the factory Wi-Fi.
+- Testing on a laptop first: point `app` at the laptop's address, then change the record to the factory PC's address on install day.
+- **Phone says the site is not found, on Wi-Fi only:** the router is blocking a public name that points to a private address ("DNS rebind protection"). Allow `towelpro.co.in` in the router, or set its DNS server to 1.1.1.1. Until then use `https://<PC address>` with the certificate above on that phone.
+- **If Wi-Fi internet is down**, phones may not be able to look the name up. `https://<PC address>` still works on phones that have the certificate, so install it on at least the supervisor's phone.
 
 ## Check before trusting it
 - Sign in on a phone as tailor, supervisor and admin.
