@@ -169,7 +169,7 @@ export default function App() {
         {working && <button className="tp-ghost tp-icon ad-menu-btn" onClick={() => setMenuOpen(true)} aria-label={tr('openMenu')} aria-expanded={menuOpen} aria-controls="side-menu">
           <MenuIcon size={22} aria-hidden="true" />
         </button>}
-        <Brand className="sv-brand" />
+        <Brand onDark={false} className="sv-brand" />
         <div className="tp-who">
           <strong>{tr('supervisor')}</strong>
           <span>{active.length > 2 ? tr('nOrders', { n: active.length }) : active.length ? `${tr('bill')} ${active.map((j) => j.billNo).join(', ')}` : tr('noOrder')} · {formatTime(now)}</span>

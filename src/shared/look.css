@@ -1,0 +1,183 @@
+/* The finish shared by all screens (design only; layout lives in each screen's own file).
+   Every rule starts with :root so it wins over those files whatever order the build loads them in.
+   A light grey page, white cards with a title bar, a white header and menu. Strong colour is kept for what
+   needs someone: repair, a missing hour, the one main button. */
+
+:root { --card: 0 1px 2px rgba(20, 35, 59, .07), 0 1px 4px rgba(20, 35, 59, .06); --pad: 18px; --page: #F1F3F6; }
+html:root, :root body, html:has(.tm), body:has(.tm) { background: var(--page); }
+
+/* ---------- Cards ---------- */
+:root .tp-section, :root .tm-panel, :root .tp-summary { background: var(--paper); border: 0; border-radius: var(--r); box-shadow: var(--card); padding: 14px var(--pad) var(--pad); }
+:root .tp-section h2, :root .tm-h { font-size: 19px; font-weight: 600; }
+/* The title bar: the first heading of a card, with a rule across the full width. */
+:root .tp-section > h2:first-child, :root .tp-section > .ad-sec-head:first-child, :root .tp-section > .ad-cost-head:first-child, :root .tm-panel > .tm-h:first-child { margin: 0 calc(var(--pad) * -1) 14px; padding: 0 var(--pad) 12px; border-bottom: 1px solid var(--line); }
+:root .ad-title { font-weight: 600; font-size: 26px; }
+:root .sv-grid { gap: 16px; }
+:root .tm { --tm-bg: var(--page); --tm-border: var(--line); --tm-r: var(--r); --tm-shadow: var(--card); }
+:root .tm-main { padding: 12px 12px 8px; gap: 12px; }
+:root .sv-shiftbar { border: 0; box-shadow: var(--card); border-radius: var(--r); }
+
+/* ---------- White header ---------- */
+:root .tp-top, :root .tm-top { background: var(--paper); color: var(--ink); box-shadow: 0 1px 0 var(--line); }
+:root .tp-logo { color: var(--ink); }
+:root .sv-brand, :root .tm-brand { border-color: var(--line); }
+:root .tp-who strong, :root .tm-who strong { font-weight: 600; font-size: 20px; line-height: 1.2; }
+:root .tp-who span, :root .tm-who > span, :root .tm-now span, :root .tp-when { color: var(--muted); }
+:root .tm-who > span b, :root .tp-when b { color: var(--ink); font-weight: 600; }
+:root .tp-top .tp-ghost, :root .tm-top-btn, :root .ad-menu-btn { color: var(--ink); }
+:root .tm-top-btn:hover, :root .tp-top .tp-ghost:hover { background: var(--wash); }
+:root .sv-bell { background: var(--tp-blue-050); border-radius: 50%; width: 40px; min-height: 40px; }
+:root .tm-emp { background: var(--tp-blue-050); color: var(--tp-blue-700); font-size: 14px; border-radius: var(--r-s); }
+
+/* ---------- Menu ---------- */
+:root .ad-nav { background: var(--paper); }
+:root .ad-nav button { font-weight: 500; font-size: 17px; border-radius: var(--r-s); color: var(--ink); }
+:root .ad-nav button svg { color: var(--muted); stroke-width: 1.75; }
+:root .ad-nav button:hover { background: var(--wash); }
+:root .ad-nav button.on { background: #D5E2F2; color: var(--ink); font-weight: 600; }
+:root .ad-nav button.on svg { color: var(--ink); stroke-width: 2; }
+:root .ad-nav button.on::after { display: none; }
+@media (min-width: 1024px) {
+  :root .ad-body { background: linear-gradient(90deg, var(--paper) 0 235px, var(--line) 235px 236px, transparent 236px); }
+  :root .ad-nav { background: transparent; }
+  :root .ad-nav button { min-height: 42px; }
+}
+:root .tm-tabs { box-shadow: 0 -1px 0 var(--line); border: 0; }
+:root .tm-tabs button { font-size: 15px; }
+:root .tm-tabs button.on { color: var(--indigo); }
+:root .tm-tabs button.on::before { left: 0; right: 0; border-radius: 0; }
+
+/* ---------- Buttons ---------- */
+:root .tp-primary, :root .tp-outline, :root .tp-light, :root .tp-quiet, :root .tp-ghost { border-width: 1px; border-radius: var(--r); font-size: 17px; }
+:root .tp-outline, :root .tm-small-btn, :root .tm-act { border: 1px solid var(--edge); color: var(--ink); background: var(--paper); }
+:root .tp-outline svg, :root .tm-small-btn svg { color: var(--muted); }
+:root .tp-outline:hover, :root .tm-small-btn:hover { border-color: var(--ink); }
+:root .tp-link { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+:root .tm-act-main { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+:root .tm-act-repair { color: var(--bad); border-color: var(--bad); background: var(--paper); }
+:root .tm-small-btn.tm-solid { background: var(--thread); border-color: var(--thread); }
+:root .sv-chips button { border-radius: var(--r); font-weight: 500; font-size: 16px; }
+:root .sv-chips button.on { font-weight: 600; background: #D5E2F2; border-color: var(--indigo); color: var(--ink); }
+:root .sv-seg { border: 1px solid var(--edge); background: var(--paper); padding: 3px; }
+:root .sv-seg button { border-radius: 4px; }
+:root .sv-seg button.on { background: #D5E2F2; color: var(--ink); box-shadow: none; }
+
+/* ---------- Figures ---------- */
+:root .sv-kpis { gap: 12px; }
+:root .sv-kpi { border-radius: var(--r); padding: 12px 16px 14px; box-shadow: var(--card); }
+:root .sv-kpi dt { font-weight: 500; font-size: 16px; }
+:root .sv-kpi dd { font-size: 32px; font-weight: 600; }
+:root .sv-kpi.warn { box-shadow: var(--card); }
+:root .sv-kpi.accent { background: var(--paper); } :root .sv-kpi.accent dt { color: var(--muted); } :root .sv-kpi.accent dd { color: var(--indigo); }
+:root .sv-sum { gap: 10px; }
+:root .sv-sum div { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; }
+:root .sv-sum dt { font-weight: 500; font-size: 15px; }
+:root .sv-sum dd { font-weight: 600; }
+:root .tm-totals dt { font-weight: 500; font-size: 15px; }
+:root .tm-totals dd { font-weight: 600; font-size: 28px; }
+:root .tm-totals .net { background: var(--tp-blue-050); }
+:root .tm-totals .is-zero dd { color: var(--muted); }
+:root .ad-flow li, :root .sv-flow li { background: var(--paper) !important; border: 1px solid var(--line); border-radius: var(--r); }
+:root .ad-calc-big div { background: none; border: 1px solid var(--line); }
+
+/* ---------- Alerts: a plain list; the round mark says what kind ---------- */
+:root .sv-alerts.has { border: 0; }
+:root .sv-alert-list { gap: 0; }
+:root .sv-alert, :root .sv-alert.is-needle { background: none; border-radius: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+:root .sv-alert:first-child { border-top: 0; padding-top: 0; } :root .sv-alert:last-child { padding-bottom: 0; }
+:root .sv-alert-body b { font-size: 18px; font-weight: 600; }
+:root .sv-alert-body span { font-size: 16px; }
+:root .sv-count { font-weight: 600; }
+:root .tp-warning, :root .sv-waiting, :root .ad-rec-remind { background: var(--tp-amber-050); border: 0; border-radius: var(--r); font-weight: 500; color: var(--tp-amber-text); }
+:root .ad-rec-remind { color: var(--ink); }
+:root .tm-issues li { background: none; border-left: 0; border-radius: 0; padding: 4px 0; }
+:root .tm-issues .is-ok { background: none; font-weight: 600; }
+:root .tm-issues .is-repair, :root .tm-issues .is-needle, :root .tm-issues .is-missed, :root .tm-issues .is-info { border-radius: var(--r); padding: 10px 12px; }
+
+/* ---------- Machines: a working machine is quiet ---------- */
+:root .sv-mc { border: 1px solid #C9D6E5; background: var(--tp-blue-050); color: var(--ink); border-radius: var(--r-s); }
+:root .sv-mc b { font-weight: 600; }
+:root .sv-mc small { opacity: 1; font-size: 13px; }
+:root .sv-floor .sv-mc small { font-size: 15px; }
+:root .sv-mc.is-break { background: #fff; border-color: var(--edge); color: var(--muted); }
+:root .sv-mc.is-repair { background: var(--bad); border-color: var(--bad); color: #fff; }
+:root .sv-mc.is-due { background: var(--thread); border-color: var(--thread); }
+:root .sv-mc.is-notStarted, :root .sv-mc.is-ended, :root .sv-mc.is-empty { border: 1px dashed var(--edge); }
+:root .sv-legend { font-size: 15px; }
+:root .sv-legend li::before { background: var(--tp-blue-050); border: 1px solid #9DB4CF; border-radius: 2px; }
+:root .sv-legend .is-break::before { background: #fff; border-color: var(--edge); }
+:root .sv-legend .is-repair::before { border-color: var(--bad); } :root .sv-legend .is-due::before { border-color: var(--thread); }
+:root .sv-colheads { font-weight: 500; font-size: 15px; }
+:root .sv-bar { border-radius: 3px 3px 0 0; max-width: 26px; background: #3F83CC; }
+:root .sv-bar-val { font-size: 15px; font-weight: 600; color: var(--ink); }
+:root .sv-bars small { font-size: 14px; }
+
+/* ---------- Cards that stay cards (orders, employees, tailors) ---------- */
+:root .sv-card, :root .ad-job, :root .ad-emp { border: 1px solid transparent; border-radius: var(--r); box-shadow: var(--card); }
+:root .sv-card.is-repair { border-color: var(--bad); } :root .sv-card.is-due { border-color: var(--thread); }
+:root .ad-job.is-active { border-color: var(--indigo); }
+:root .ad-st, :root .ad-tag, :root .sv-status, :root .tm-tag, :root .sv-att-st { font-weight: 600; }
+:root .ad-st.is-active { background: var(--indigo); }
+:root .sv-mrow { border-left-width: 1px; border-color: var(--line); }
+:root .sv-mrow.is-repair { background: none; border-color: var(--bad); }
+:root .sv-job-tailors { background: none; padding: 0; color: var(--muted); font-size: 15px; font-weight: 500; }
+
+/* ---------- Tailor: the running hour ---------- */
+:root .tm-prod { padding: 0; overflow: hidden; }
+:root .tm-run-head { background: none; color: var(--ink); padding: 12px var(--pad); font-size: 18px; font-weight: 600; border-bottom: 1px solid var(--line); }
+:root .tm-run.is-paused .tm-run-head, :root .tm-run.is-ot .tm-run-head, :root .tm-run.is-after .tm-run-head { background: none; }
+:root .tm-run.is-repair .tm-run-head { background: var(--bad); color: #fff; }
+:root .tm-chip { background: var(--tp-blue-050); color: var(--tp-blue-700); border-radius: var(--r-s); font-weight: 600; font-size: 15px; }
+:root .tm-run.is-repair .tm-chip { background: rgba(255, 255, 255, .2); color: #fff; }
+:root .tm-run-body { padding: 12px var(--pad) 16px; }
+:root .tm-timer b { font-weight: 600; font-size: 76px; letter-spacing: -.01em; }
+:root .tm-timer small { font-size: 17px; }
+:root .tm-bar { height: 6px; border-radius: 0; background: #E3E7EC; margin-top: 6px; }
+:root .tm-due { background: var(--thread); border: 0; padding: 14px var(--pad) 16px; color: var(--ink); }
+:root .tm-due-text b { font-size: 20px; font-weight: 600; }
+:root .tm-due-btn, :root .tm-due-btn:active { background: var(--ink); color: #fff; border-radius: var(--r); }
+:root .tm-tl { border-top: 1px solid var(--line); padding: 12px var(--pad) 14px; }
+:root .tm-sub { font-size: 18px; color: var(--ink); }
+:root .tm-tl-head small, :root .tm-legend { font-size: 14px; }
+:root .tm-cell-in { border: 1px solid var(--line); border-radius: var(--r-s); height: 58px; }
+:root .tm-hr { font-size: 13px; font-weight: 500; }
+:root .tm-hv { font-size: 18px; }
+:root .tm-cell.is-done .tm-cell-in { background: var(--tp-blue-050); border-color: #C9D6E5; color: var(--ink); }
+:root .tm-cell.is-done .tm-hr, :root .tm-cell.is-ot.is-done .tm-hr { color: var(--muted); }
+:root .tm-cell.is-current .tm-cell-in { border-width: 2px; }
+:root .tm-cell.is-upcoming .tm-cell-in { border: 1px solid var(--line); }
+:root .tm-legend i { border-width: 1px; border-radius: 2px; }
+:root .tm-legend .is-done i { background: var(--tp-blue-050); border-color: #9DB4CF; }
+:root .tm-legend .is-upcoming i { border-style: solid; }
+:root .tm-maint-label { font-size: 18px; }
+:root .tm-maint-today { font-size: 15px; font-weight: 400; }
+:root .tm-end { color: var(--ink); border-color: var(--edge); }
+
+/* ---------- Tables and pop-ups ---------- */
+:root .tp-table thead th, :root .ad-table thead th { font-weight: 500; font-size: 15px; }
+:root .tp-sheet { border-radius: 10px 10px 0 0; }
+@media (min-width: 760px) and (min-height: 501px) { :root .tp-sheet { border-radius: 10px; } }
+:root .ad-cost-bar { border-radius: 0; height: 14px; gap: 1px; }
+:root .ad-cost-top dt, :root .ad-cost-parts dt { font-size: 16px; }
+:root .ad-cost-top dd, :root .ad-cost-parts dd { font-weight: 600; font-size: 21px; }
+:root .ad-cost-top .is-main dd { font-size: 44px; line-height: 1; }
+:root .tp-muted, :root .ad-cost-exp { font-size: 16px; }
+:root .ad-two, :root .ad-calc { gap: 16px; }
+:root .ad-cost-parts dt { align-items: baseline; }
+:root .ad-cost-parts dt::before { border-radius: 1px; }
+:root .tp-top .sv-bell { background: var(--tp-blue-050); border-radius: 50%; width: 42px; min-height: 42px; }
+:root .sv-alert .tp-outline { font-size: 16px; padding: 6px 12px; line-height: 1.25; }
+:root .ad-cost-parts dt { font-size: 15px; }
+@media (max-width: 559.98px) {
+  :root { --pad: 14px; }
+  :root .sv-alert .tp-outline { padding: 6px 8px; gap: 5px; }
+  :root .sv-floor { gap: 5px 6px; }
+  :root .sv-floor .sv-mc { padding: 4px 7px; gap: 5px; }
+  :root .sv-floor .sv-mc small { font-size: 14px; }
+  :root .sv-kpis { gap: 10px; }
+}
+:root .sv-chips .on .ad-n { background: var(--paper); }
+:root .tp-top .sv-bell { margin-left: 8px; }
+/* Sign-in: the form is the one card on the page. */
+:root .tp-signin > .tp-form { background: var(--paper); border-radius: var(--r); box-shadow: var(--card); padding: 22px 20px; }
+:root .tm-act svg { flex: none; }

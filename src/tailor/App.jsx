@@ -150,7 +150,7 @@ export default function App() {
       {/* A. Employee information: one compact sticky bar. */}
       <header className="tm-top">
         <div className="tm-top-in">
-          <Brand className="tm-brand" />
+          <Brand onDark={false} className="tm-brand" />
           <div className="tm-who">
             <strong>{tailor.name} <span className="tm-emp" aria-label={`${tr('idLabel')} ${tailor.id}`}>{tailor.id}</span></strong>
             <span>{tr('machine')} <b>{state.machine ?? tailor.machine}</b> · {tr('bill')} <b>{job ? job.billNo : '—'}</b></span>

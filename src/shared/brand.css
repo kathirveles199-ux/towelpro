@@ -4,36 +4,39 @@
 
 :root {
   /* Primary */
-  --tp-navy: #102747;        /* Midnight Navy: headers, text, the symbol's tile */
-  --tp-blue: #1769C2;        /* Textile Blue: actions, links, active states */
+  --tp-navy: #14233B;        /* Midnight Navy: headers, text, the symbol's tile */
+  --tp-blue: #1B5FAE;        /* Textile Blue: actions, links, active states */
   --tp-amber: #E8A735;       /* Weave Amber: the thread; "needs attention / now". Graphic use on light grounds, never text */
   --tp-white: #FFFFFF;
 
   /* Secondary */
   --tp-navy-600: #1F3D6B;    /* raised surfaces on navy; the symbol's tile on dark grounds */
-  --tp-blue-700: #12549E;    /* pressed actions */
-  --tp-blue-050: #E8F1FB;    /* selected rows, soft highlights */
+  --tp-blue-700: #154C8C;    /* pressed actions */
+  --tp-blue-050: #E9F0F8;    /* selected rows, soft highlights */
   --tp-amber-text: #8A5A0A;  /* amber-family text on light grounds (5.9:1 on white) */
   --tp-amber-050: #FBF0DA;   /* amber soft fill */
 
   /* Neutrals */
   --tp-ink: #102747;         /* body text = Midnight Navy */
-  --tp-slate: #4D5A75;       /* secondary text (6.9:1 on white) */
+  --tp-slate: #515C6D;       /* secondary text (6.9:1 on white) */
   --tp-mist-on-navy: #B9C6DE;/* secondary text on navy (8.7:1) */
-  --tp-line: #D6DDEA;        /* borders */
-  --tp-wash: #EEF2F8;        /* quiet fills */
-  --tp-ground: #F3F5F9;      /* page background */
+  --tp-line: #DDE1E7;        /* borders */
+  --tp-wash: #F3F5F7;        /* quiet fills */
+  --tp-ground: #FFFFFF;      /* page background */
 
   /* Status */
   --tp-ok: #1E7A4E;   --tp-ok-050: #E3F3EA;
   --tp-bad: #B83A28;  --tp-bad-050: #FBE6E2;
 
-  /* Type. Latin: Manrope (400 body, 600 section headings and buttons, 700 headings and KPI numbers).
-     Tamil: Hind Madurai (400/600/700). The wordmark is Sora Bold, drawn as outlines in the logo files,
-     so no Sora font is loaded by the apps. */
-  --tp-font: 'Manrope', 'Hind Madurai', system-ui, sans-serif;
-  --tp-lh-body: 1.5;
+  /* Type: Anek, one family drawn for Tamil and Latin together, so both languages and the figures match.
+     The wordmark is Sora Bold, drawn as outlines in the logo files. */
+  --tp-font: 'Anek Tamil Variable', system-ui, sans-serif;
+  /* Shape: small corners and hairlines; a darker edge marks what can be pressed or typed in. */
+  --r: 6px;
+  --r-s: 4px;
+  --edge: #AEB7C4;
+  --tp-lh-body: 1.45;
   --tp-lh-head: 1.2;
 }
-/* Tamil screens: Hind Madurai first, so Tamil text and the numbers beside it share one design. */
-:root:lang(ta) { --tp-font: 'Hind Madurai', 'Manrope', system-ui, sans-serif; --tp-lh-body: 1.55; }
+/* Tamil needs a little more room between lines. */
+:root:lang(ta) { --tp-lh-body: 1.55; }

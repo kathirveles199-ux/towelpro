@@ -7,13 +7,13 @@
 .ad-title { font-size: 22px; margin: 2px 0 12px; }
 .ad-nav { position: sticky; top: var(--ad-top, 60px); z-index: 4; background: var(--paper); border-bottom: 1px solid var(--line); }
 .ad-nav ul { list-style: none; margin: 0; padding: 6px 8px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
-.ad-nav button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 600; font-size: 15px; white-space: nowrap; position: relative; }
+.ad-nav button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r); background: transparent; color: var(--muted); font-weight: 600; font-size: 15px; white-space: nowrap; position: relative; }
 .ad-nav button:hover { background: var(--wash); color: var(--ink); }
 .ad-nav button.on { background: var(--tp-blue-050); color: var(--tp-blue-700); }
 /* The thread mark: the active section is "stitched" with an amber line. */
 .ad-nav button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 3px; background: var(--tp-amber); }
 .ad-nav button.is-later { color: #6B7690; }
-.ad-nav small { font-size: 11px; font-weight: 700; color: var(--tp-amber-text); background: var(--tp-amber-050); border-radius: 99px; padding: 1px 7px; }
+.ad-nav small { font-size: 11px; font-weight: 700; color: var(--tp-amber-text); background: var(--tp-amber-050); border-radius: var(--r-s); padding: 1px 7px; }
 .ad-nav button:focus-visible { outline: 3px solid var(--indigo); outline-offset: -3px; }
 
 @media (min-width: 1024px) {
