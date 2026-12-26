@@ -10,5 +10,6 @@ import './supervisor.css';
 import '../shared/tables.css';
 import '../shared/menu.css';
 import '../shared/look.css';
+import '../shared/soft.css';
 
 createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);

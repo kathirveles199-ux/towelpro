@@ -1,0 +1,146 @@
+/* The "soft" finish, tried 26 Dec 2026 on top of look.css: a grey page, large rounded white cards with no
+   shadow, a floating header and menu, one fresh green, and bars drawn as fine ticks. Design only.
+   Rules start with html:root so they win over look.css.
+   Bright green (--fresh) is only ever a fill with dark text on it; green text and lines use --indigo (6:1 on white). */
+html:root {
+  --fresh: #45DD7C; --fresh-deep: #2FC868; --fresh-050: #E4F9EB; --fresh-200: #A9EDC1;
+  --ink: #161B19; --muted: #59625D; --line: #E6E9E7; --wash: #F4F6F5; --edge: #CDD3CF; --page: #ECEEED;
+  --indigo: #0D6B3F; --indigo-deep: #0A5431;
+  --tp-blue: #0D6B3F; --tp-blue-700: #0D6B3F; --tp-blue-050: var(--fresh-050);
+  --r: 12px; --r-s: 8px; --rc: 20px; --card: none; --pad: 20px;
+}
+/* Fine ticks: cuts any filled bar into upright strokes. */
+html:root .ad-cost-bar, html:root .sv-progress, html:root .sv-ticks, html:root .tm-bar { -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); }
+
+/* ---------- Header: floats on the page ---------- */
+html:root .tp-top, html:root .tm-top { background: var(--page); box-shadow: none; }
+html:root .ad-app .tp-top { padding-top: 14px; padding-bottom: 12px; }
+html:root .tp-top .tp-ghost, html:root .tm-top-btn { background: var(--paper); border-radius: 99px; min-height: 44px; padding: 0 16px; }
+html:root .tp-top .tp-icon, html:root .tp-top .sv-bell { width: 44px; padding: 0; background: var(--paper); border-radius: 50%; min-height: 44px; }
+html:root .tm-top-btn { padding: 0 12px; }
+html:root .tm-top-btns { gap: 6px; }
+html:root .tp-top .tp-ghost:hover, html:root .tm-top-btn:hover { background: var(--fresh-050); }
+html:root .sv-brand, html:root .tm-brand { border-color: #D3D8D5; }
+html:root .tm-emp { background: var(--ink); color: #fff; border-radius: 99px; padding: 1px 9px; }
+
+/* ---------- Menu ---------- */
+html:root .ad-nav button { border-radius: 99px; color: var(--ink); padding: 0 16px; }
+html:root .ad-nav button.on, html:root .ad-nav button.on:hover { background: var(--fresh); color: var(--ink); }
+html:root .ad-nav small { border-radius: 99px; }
+html:root .ad-nav .ad-nav-head button { padding: 0; }
+@media (min-width: 1024px) {
+  html:root .ad-body { background: none; grid-template-columns: 256px minmax(0, 1fr); }
+  html:root .ad-nav { background: var(--paper); border-radius: var(--rc); margin: 4px 0 20px 20px; top: var(--ad-top, 72px); height: auto; max-height: calc(100vh - var(--ad-top, 72px) - 20px); }
+  html:root .ad-nav ul { padding: 12px; }
+  html:root .ad-main { padding: 4px 24px 40px 20px; }
+}
+@media (max-width: 1023.98px) { html:root .ad-nav { border-radius: 0 var(--rc) var(--rc) 0; } }
+html:root .tm-tabs { box-shadow: none; background: var(--paper); border-radius: var(--rc) var(--rc) 0 0; }
+html:root .tm-tabs button { color: var(--muted); }
+html:root .tm-tabs button.on { color: var(--ink); }
+html:root .tm-tabs button.on::before { display: none; }
+html:root .tm-tabs button > :first-child { box-sizing: content-box; border-radius: 99px; padding: 3px 18px; }
+html:root .tm-tabs button.on > :first-child { background: var(--fresh); }
+
+/* ---------- Cards ---------- */
+html:root .tp-section, html:root .tm-panel, html:root .tp-summary, html:root .sv-shiftbar, html:root .sv-kpi, html:root .sv-card, html:root .ad-job, html:root .ad-emp, html:root .tp-signin > .tp-form { border-radius: var(--rc); }
+html:root .tm { --tm-r: var(--rc); }
+/* The title sits in the card with no rule under it. */
+html:root .tp-section > h2:first-child, html:root .tp-section > .ad-sec-head:first-child, html:root .tp-section > .ad-cost-head:first-child, html:root .tm-panel > .tm-h:first-child { border-bottom: 0; padding-top: 4px; padding-bottom: 0; }
+html:root .tp-section h2, html:root .tm-h { font-size: 20px; }
+html:root .ad-title { font-size: 34px; font-weight: 500; letter-spacing: -.02em; line-height: 1.15; }
+html:root .tp-sheet { border-radius: 24px 24px 0 0; }
+@media (min-width: 760px) and (min-height: 501px) { html:root .tp-sheet { border-radius: 24px; } }
+
+/* ---------- Buttons and choices ---------- */
+html:root .tp-primary, html:root .tm-act-main, html:root .tm-small-btn.tm-solid { background: var(--fresh); border-color: var(--fresh); color: var(--ink); }
+html:root .tp-primary:active, html:root .tm-act-main:active { background: var(--fresh-deep); }
+html:root .tp-primary svg, html:root .tm-small-btn.tm-solid svg { color: var(--ink); }
+html:root .tp-outline, html:root .tm-small-btn, html:root .tm-act { border-color: var(--edge); }
+html:root .tm-small-btn.tm-solid { border-color: var(--fresh); }
+html:root .tm-act-main { border-color: var(--fresh); }
+html:root .tm-act-repair { border-color: #E3B4AB; }
+html:root .sv-chips button { border-radius: 99px; padding-left: 16px; padding-right: 16px; border-color: var(--edge); }
+html:root .sv-chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+html:root .sv-chips .on .ad-n { color: var(--ink); }
+html:root .sv-seg { border-radius: 99px; border-color: var(--edge); } html:root .sv-seg button { border-radius: 99px; }
+html:root .sv-seg button.on { background: var(--ink); color: #fff; }
+
+/* ---------- Figures ---------- */
+html:root .sv-kpi { padding: 16px 18px 18px; display: flex; flex-direction: column; }
+html:root .sv-kpi dd, html:root .sv-sum dd, html:root .tm-totals dd { font-weight: 500; letter-spacing: -.02em; }
+html:root .sv-kpi dd { font-size: 38px; }
+html:root .sv-kpi.ok dd { color: var(--ink); } html:root .sv-kpi.bad dd { color: var(--bad); }
+/* What waits for a person is the one dark card. */
+html:root .sv-kpi.accent { background: var(--ink); } html:root .sv-kpi.accent dt { color: #C3CBC6; } html:root .sv-kpi.accent dd { color: #fff; }
+.sv-ticks { display: none; }
+html:root .sv-ticks { display: flex; height: 18px; margin-top: auto; background: #DFE3E1; order: 5; }
+html:root .sv-kpi dd + .sv-ticks { margin-top: auto; }
+html:root .sv-kpi::after { content: ''; order: 4; height: 10px; flex: none; }
+html:root .sv-ticks span { background: var(--fresh); }
+html:root .sv-ticks .is-wait { background: var(--ink); } html:root .sv-ticks .is-bad { background: var(--bad); }
+html:root .sv-kpi.accent .sv-ticks { background: #3A423E; }
+html:root .sv-sum div, html:root .ad-flow li, html:root .sv-flow li, html:root .ad-calc-big div { border: 0; background: var(--wash) !important; border-radius: 14px; }
+html:root .tm-totals { border: 0; border-radius: 14px; background: var(--wash); } html:root .tm-totals .net { background: var(--fresh-050); }
+html:root .ad-cost-top .is-main dd { font-size: 52px; font-weight: 500; letter-spacing: -.03em; }
+html:root .ad-cost-top dd, html:root .ad-cost-parts dd { font-weight: 600; letter-spacing: -.01em; }
+html:root .ad-cost-bar { height: 34px; gap: 0; }
+html:root .ad-cost-parts dt::before { border-radius: 50%; }
+/* Cost parts, in order: each neighbour differs clearly in lightness. */
+html:root .is-wages { --c: #45DD7C; } html:root .is-helperWages { --c: #8FA3B3; } html:root .is-supSalary { --c: #C3CBC6; }
+html:root .is-materialCost { --c: #161B19; } html:root .is-serviceCost { --c: #E8A735; } html:root .is-expensesCost { --c: #5B7F98; }
+html:root .ad-cost-bar span, html:root .ad-cost-parts dt::before { background: var(--c, #C3CBC6); }
+html:root .sv-progress { height: 20px; border-radius: 0; background: #DFE3E1; } html:root .sv-progress span { background: var(--fresh); }
+html:root .sv-bar { border-radius: 8px; max-width: 44px; background: var(--fresh-200); }
+html:root .sv-bars .is-now .sv-bar { background: repeating-linear-gradient(135deg, var(--fresh-deep) 0 3px, var(--fresh-200) 3px 6px); }
+html:root .sv-bars .is-empty .sv-bar { background: var(--line); }
+
+/* ---------- Notices, tags ---------- */
+html:root .tp-warning, html:root .sv-waiting, html:root .ad-rec-remind { border-radius: 14px; }
+html:root .ad-rec-remind { border-radius: var(--rc); }
+html:root .ad-st, html:root .ad-tag, html:root .sv-status, html:root .tm-tag, html:root .sv-att-st, html:root .tm-chip { border-radius: 99px; }
+html:root .ad-st.is-active { background: var(--fresh); color: var(--ink); }
+html:root .ad-job.is-active { border-color: transparent; }
+html:root .tm-chip { background: var(--fresh-050); color: var(--indigo); }
+
+/* ---------- Machines ---------- */
+html:root .sv-mc { border-color: transparent; background: var(--fresh-050); border-radius: 12px; }
+html:root .sv-mc.is-break { border-color: var(--edge); background: var(--paper); }
+html:root .sv-mc.is-repair { background: var(--bad); } html:root .sv-mc.is-due { background: var(--thread); }
+html:root .sv-mc.is-notStarted, html:root .sv-mc.is-ended, html:root .sv-mc.is-empty { border: 1px dashed #B4BCB7; background: none; color: var(--muted); }
+html:root .sv-legend li::before { border-radius: 50%; border-color: var(--fresh-deep); background: var(--fresh-200); }
+html:root .sv-legend .is-break::before { background: #fff; border-color: #9AA39E; }
+html:root .sv-legend .is-notStarted::before { background: none; border: 1px dashed #7E8983; }
+html:root .sv-legend .is-repair::before { background: var(--bad); border-color: var(--bad); } html:root .sv-legend .is-due::before { background: var(--thread); border-color: var(--thread); }
+
+/* ---------- Tailor ---------- */
+html:root .tm-main { padding-top: 4px; }
+html:root .tm-run-head { border-bottom: 0; padding-top: 16px; padding-bottom: 0; }
+html:root .tm-run.is-repair .tm-run-head { padding-bottom: 14px; }
+html:root .tm-timer b { font-weight: 500; letter-spacing: -.04em; font-size: 84px; }
+html:root .tm-bar { height: 22px; background: #DFE3E1; margin-top: 10px; } html:root .tm-bar span { background: var(--fresh); }
+html:root .tm-tl { border-top: 0; }
+html:root .tm-cell-in { border-radius: 10px; }
+html:root .tm-cell.is-done .tm-cell-in { background: var(--fresh-050); border-color: var(--fresh-200); }
+html:root .tm-legend i { border-radius: 50%; } html:root .tm-legend .is-done i { background: var(--fresh-200); border-color: var(--fresh-deep); }
+/* A missing hour is the dark card, with the amber mark and the one green button. */
+html:root .tm-due { background: var(--ink); color: #fff; border-radius: 16px; margin: 8px 8px 0; padding: 16px 14px 14px; }
+html:root .tm-due > svg { color: var(--thread); }
+html:root .tm-due-text b { color: #fff; font-weight: 500; }
+html:root .tm-due-text small { color: #C3CBC6; }
+html:root .tm-due-btn, html:root .tm-due-btn:active { background: var(--fresh); color: var(--ink); }
+
+html:root .tm-act { padding: 0 6px; gap: 6px; }
+html:root .tm-badge { right: 6px; top: -4px; }
+html:root .tm-brand { justify-self: end; }
+html:root .tp-chips button.on { background: var(--ink); border-color: var(--ink); }
+html:root .tp-scrim, html:root .ad-scrim, html:root .tp-sheet-backdrop { background: rgba(22, 27, 25, .5); }
+@media (max-width: 559.98px) {
+  html:root { --pad: 16px; --rc: 18px; }
+  html:root .ad-title { font-size: 28px; }
+  html:root .ad-app .tp-top { gap: 8px; } html:root .ad-app .tp-top .tp-ghost { padding: 0 11px; } html:root .ad-app .tp-top .tp-icon, html:root .ad-app .tp-top .sv-bell { padding: 0; width: 42px; margin: 0; }
+  html:root .ad-app .tp-who strong { font-size: 18px; }
+  html:root .sv-kpi { padding: 14px 14px 16px; } html:root .sv-kpi dd { font-size: 34px; }
+}
+html:root .ad-parts.sv-seg { margin-top: 14px; margin-bottom: 14px; }
+html:root:lang(ta) .sv-app .tp-who strong { font-size: 14px; }

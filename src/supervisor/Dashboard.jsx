@@ -15,6 +15,11 @@ import { earlierEntered } from '../shared/adminData.js';
 // extra: anything the admin adds above the cards (today's cost).
 // people: { present, total } from attendance (everyone, not only tailors); tapping it opens attendance.
 // jobs: the active job orders (several at once since 20 Dec 2026), one progress card each.
+// A small bar under a figure: each part's true share of `of`. The figure itself says the number, so this is hidden from screen readers.
+function Ticks({ of, parts }) {
+  return <div className="sv-ticks" aria-hidden="true">{of > 0 && parts.map(([k, v]) => <span key={k} className={k} style={{ width: `${Math.min(100, (v / of) * 100)}%` }} />)}</div>;
+}
+
 export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [], extra = null, people = null }) {
   const { tr, lang } = ctx;
   const stats = floorStats(floor);
@@ -57,15 +62,17 @@ export default function Dashboard({ ctx, floor, alerts, now, actions, jobs = [],
       {extra}
       <section className="sv-kpis" aria-label={tr('dashboard')}>
         <div className="sv-kpi sv-kpi-att"><dt>{tr('present')}</dt><dd>{people ? people.present : stats.present}<small>/{people ? people.total : stats.staff}</small></dd>
+          <Ticks of={people ? people.total : stats.staff} parts={[['', people ? people.present : stats.present]]} />
           {actions.openAttendance && <button type="button" className="tp-link sv-kpi-link" onClick={actions.openAttendance}>{tr('attendance')}</button>}</div>
         <div className={`sv-kpi${stats.underRepair ? ' warn' : ''}`}>
           <dt>{tr('machines')}</dt><dd>{stats.machinesRunning}<small>/{stats.machinesTotal}</small></dd>
+          <Ticks of={stats.machinesTotal} parts={[['', stats.machinesRunning], ['is-bad', stats.underRepair]]} />
           {stats.underRepair > 0 && <span>{tr('underRepair', { n: stats.underRepair })}</span>}
         </div>
-        <div className="sv-kpi"><dt>{tr('submitted')}</dt><dd>{fmt(stats.submitted)}</dd></div>
-        <div className="sv-kpi accent"><dt>{tr('pending')}</dt><dd>{fmt(stats.pending)}</dd></div>
-        <div className="sv-kpi ok"><dt>{tr('approved')}</dt><dd>{fmt(stats.approved)}</dd></div>
-        <div className="sv-kpi bad"><dt>{tr('returned')}</dt><dd>{fmt(stats.returned)}</dd></div>
+        <div className="sv-kpi"><dt>{tr('submitted')}</dt><dd>{fmt(stats.submitted)}</dd><Ticks of={stats.submitted} parts={[['', stats.approved], ['is-wait', stats.pending], ['is-bad', stats.returned]]} /></div>
+        <div className="sv-kpi accent"><dt>{tr('pending')}</dt><dd>{fmt(stats.pending)}</dd><Ticks of={stats.submitted} parts={[['', stats.pending]]} /></div>
+        <div className="sv-kpi ok"><dt>{tr('approved')}</dt><dd>{fmt(stats.approved)}</dd><Ticks of={stats.submitted} parts={[['', stats.approved]]} /></div>
+        <div className="sv-kpi bad"><dt>{tr('returned')}</dt><dd>{fmt(stats.returned)}</dd><Ticks of={stats.submitted} parts={[['is-bad', stats.returned]]} /></div>
       </section>
 
       <section className="tp-section sv-map">
