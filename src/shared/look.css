@@ -102,11 +102,12 @@ html:root, :root body, html:has(.tm), body:has(.tm) { background: var(--page); }
 :root .sv-mc.is-break { background: #fff; border-color: var(--edge); color: var(--muted); }
 :root .sv-mc.is-repair { background: var(--bad); border-color: var(--bad); color: #fff; }
 :root .sv-mc.is-due { background: var(--thread); border-color: var(--thread); }
-:root .sv-mc.is-notStarted, :root .sv-mc.is-ended, :root .sv-mc.is-empty { border: 1px dashed var(--edge); }
+:root .sv-mc.is-notStarted, :root .sv-mc.is-ended, :root .sv-mc.is-empty { border: 1px dashed var(--edge); background: var(--paper); color: var(--muted); }
 :root .sv-legend { font-size: 15px; }
 :root .sv-legend li::before { background: var(--tp-blue-050); border: 1px solid #9DB4CF; border-radius: 2px; }
 :root .sv-legend .is-break::before { background: #fff; border-color: var(--edge); }
 :root .sv-legend .is-repair::before { border-color: var(--bad); } :root .sv-legend .is-due::before { border-color: var(--thread); }
+:root .sv-legend .is-notStarted::before { background: none; border: 1px dashed var(--muted); }
 :root .sv-colheads { font-weight: 500; font-size: 15px; }
 :root .sv-bar { border-radius: 3px 3px 0 0; max-width: 26px; background: #3F83CC; }
 :root .sv-bar-val { font-size: 15px; font-weight: 600; color: var(--ink); }

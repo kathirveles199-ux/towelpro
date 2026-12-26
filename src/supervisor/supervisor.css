@@ -473,3 +473,10 @@ td.ok { color: var(--ok); font-weight: 700; } td.bad { color: var(--bad); font-w
 .sv-earlier-group > button { justify-self: start; }
 
 .sv-approver { display: block; color: var(--muted); }
+
+/* Pieces by hour: the hour label and the count sit outside the space the bars are measured in, so 780 looks shorter than 940
+   (before, the tall bars were all squeezed to one height). */
+.sv-bars li { position: relative; padding: 24px 0 38px; }
+.sv-bars .sv-bar { flex: none; }
+.sv-bars small { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); height: 32px; }
+@media (min-width: 960px) { .sv-bars { height: 260px; } }
